@@ -1,0 +1,129 @@
+---
+title: "Runs & streaming"
+description: "Run lifecycle, AG-UI event streams, reconnection and replay, HITL pause/resume, and the WebSocket gateway."
+---
+
+A **Run** is one execution of an Agent against a Conversation. Runs are persisted in PostgreSQL and executed by background workers, so they are fully decoupled from the HTTP, SSE, or WebSocket connection that started them.
+
+## Run lifecycle
+
+```text
+queued ──► running ──► completed
+              ├──────► failed
+              ├──────► paused ──(resume)──► new child Run
+              └──────► cancelling ──► cancelled
+queued / paused ──► cancelled
+```
+
+| Status | Meaning |
+| --- | --- |
+| `queued` | Accepted, waiting for a worker. |
+| `running` | Actively streaming events. A worker refreshes the lease every few seconds. |
+| `paused` | Stopped on a human-in-the-loop interrupt or long-running operation. Inspect `interrupt_payload` and call `/resume`. |
+| `cancelling` | Cancellation requested; the runtime is unwinding. |
+| `completed` | Terminal success; `RUN_FINISHED` event recorded. |
+| `failed` | Terminal error; `RUN_ERROR` event recorded; see `error_code` / `error_message`. |
+| `cancelled` | Terminal cancellation. |
+
+If a worker crashes, its lease (`lease_expires_at`) expires and `WorkerRecoveryManager` sweeps the run. With `auto_resume_on_crash: true` and a recorded ADK invocation, it resumes from the checkpoint; otherwise the run converges safely to `failed` with `WORKER_CRASHED`.
+
+## Starting a run
+
+### REST: create and run
+
+`POST /v1/conversations/{conversation_id}/runs`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `message` | string | Convenience text message for a single-turn input. |
+| `agui_input` | object | Full `RunAgentInput` payload when you need custom messages, state, tools, or resume data. |
+| `state` | object | Optional state to merge into the run input. |
+| `forwarded_props` | object | Passed through to tools and UI. |
+| `file_ids` | uuid[] | Up to 20 uploaded files to hydrate as multimodal input. |
+| `auto_resume_on_crash` | boolean | Resume automatically after a worker crash (default `false`). |
+
+Behavior:
+
+- With `?stream=true` (or `Accept: text/event-stream`), the response is an SSE stream of official AG-UI events from `seq=0`.
+- Otherwise the response is `202 Accepted` with a `RunResponse`.
+- **Disconnecting does not cancel the run.**
+- `Idempotency-Key` (max 255 chars) deduplicates by `(app_id, user_id, key)` and payload fingerprint. Replaying the same key and payload returns the existing run without consuming quota; a different payload returns `409 Conflict`.
+
+### AG-UI native endpoints
+
+If your client already speaks AG-UI (for example `@ag-ui/client` or CopilotKit), post a standard `RunAgentInput` directly:
+
+- `POST /v1/agents/{agent_id}/agui` — resolves or creates the conversation for `threadId` and streams events.
+- `POST /v1/conversations/{conversation_id}/agui` — runs against a known conversation.
+- `GET /v1/agents/{agent_id}/agui/capabilities` — returns `AgentCapabilities`.
+- `GET /v1/a2ui/catalogs` and `GET /v1/a2ui/catalogs/{catalog_kind}` — A2UI catalogs for Web, Android, and iOS renderers.
+
+## Event stream format
+
+Every event carries a monotonically increasing sequence number per run, persisted in `run_events` and also published to Redis Streams for live delivery:
+
+```text
+id: 12
+data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"Hello"}
+
+```
+
+| Event type | Payload highlights |
+| --- | --- |
+| `RUN_STARTED` | `threadId`, `runId` |
+| `RUN_FINISHED` | `runId`, `outcome` (`success` / `interrupted` / `cancelled`) |
+| `RUN_ERROR` | `message`, `code` |
+| `TEXT_MESSAGE_START` / `_CONTENT` / `_END` | `messageId`, `role`, `delta` |
+| `TOOL_CALL_START` / `_ARGS` / `_END` / `TOOL_CALL_RESULT` | `toolCallId`, `toolCallName`, arguments, result |
+| `STEP_STARTED` / `STEP_FINISHED` | `stepName` (reasoning is collapsed to `stepName="thinking"` by default) |
+| `STATE_SNAPSHOT` / `STATE_DELTA` | Shared agent state |
+| `MESSAGES_SNAPSHOT` | Full message list replacement |
+| `REASONING_*` | Only emitted when the Agent config enables `capabilities.reasoning.supported` |
+
+Thinking output from models without enabled reasoning is sanitized into `StepStarted(name="thinking")` / `StepFinished(name="thinking")` instead of raw reasoning events. Encrypted reasoning values are never exposed unless explicitly enabled.
+
+### Subscription, replay, and history
+
+| Endpoint | Use |
+| --- | --- |
+| `GET /v1/runs/{run_id}/events` | SSE stream. Reconnect with `Last-Event-ID: <seq>` header or `?after_seq=<seq>` to replay missed events, then follow live events. |
+| `GET /v1/runs/{run_id}/events/history` | Paginated JSON list of persisted events with `seq > after_seq`. |
+| `GET /v1/runs/{run_id}/steps` | Aggregated execution steps, tool call durations, and usage summary. |
+| `GET /v1/runs/{run_id}` | Current `RunResponse`, including `last_event_seq`, `checkpoint_seq`, and `interrupt_payload`. |
+| `GET /v1/runs` | List your runs, optionally `?status=paused` to find runs awaiting approval. |
+
+## Cancel, pause, and resume
+
+- **Cancel** — `POST /v1/runs/{run_id}/cancel` atomically transitions `queued`/`running`/`paused` to `cancelled`, signals the runtime to abort, and records `RUN_FINISHED` with `outcome=cancelled`. Cancelling an already terminal run is a no-op.
+- **Pause (HITL)** — when a tool requires approval (for example `request_input` or a confirmation tool), the run transitions to `paused` and stores `interrupt_payload`. Read it from `GET /v1/runs/{run_id}`.
+- **Resume** — `POST /v1/runs/{run_id}/resume` with:
+
+```json
+{
+  "confirmed": true,
+  "payload": {"approved": true},
+  "interrupt_id": "optional-interrupt-id",
+  "tool_call_id": "optional-tool-call-id",
+  "status": "optional"
+}
+```
+
+Resuming creates a **new child Run** whose `parent_run_id` points to the paused run (and sets `resumed_by_run_id` on the parent) so the full history stays auditable. `Idempotency-Key` is supported here too.
+
+## WebSocket gateway
+
+`WS /v1/ws/conversations/{conversation_id}` provides a single bidirectional channel for runs and real-time voice. Authenticate with `Authorization: Bearer <jwt>`, `?token=`, or a one-time ticket from `POST /v1/auth/ws-ticket` passed as `?ticket=` or `Sec-WebSocket-Protocol`. Prefer tickets in production to keep tokens out of access logs.
+
+Client messages (JSON) use an `action` field:
+
+| Action | Purpose |
+| --- | --- |
+| `start_run` | Create and start a run; server emits `run_created`, then `agui_event` frames. |
+| `subscribe_run` | Subscribe to an existing run and replay from a given sequence. |
+| `cancel_run` | Cancel a run over the socket. |
+| `resume_run` | Resume a paused run. |
+| `live_start` | Open a Live BIDI speech-to-speech / cascade session. |
+| `live_input` | Stream audio or text input into the live session. |
+| `live_stop` | Close the live session. |
+
+Server messages use `type`: `run_created`, `run_status`, `agui_event`, `live_started`, `live_agui_event`, `live_stopped`, and `live_error`. Per-App and per-user concurrent Live BIDI quotas are enforced.

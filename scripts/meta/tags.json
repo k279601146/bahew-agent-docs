@@ -1,0 +1,106 @@
+{
+  "health": {
+    "en": ["Health", "Liveness and readiness probes for the API server."],
+    "zh": ["健康检查", "API 服务的存活探针与就绪探针。"]
+  },
+  "platform auth": {
+    "en": ["Platform Auth", "Developer account registration, login, email verification, password reset, and token lifecycle."],
+    "zh": ["平台认证", "平台开发者账号的注册、登录、邮箱验证、密码重置与令牌生命周期。"]
+  },
+  "apps & auth": {
+    "en": ["Apps & Auth", "Manage Apps (tenants), App users, API keys, and Agent bindings."],
+    "zh": ["应用与认证", "管理 App（租户）、终端用户、API Key 与 Agent 绑定。"]
+  },
+  "runtime auth": {
+    "en": ["Runtime Auth", "End-user token refresh, logout, and WebSocket ticket issuance."],
+    "zh": ["运行时认证", "终端用户令牌刷新、退出与 WebSocket 一次性票据。"]
+  },
+  "users": {
+    "en": ["Users", "Current end-user profile, token renewal, and personal usage."],
+    "zh": ["终端用户", "当前终端用户的资料、令牌续签与个人用量。"]
+  },
+  "agents": {
+    "en": ["Agents", "Create, version, publish, and expose Agents: capabilities, A2A cards, MCP, evaluation, and optimization."],
+    "zh": ["Agent", "创建、版本化、发布与暴露 Agent：能力发现、A2A 卡片、MCP、评估与优化。"]
+  },
+  "ag-ui protocol": {
+    "en": ["AG-UI Protocol", "Official AG-UI RunAgentInput endpoints, capabilities, and A2UI catalogs."],
+    "zh": ["AG-UI 协议", "官方 AG-UI RunAgentInput 端点、能力声明与 A2UI Catalog。"]
+  },
+  "conversations": {
+    "en": ["Conversations", "Business conversations, ADK session rotation, messages, state, rewind, and artifacts."],
+    "zh": ["会话", "业务会话、ADK Session 轮换、消息历史、状态、回滚与 Artifact。"]
+  },
+  "runs & ag-ui streaming": {
+    "en": ["Runs & Streaming", "Create Runs, stream AG-UI events over SSE, reconnect, inspect steps, cancel, and resume."],
+    "zh": ["Run 与流式事件", "创建 Run、SSE 流式接收 AG-UI 事件、断线重连、步骤查询、取消与恢复。"]
+  },
+  "routines": {
+    "en": ["Routines", "Scheduled cron routines that run Agents unattended."],
+    "zh": ["定时任务", "让 Agent 无人值守运行的 Cron 定时任务。"]
+  },
+  "ambient triggers": {
+    "en": ["Ambient Triggers", "Inbound event triggers that deduplicate and launch background runs."],
+    "zh": ["事件触发", "入站事件触发：去重后自动创建会话并启动后台 Run。"]
+  },
+  "long-term memory engine": {
+    "en": ["Long-Term Memory", "User-scoped memory with hybrid search, deduplication, merge, and safety scanning."],
+    "zh": ["长期记忆", "按用户隔离的记忆：混合检索、去重、合并与安全扫描。"]
+  },
+  "knowledge & rag": {
+    "en": ["Knowledge & RAG", "Knowledge bases, document ingestion, chunking, reindexing, and hybrid retrieval."],
+    "zh": ["知识库与 RAG", "知识库、文档入库、分块、重建索引与混合检索。"]
+  },
+  "files": {
+    "en": ["Files", "Upload, list, download, and delete user-scoped files."],
+    "zh": ["文件", "上传、列表、下载与删除用户隔离的文件。"]
+  },
+  "model catalog": {
+    "en": ["Model Catalog", "Available model providers and App-specific BYOK restrictions."],
+    "zh": ["模型目录", "可用模型供应商及 App 级 BYOK 限制。"]
+  },
+  "byok credentials": {
+    "en": ["BYOK Credentials", "Encrypted App-level model provider and gateway credentials."],
+    "zh": ["BYOK 凭据", "加密存储的 App 级模型供应商与网关凭据。"]
+  },
+  "user tool credentials": {
+    "en": ["User Tool Credentials", "Encrypted per-user OAuth / API credentials for third-party tools."],
+    "zh": ["用户工具凭据", "按终端用户隔离、加密存储的 OAuth / API 工具凭据。"]
+  },
+  "webhooks": {
+    "en": ["Webhooks", "Signed asynchronous webhook endpoints, delivery history, and test delivery."],
+    "zh": ["Webhook", "带签名的异步 Webhook 端点、投递历史与测试投递。"]
+  },
+  "tools & mcp registry": {
+    "en": ["Tools & MCP Registry", "Register built-in tools, remote MCP servers, OpenAPI tools, and Skills."],
+    "zh": ["工具与 MCP 注册表", "注册内置工具、远程 MCP Server、OpenAPI 工具与 Skills。"]
+  },
+  "sandboxes": {
+    "en": ["Sandboxes", "Managed tenant-isolated execution sandboxes with TTL renewal and audit logs."],
+    "zh": ["沙箱", "多租户隔离的托管执行沙箱，支持 TTL 续期与审计日志。"]
+  },
+  "media & user credits": {
+    "en": ["Media & Credits", "Image/video generation, media tasks, model routing, pricing, and end-user credit wallets."],
+    "zh": ["媒体与积分", "图片/视频生成、媒体任务、模型路由、定价与终端用户积分钱包。"]
+  },
+  "billing & plans": {
+    "en": ["Billing & Plans", "Plans, subscriptions, App wallet, Stripe checkout, and wallet ledger."],
+    "zh": ["计费与套餐", "套餐、订阅、应用钱包、Stripe 结账与钱包流水。"]
+  },
+  "metering & observability": {
+    "en": ["Metering & Observability", "Usage summaries, analytics, audit logs, and Prometheus metrics."],
+    "zh": ["计量与可观测性", "用量汇总、多维分析、审计日志与 Prometheus 指标。"]
+  },
+  "developer dashboard": {
+    "en": ["Developer Dashboard", "Cross-App usage overview, per-App analytics, and run monitoring."],
+    "zh": ["开发者看板", "跨 App 用量总览、单 App 分析与 Run 监控。"]
+  },
+  "platform superadmin": {
+    "en": ["Platform Superadmin", "List, create, and update platform developer accounts."],
+    "zh": ["平台超级管理员", "查看、创建与修改平台开发者账号。"]
+  },
+  "platform gateways": {
+    "en": ["Platform Gateways", "Built-in platform gateway settings, .env import, and connectivity probes."],
+    "zh": ["平台网关", "平台内置网关配置、.env 导入与连通性探测。"]
+  }
+}

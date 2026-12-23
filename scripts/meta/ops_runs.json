@@ -1,0 +1,90 @@
+{
+  "POST /v1/conversations/{conversation_id}/runs": {
+    "en": ["Create and start Run", "Create a decoupled Run in PostgreSQL and execute it in a background worker. With `?stream=true` or `Accept: text/event-stream` the response is an official AG-UI SSE stream (`id: <seq>`); otherwise `202 Accepted` with `RunResponse`. Supports `Idempotency-Key`. Disconnecting does not cancel the Run."],
+    "zh": ["创建并启动 Run", "在 PostgreSQL 中创建解耦的 Run 并交由后台 Worker 执行。带 `?stream=true` 或 `Accept: text/event-stream` 时返回官方 AG-UI SSE 流（`id: <seq>`），否则返回 `202 Accepted` 与 `RunResponse`。支持 `Idempotency-Key`，断开连接不会取消 Run。"]
+  },
+  "GET /v1/conversations/{conversation_id}/runs": {
+    "en": ["List conversation Runs", "List all Runs belonging to a conversation owned by the caller, newest first."],
+    "zh": ["列出会话的 Run", "按时间倒序列出当前用户该会话下的全部 Run。"]
+  },
+  "GET /v1/runs": {
+    "en": ["List my Runs", "List Runs for the authenticated user within the current App. Filter with `?status=paused` to find runs awaiting human approval."],
+    "zh": ["列出我的 Run", "列出当前 App 内当前用户的 Run，可用 `?status=paused` 查找等待人工审批的任务。"]
+  },
+  "GET /v1/runs/{run_id}": {
+    "en": ["Get Run status", "Return the Run's state, worker lease info, `checkpoint_seq`, `last_event_seq`, `interrupt_payload`, and error fields."],
+    "zh": ["获取 Run 状态", "返回 Run 状态、Worker 租约信息、`checkpoint_seq`、`last_event_seq`、`interrupt_payload` 与错误信息。"]
+  },
+  "GET /v1/runs/{run_id}/events": {
+    "en": ["Stream or reconnect Run events", "Subscribe to the Run's official AG-UI SSE stream. Resume with `Last-Event-ID: <seq>` or `?after_seq=<seq>`; missed events are replayed from PostgreSQL and Redis Streams before live events continue."],
+    "zh": ["订阅或重连 Run 事件流", "订阅该 Run 的官方 AG-UI SSE 流。支持 `Last-Event-ID: <seq>` 或 `?after_seq=<seq>`，先从 PostgreSQL 与 Redis Streams 重放遗漏事件，再继续推送实时事件。"]
+  },
+  "GET /v1/runs/{run_id}/events/history": {
+    "en": ["Get Run event history", "Return persisted official AG-UI events from `run_events` with `seq > after_seq` as a JSON list."],
+    "zh": ["获取 Run 事件历史", "从 `run_events` 返回 `seq > after_seq` 的持久化官方 AG-UI 事件 JSON 列表。"]
+  },
+  "GET /v1/runs/{run_id}/steps": {
+    "en": ["Get Run execution steps", "Return structured execution steps, tool-call durations, and a usage summary for the Run."],
+    "zh": ["获取 Run 执行步骤", "返回该 Run 的结构化执行步骤、工具调用耗时与用量摘要。"]
+  },
+  "POST /v1/runs/{run_id}/cancel": {
+    "en": ["Cancel Run", "Atomically cancel an active, queued, or paused Run, signal the runtime to abort, and record `RUN_FINISHED` with `outcome=cancelled`. Idempotent on terminal Runs."],
+    "zh": ["取消 Run", "原子取消活跃、排队或暂停中的 Run，通知运行时中断，并记录 `outcome=cancelled` 的 `RUN_FINISHED`。对终态 Run 幂等。"]
+  },
+  "POST /v1/runs/{run_id}/resume": {
+    "en": ["Resume paused Run", "Resume a `paused` Run (human-in-the-loop approval) or recoverable `failed` Run. Creates a new child Run linked by `parent_run_id` using the AG-UI 1.0 resume payload. Supports `Idempotency-Key`."],
+    "zh": ["恢复暂停的 Run", "恢复 `paused`（HITL 人工审批）或可恢复 `failed` 的 Run。通过 AG-UI 1.0 resume 载荷创建以 `parent_run_id` 关联的新子 Run，支持 `Idempotency-Key`。"]
+  },
+  "POST /v1/routines": {
+    "en": ["Create routine", "Create a scheduled cron routine for an Agent: `agent_id`, `name`, `prompt`, 5-field `cron_expression`, optional `timezone`, `allowed_secret_keys`, `config`, and `status`."],
+    "zh": ["创建定时任务", "为 Agent 创建 Cron 定时任务：`agent_id`、`name`、`prompt`、5 字段 `cron_expression`，可选 `timezone`、`allowed_secret_keys`、`config`、`status`。"]
+  },
+  "GET /v1/routines": {
+    "en": ["List routines", "List scheduled routines visible to the authenticated principal."],
+    "zh": ["列出定时任务", "列出当前认证主体可见的定时任务。"]
+  },
+  "GET /v1/routines/{routine_id}": {
+    "en": ["Get routine", "Retrieve a routine's schedule, next run time, status, and configuration."],
+    "zh": ["获取定时任务", "获取定时任务的调度表达式、下次运行时间、状态与配置。"]
+  },
+  "PATCH /v1/routines/{routine_id}": {
+    "en": ["Update routine", "Update a routine's prompt, cron expression, timezone, status, or configuration."],
+    "zh": ["更新定时任务", "更新定时任务的提示词、Cron 表达式、时区、状态或配置。"]
+  },
+  "DELETE /v1/routines/{routine_id}": {
+    "en": ["Delete routine", "Delete a scheduled routine."],
+    "zh": ["删除定时任务", "删除定时任务。"]
+  },
+  "POST /v1/routines/{routine_id}/trigger": {
+    "en": ["Trigger routine now", "Trigger an existing routine immediately without altering its schedule. Returns `202 Accepted`."],
+    "zh": ["立即触发定时任务", "立即触发一次定时任务而不改变既有调度时间，返回 `202 Accepted`。"]
+  },
+  "POST /v1/agents/{agent_id}/trigger": {
+    "en": ["Trigger Agent event (ambient)", "Inbound ambient event trigger. Deduplicates by `Idempotency-Key` or derived `event_id` before creating a conversation, then starts a headless decoupled Run. Returns `202` with `X-Run-Id`, `X-Conversation-Id`, and `deduplicated`."],
+    "zh": ["事件触发 Agent（Ambient）", "入站环境事件触发。创建会话前按 `Idempotency-Key` 或派生的 `event_id` 去重，随后启动无头解耦 Run。返回 `202` 及 `X-Run-Id`、`X-Conversation-Id`、`deduplicated`。"]
+  },
+  "POST /v1/memories": {
+    "en": ["Create or deduplicate memory", "Store a long-term memory for the current user (`content` required, optional `category`, `importance`, `agent_id`, `metadata`). Content is SHA-256 deduplicated and scanned for injection payloads."],
+    "zh": ["创建或去重记忆", "为当前用户写入长期记忆（`content` 必填，可选 `category`、`importance`、`agent_id`、`metadata`）。内容按 SHA-256 去重并进行注入载荷扫描。"]
+  },
+  "GET /v1/memories": {
+    "en": ["List memories", "List memories for the current `(app_id, user_id)`, optionally filtered by `category`, with `limit`."],
+    "zh": ["列出记忆", "列出当前 `(app_id, user_id)` 的记忆，可按 `category` 过滤并设置 `limit`。"]
+  },
+  "POST /v1/memories/search": {
+    "en": ["Search memories", "Hybrid memory retrieval combining vector cosine similarity, lexical matching, and time decay. Body: `query`, `top_k`, optional `category` and `agent_id`."],
+    "zh": ["检索记忆", "结合向量余弦相似度、词法匹配与时间衰减的混合检索。请求体：`query`、`top_k`，可选 `category`、`agent_id`。"]
+  },
+  "POST /v1/memories/merge": {
+    "en": ["Merge memories", "Consolidate multiple existing memories into a single deduplicated memory record."],
+    "zh": ["合并记忆", "将多条已有记忆合并为一条去重后的记忆记录。"]
+  },
+  "PUT /v1/memories/{memory_id}": {
+    "en": ["Update memory", "Update a memory's content or metadata and recompute its embedding."],
+    "zh": ["更新记忆", "更新记忆内容或元数据并重新计算向量。"]
+  },
+  "DELETE /v1/memories/{memory_id}": {
+    "en": ["Delete memory", "Delete a single memory owned by the current user."],
+    "zh": ["删除记忆", "删除当前用户拥有的一条记忆。"]
+  }
+}

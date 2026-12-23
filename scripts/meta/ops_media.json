@@ -1,0 +1,146 @@
+{
+  "GET /v1/platform/media/models": {
+    "en": ["List platform media models (admin)", "List all built-in media model definitions, including inactive ones. Requires platform superadmin."],
+    "zh": ["列出平台媒体模型（超管）", "列出全部内置媒体模型定义（含未启用项），需要平台超级管理员权限。"]
+  },
+  "POST /v1/platform/media/models": {
+    "en": ["Upsert platform media model (admin)", "Create or update a platform-level media model: `model_key`, `modality` (image/video), `display_name`, capabilities, and ordering."],
+    "zh": ["写入平台媒体模型（超管）", "创建或更新平台级媒体模型：`model_key`、`modality`（image/video）、`display_name`、能力与排序。"]
+  },
+  "PATCH /v1/platform/media/models/{model_key}": {
+    "en": ["Update platform media model (admin)", "Partially update a platform media model's display metadata, capabilities, or active state."],
+    "zh": ["修改平台媒体模型（超管）", "局部更新平台媒体模型的展示信息、能力或启用状态。"]
+  },
+  "GET /v1/platform/media/pricing": {
+    "en": ["List platform pricing rules (admin)", "List platform-wide credit pricing rules for media models."],
+    "zh": ["列出平台定价规则（超管）", "列出平台级媒体模型积分定价规则。"]
+  },
+  "POST /v1/platform/media/pricing": {
+    "en": ["Upsert platform pricing rule (admin)", "Create or update a pricing rule: `model_key`, `billing_mode`, `credits_per_unit`, resolution, quality, extra rules."],
+    "zh": ["写入平台定价规则（超管）", "创建或更新定价规则：`model_key`、`billing_mode`、`credits_per_unit`、分辨率、质量与附加规则。"]
+  },
+  "PATCH /v1/platform/media/pricing/{rule_id}": {
+    "en": ["Update platform pricing rule (admin)", "Partially update a platform pricing rule, for example its credit cost or active state."],
+    "zh": ["修改平台定价规则（超管）", "局部更新平台定价规则，例如积分单价或启用状态。"]
+  },
+  "GET /v1/platform/media/gateways": {
+    "en": ["List platform gateway bindings (admin)", "List platform-level media gateway bindings that route requests to upstream providers."],
+    "zh": ["列出平台网关绑定（超管）", "列出平台级媒体网关绑定，用于将请求路由到上游供应商。"]
+  },
+  "POST /v1/platform/media/gateways": {
+    "en": ["Upsert platform gateway binding (admin)", "Create or update a platform media gateway binding, including protocol family, base URL, and credential reference."],
+    "zh": ["写入平台网关绑定（超管）", "创建或更新平台媒体网关绑定，包括协议族、Base URL 与凭据引用。"]
+  },
+  "PATCH /v1/platform/media/gateways/{binding_id}": {
+    "en": ["Update platform gateway binding (admin)", "Partially update a platform media gateway binding."],
+    "zh": ["修改平台网关绑定（超管）", "局部更新平台媒体网关绑定。"]
+  },
+  "POST /v1/platform/media/gateways/sync-openai-models": {
+    "en": ["Sync OpenAI image models (admin)", "Discover image models from the configured OpenAI-compatible gateway and upsert them into the platform media model catalog."],
+    "zh": ["同步 OpenAI 图片模型（超管）", "从已配置的 OpenAI 兼容网关发现图片模型，并写入平台媒体模型目录。"]
+  },
+  "GET /v1/apps/media/models": {
+    "en": ["List App media models", "List media models available to the authenticated App: platform catalog merged with App-private models."],
+    "zh": ["列出 App 媒体模型", "列出当前 App 可用的媒体模型：平台目录与应用私有模型合并结果。"]
+  },
+  "POST /v1/apps/media/models": {
+    "en": ["Upsert App media model", "Create or update an App-private media model (for example a model served by your own gateway)."],
+    "zh": ["写入 App 媒体模型", "创建或更新应用私有媒体模型（例如由自有网关提供的模型）。"]
+  },
+  "PATCH /v1/apps/media/models/{model_key}": {
+    "en": ["Update App media model", "Update an App-private media model's metadata, capabilities, or active state."],
+    "zh": ["修改 App 媒体模型", "更新应用私有媒体模型的元数据、能力或启用状态。"]
+  },
+  "DELETE /v1/apps/media/models/{model_key}": {
+    "en": ["Delete App media model", "Delete an App-private media model from the App's catalog."],
+    "zh": ["删除 App 媒体模型", "从当前 App 目录中删除应用私有媒体模型。"]
+  },
+  "GET /v1/apps/media/pricing": {
+    "en": ["List App pricing rules", "List the credit pricing rules in effect for the authenticated App (App rules override platform rules)."],
+    "zh": ["列出 App 定价规则", "列出当前 App 生效的积分定价规则（应用规则覆盖平台规则）。"]
+  },
+  "POST /v1/apps/media/pricing": {
+    "en": ["Upsert App pricing rule", "Create or update an App-level pricing rule for a media model."],
+    "zh": ["写入 App 定价规则", "为媒体模型创建或更新应用级定价规则。"]
+  },
+  "PATCH /v1/apps/media/pricing/{rule_id}": {
+    "en": ["Update App pricing rule", "Partially update an App pricing rule."],
+    "zh": ["修改 App 定价规则", "局部更新应用定价规则。"]
+  },
+  "DELETE /v1/apps/media/pricing/{rule_id}": {
+    "en": ["Delete App pricing rule", "Delete an App pricing rule."],
+    "zh": ["删除 App 定价规则", "删除应用定价规则。"]
+  },
+  "GET /v1/apps/media/gateways": {
+    "en": ["List App gateway bindings", "List media gateway bindings configured by the authenticated App."],
+    "zh": ["列出 App 网关绑定", "列出当前 App 配置的媒体网关绑定。"]
+  },
+  "POST /v1/apps/media/gateways": {
+    "en": ["Upsert App gateway binding", "Create or update an App-owned media gateway binding with its protocol family, base URL, and credentials."],
+    "zh": ["写入 App 网关绑定", "创建或更新应用自有媒体网关绑定，包括协议族、Base URL 与凭据。"]
+  },
+  "PATCH /v1/apps/media/gateways/{binding_id}": {
+    "en": ["Update App gateway binding", "Partially update an App-owned media gateway binding."],
+    "zh": ["修改 App 网关绑定", "局部更新应用自有媒体网关绑定。"]
+  },
+  "DELETE /v1/apps/media/gateways/{binding_id}": {
+    "en": ["Delete App gateway binding", "Delete an App-owned media gateway binding."],
+    "zh": ["删除 App 网关绑定", "删除应用自有媒体网关绑定。"]
+  },
+  "POST /v1/apps/media/gateways/probe": {
+    "en": ["Probe App media gateway", "Zero-cost connectivity and capability probe that auto-detects the gateway protocol family (image/video) and available models."],
+    "zh": ["探测 App 媒体网关", "零成本探测连通性与能力，自动识别网关协议族（图片/视频）与可用模型。"]
+  },
+  "POST /v1/apps/media/gateways/sync-openai-models": {
+    "en": ["Sync App OpenAI image models", "Sync image models from the App's own OpenAI-compatible gateway into App-private model rows."],
+    "zh": ["同步 App OpenAI 图片模型", "从应用自有的 OpenAI 兼容网关同步图片模型到应用私有模型记录。"]
+  },
+  "POST /v1/apps/users/{user_id}/credits/topup": {
+    "en": ["Top up user credits", "Credit an end user's wallet (`amount_credits`), optionally with `idempotency_key`, `description`, `reference_id`, and `deduct_from_app_wallet`. Uses row locks to prevent double crediting."],
+    "zh": ["为用户充值积分", "为用户积分钱包入账（`amount_credits`），可选 `idempotency_key`、`description`、`reference_id` 与 `deduct_from_app_wallet`，使用行锁防止重复入账。"]
+  },
+  "GET /v1/apps/users/{user_id}/credits": {
+    "en": ["Get user credits", "Return an end user's current credit balance and wallet metadata."],
+    "zh": ["查看用户积分", "返回指定终端用户的积分余额与钱包信息。"]
+  },
+  "GET /v1/apps/users/{user_id}/credits/ledger": {
+    "en": ["Get user credit ledger", "Return credit ledger entries (top-ups, consumption, refunds) for an end user."],
+    "zh": ["查看用户积分流水", "返回指定终端用户的积分流水（充值、消费、退款）。"]
+  },
+  "GET /v1/users/me/credits": {
+    "en": ["Get my credits", "Return the authenticated end user's credit balance."],
+    "zh": ["查看我的积分", "返回当前终端用户的积分余额。"]
+  },
+  "GET /v1/users/me/credits/ledger": {
+    "en": ["Get my credit ledger", "Return the authenticated end user's credit ledger entries."],
+    "zh": ["查看我的积分流水", "返回当前终端用户的积分流水记录。"]
+  },
+  "GET /v1/media/models": {
+    "en": ["List media models", "List media generation models available to the caller with modality, capabilities, and credit pricing."],
+    "zh": ["列出媒体模型", "列出当前调用方可用的媒体生成模型及其模态、能力与积分价格。"]
+  },
+  "POST /v1/media/images/generate": {
+    "en": ["Generate images", "Generate images from a prompt. Supports model, size, quality, count `n`, conversation artifact references, and `conversation_id`. Credits are pre-deducted and settled on completion."],
+    "zh": ["生成图片", "根据提示词生成图片，支持 `model`、`size`、`quality`、数量 `n`、会话 Artifact 参考图与 `conversation_id`。积分预扣并在完成后结算。"]
+  },
+  "POST /v1/media/videos/generate": {
+    "en": ["Generate video", "Start a video generation task from a prompt, optional first/last frame URL or conversation artifact, duration, resolution, and aspect ratio."],
+    "zh": ["生成视频", "创建视频生成任务，支持提示词、可选首/尾帧 URL 或会话 Artifact、时长、分辨率与宽高比。"]
+  },
+  "GET /v1/media/tasks/{task_id}": {
+    "en": ["Get media task status", "Poll a media generation task's status, progress, error details, and resulting artifacts."],
+    "zh": ["获取媒体任务状态", "轮询媒体生成任务的状态、进度、错误信息与结果 Artifact。"]
+  },
+  "POST /v1/media/tasks/{task_id}/cancel": {
+    "en": ["Cancel media task", "Request cancellation of a pending or running media generation task and release reserved credits according to policy."],
+    "zh": ["取消媒体任务", "请求取消待处理或运行中的媒体生成任务，并按策略释放预留积分。"]
+  },
+  "GET /v1/media/artifacts/{signed_token}": {
+    "en": ["Stream signed media artifact", "Serve a generated media artifact through a signed URL token without an API key. Supports HTTP `Range` for media playback."],
+    "zh": ["读取签名媒体 Artifact", "通过签名 URL 令牌读取生成的媒体文件，无需 API Key，支持 HTTP `Range` 以便播放。"]
+  },
+  "POST /v1/webhooks/media/apimart/callback": {
+    "en": ["Receive APIMart media callback", "Provider callback endpoint for asynchronous video generation. Requests are authenticated with `X-Webhook-Signature`."],
+    "zh": ["接收 APIMart 媒体回调", "异步视频生成的供应商回调端点，使用 `X-Webhook-Signature` 验签。"]
+  }
+}

@@ -1,0 +1,95 @@
+---
+title: "Official SDKs"
+description: "TypeScript/Web, Android (Kotlin), and Python clients with token refresh, reconnection, HITL resume, and live voice."
+---
+
+You can call every endpoint directly with HTTP, but the official SDKs handle the hard parts: single-flight token refresh, SSE reconnection with sequence replay, run checkpoint restoration after process death, and AG-UI event reduction.
+
+## TypeScript / Web (`@saas-agent/sdk`)
+
+Zero-runtime-dependency ESM package for browsers, Electron, and Node.js 20+. Requires only standard Web APIs (`fetch`, `ReadableStream`, `WebSocket`, `crypto.subtle`, `AudioContext`).
+
+```ts
+import { SaasAgentBrowser } from "@saas-agent/sdk";
+
+export const webSdk = SaasAgentBrowser.create({
+  baseUrl: "https://agent.bahew.com",
+  authOptions: {
+    refreshLeewaySeconds: 60, // refresh proactively 60s before expiry
+  },
+  resiliencePolicy: {
+    maxStreamReconnectAttempts: 12,
+    initialBackoffMs: 500,
+    maxBackoffMs: 15_000,
+    createRunRetriesOnNetworkError: 3,
+  },
+});
+
+export const sdk = webSdk.client;
+
+// After your backend exchanges a token for the end user:
+await sdk.setTokenSession({
+  access_token: accessToken,
+  refresh_token: refreshToken,
+  expires_in: expiresInSeconds,
+  user_id: userId,
+  app_id: appId,
+});
+
+// Revoke refresh token remotely and clear local state
+await sdk.auth.logout({ revokeAll: false });
+```
+
+- Entry points: `@saas-agent/sdk` (core + browser adapters) and `@saas-agent/sdk/browser` (SSR-safe browser adapters).
+- Default token storage is `sessionStorage`; pass `tokenStorage: localStorage` if you need cross-tab sessions.
+- Concurrent `401`s trigger a single refresh request (`AuthCoordinator` single-flight lock); the server's refresh-token reuse detection stays satisfied.
+
+## Android / Kotlin
+
+Two artifacts, `minSdk 26`, Java 17, Kotlin 2.0+, Coroutines:
+
+- `:saas-agent-core` — pure Kotlin/JVM: auth refresh, AG-UI 1.0 models, HTTP/SSE/WS transports, `ResilientRunController`, `AguiEventReducer`.
+- `:saas-agent-android` — Android adapters: `AndroidKeystoreTokenStore`, `AndroidSQLiteRunCheckpointStore`, `AndroidNetworkMonitor`, `AndroidAttachmentProcessor`, `AndroidLiveAudioEngine`, `SaasAgentAndroid`.
+
+```kotlin
+// settings.gradle.kts (composite build from source)
+includeBuild("../path/to/saasagent/sdk/android") {
+    dependencySubstitution {
+        substitute(module("com.saasagent.sdk:saas-agent-core")).using(project(":saas-agent-core"))
+        substitute(module("com.saasagent.sdk:saas-agent-android")).using(project(":saas-agent-android"))
+    }
+}
+
+// app/build.gradle.kts
+dependencies {
+    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+}
+```
+
+The manifest already declares `INTERNET`, `ACCESS_NETWORK_STATE`, and `MODIFY_AUDIO_SETTINGS`. Add `RECORD_AUDIO` (and optionally `BLUETOOTH_CONNECT` on Android 12+) for live voice. Build an AAR with `.\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease`. Pair with `AndroidSQLiteRunCheckpointStore` so runs continue seamlessly after network loss or process death.
+
+## Python (`saas-agent-sdk`)
+
+Async client over REST + AG-UI SSE, Python 3.11+, depends only on `httpx`.
+
+```python
+from saas_agent_sdk import SaasAgentAsyncClient
+
+async with SaasAgentAsyncClient("https://agent.bahew.com", token=api_key) as client:
+    run = await client.start_run(conversation_id=conv_id, message="Hello!")
+    async for evt in client.stream_run_events(run["id"]):
+        print(evt["id"], evt["data"]["type"])
+```
+
+Use the Python SDK for backend automations, routines, evaluation scripts, and server-to-server integrations where the App API key lives safely.
+
+## Choosing a credential per client
+
+| Client | Credential | Notes |
+| --- | --- | --- |
+| Browser / Web | End-user JWT + refresh token | Obtained from your backend via `exchange-token`; never ship `sk-app-*`. |
+| Android / iOS | End-user JWT + refresh token | Store tokens in Keystore/Keychain; use short expirations. |
+| Your backend | App API key (`X-API-Key`) | Can delegate to users with `X-User-Sub` / `X-User-Id`. |
+| CI / admin scripts | Platform JWT or `X-Platform-Admin-Key` | Only for management and superadmin endpoints. |
+
+For integration details see `sdk/android/INTEGRATION.md` and `sdk/typescript/INTEGRATION.md` in the server repository.

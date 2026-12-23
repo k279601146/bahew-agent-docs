@@ -1,47 +1,156 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "Create an app, register an agent, and stream your first AG-UI run."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+This guide takes you from zero to a streaming agent response using REST calls. Every step maps to an endpoint in the API Reference.
 
 ## Prerequisites
 
-Before you begin, you must have:
+- A running Bahew Agent server (local `http://localhost:8080` or `https://agent.bahew.com`).
+- `curl` and a platform account. Register one with `POST /v1/platform/auth/register`, or ask an administrator to create one.
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+## Step 1 — Sign in as a platform developer
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
-    ```bash inline
-    npm install your-package
+  <Step title="Register or log in">
+    ```bash
+    curl -X POST https://agent.bahew.com/v1/platform/auth/register \
+      -H "Content-Type: application/json" \
+      -d '{
+        "email": "dev@example.com",
+        "password": "your-strong-password",
+        "display_name": "Dev Team"
+      }'
     ```
+
+    Or, if you already have an account:
+
+    ```bash
+    curl -X POST https://agent.bahew.com/v1/platform/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"email": "dev@example.com", "password": "your-strong-password"}'
+    ```
+
+    The response contains `access_token`, `refresh_token`, `expires_in`, and `user`. Store `access_token` as `PLATFORM_TOKEN`. Platform tokens are only valid for platform and app-management endpoints, never as an end-user credential.
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash inline
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+  <Step title="Create an App">
+    An App is your tenant boundary. Creating it bootstraps a default service user, a `sk-app-*` API key, and a management JWT.
 
-    ```bash inline
-    your-cli start
+    ```bash
+    curl -X POST https://agent.bahew.com/v1/apps \
+      -H "Authorization: Bearer $PLATFORM_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{"slug": "my-diary-app", "name": "My Diary App"}'
     ```
+
+    The response includes `app_id`, `api_key` (shown once, format `sk-app-...`), `api_key_prefix`, and `default_user_id`. Store `api_key` on your **backend** as `APP_API_KEY`. Never ship it in a mobile or browser bundle.
   </Step>
 </Steps>
 
-<Check>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Step 2 — Register an Agent
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Check>
+Agents are scoped to the authenticated App. Use the App API key via `X-API-Key` (or `Authorization: Bearer sk-app-...`).
+
+```bash
+curl -X POST https://agent.bahew.com/v1/agents \
+  -H "X-API-Key: $APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "slug": "diary-coach",
+    "name": "Diary Coach",
+    "system_instruction": "You are a warm, concise journaling coach.",
+    "model_provider": "gemini",
+    "model_name": "gemini-2.5-flash",
+    "memory_enabled": true
+  }'
+```
+
+Save the returned `id` as `AGENT_ID`. To inspect available model providers first, call `GET /v1/models`. Update the definition with `PATCH /v1/agents/{agent_id}` and snapshot it with `POST /v1/agents/{agent_id}/publish`.
+
+## Step 3 — Mint an end-user token
+
+Mobile and web clients should authenticate with a short-lived end-user JWT, not an App API key. Your backend exchanges your own user identifier (`external_sub`) for one:
+
+```bash
+curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
+  -H "X-API-Key: $APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "external_sub": "user-10001",
+    "create_if_missing": true,
+    "display_name": "Zhang San",
+    "expires_in_minutes": 60
+  }'
+```
+
+The response returns `access_token` (end-user JWT), `refresh_token`, and `expires_in`. The user is created automatically when `create_if_missing` is `true`.
+
+## Step 4 — Create a conversation
+
+```bash
+curl -X POST https://agent.bahew.com/v1/conversations \
+  -H "Authorization: Bearer $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"agent_id": "'"$AGENT_ID"'", "title": "Morning pages"}'
+```
+
+Keep the returned conversation `id` as `CONVERSATION_ID`. The server binds an app-isolated ADK session to it automatically.
+
+## Step 5 — Start a run and stream AG-UI events
+
+<Steps>
+  <Step title="Call create-and-run with streaming">
+    ```bash
+    curl -N -X POST "https://agent.bahew.com/v1/conversations/$CONVERSATION_ID/runs?stream=true" \
+      -H "Authorization: Bearer $USER_TOKEN" \
+      -H "Content-Type: application/json" \
+      -H "Accept: text/event-stream" \
+      -H "Idempotency-Key: morning-pages-001" \
+      -d '{"message": "Help me reflect on today in three sentences."}'
+    ```
+
+    Without `stream=true` the call returns `202 Accepted` with a `RunResponse` containing the `id`. You can then subscribe with `GET /v1/runs/{run_id}/events`, which also supports SSE and replay.
+  </Step>
+
+  <Step title="Read the event stream">
+    Each SSE frame carries a monotonically increasing `id` equal to the event `seq`, and the `data` payload is a standard AG-UI event:
+
+    ```text
+    id: 1
+    data: {"type":"RUN_STARTED","threadId":"...","runId":"..."}
+
+    id: 2
+    data: {"type":"TEXT_MESSAGE_START","messageId":"msg-1","role":"assistant"}
+
+    id: 3
+    data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"Today you..."}
+
+    id: 4
+    data: {"type":"TEXT_MESSAGE_END","messageId":"msg-1"}
+
+    id: 5
+    data: {"type":"RUN_FINISHED","threadId":"...","runId":"...","outcome":"success"}
+    ```
+
+    Disconnecting from the stream does **not** cancel the run. On reconnect, send `Last-Event-ID: 4` or `?after_seq=4` to resume exactly where you left off.
+  </Step>
+</Steps>
+
+## What's next
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/concepts/authentication">
+    Token types, refresh and logout, delegation headers, and error codes.
+  </Card>
+  <Card title="Runs & streaming" icon="wave-square" href="/concepts/runs-and-streaming">
+    Cancel, HITL pause and resume, event history, and the AG-UI endpoint.
+  </Card>
+  <Card title="Memory & knowledge" icon="brain" href="/guides/memory-knowledge">
+    Long-term memory, Knowledge Bases, files, and webhooks.
+  </Card>
+  <Card title="SDKs" icon="cube" href="/guides/sdks">
+    Use the TypeScript, Android, or Python SDK instead of raw HTTP.
+  </Card>
+</CardGroup>

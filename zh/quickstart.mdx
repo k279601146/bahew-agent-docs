@@ -1,0 +1,156 @@
+---
+title: "快速开始"
+description: "创建应用、注册 Agent，并跑通第一个 AG-UI 流式 Run。"
+---
+
+本指南通过 REST 调用带你从零完成一次流式 Agent 响应。每一步都对应 API 参考中的接口。
+
+## 前置条件
+
+- 已运行 Bahew Agent 服务（本地 `http://localhost:8080` 或 `https://agent.bahew.com`）。
+- 已安装 `curl` 并拥有平台开发者账号。可通过 `POST /v1/platform/auth/register` 注册，或联系管理员创建。
+
+## 第一步 — 登录平台开发者账号
+
+<Steps>
+  <Step title="注册或登录">
+    ```bash
+    curl -X POST https://agent.bahew.com/v1/platform/auth/register \
+      -H "Content-Type: application/json" \
+      -d '{
+        "email": "dev@example.com",
+        "password": "your-strong-password",
+        "display_name": "研发团队"
+      }'
+    ```
+
+    如果已有账号，则直接登录：
+
+    ```bash
+    curl -X POST https://agent.bahew.com/v1/platform/auth/login \
+      -H "Content-Type: application/json" \
+      -d '{"email": "dev@example.com", "password": "your-strong-password"}'
+    ```
+
+    响应包含 `access_token`、`refresh_token`、`expires_in` 与 `user`。将 `access_token` 记为 `PLATFORM_TOKEN`。平台 Token 仅用于平台与多 App 管理接口，不能作为终端用户凭据使用。
+  </Step>
+
+  <Step title="创建 App">
+    App 是你的应用隔离边界。创建时会自动初始化默认服务用户、`sk-app-*` API Key 与管理用 JWT。
+
+    ```bash
+    curl -X POST https://agent.bahew.com/v1/apps \
+      -H "Authorization: Bearer $PLATFORM_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{"slug": "my-diary-app", "name": "我的日记应用"}'
+    ```
+
+    响应包含 `app_id`、`api_key`（仅返回一次，格式为 `sk-app-...`）、`api_key_prefix` 与 `default_user_id`。请将 `api_key` 仅保存在**自有后端**，记为 `APP_API_KEY`，切勿写入移动端或浏览器代码包。
+  </Step>
+</Steps>
+
+## 第二步 — 注册 Agent
+
+Agent 归属于当前认证的 App。通过 `X-API-Key`（或 `Authorization: Bearer sk-app-...`）传入 App API Key。
+
+```bash
+curl -X POST https://agent.bahew.com/v1/agents \
+  -H "X-API-Key: $APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "slug": "diary-coach",
+    "name": "日记教练",
+    "system_instruction": "你是一位温和、简洁的写日记教练。",
+    "model_provider": "gemini",
+    "model_name": "gemini-2.5-flash",
+    "memory_enabled": true
+  }'
+```
+
+将返回的 `id` 记为 `AGENT_ID`。可先调用 `GET /v1/models` 查看支持的模型供应商；使用 `PATCH /v1/agents/{agent_id}` 更新定义，使用 `POST /v1/agents/{agent_id}/publish` 发布不可变版本快照。
+
+## 第三步 — 换取终端用户 Token
+
+移动端与 Web 客户端应使用短期终端用户 JWT，而不是 App API Key。由你的业务后端用用户标识（`external_sub`）换取：
+
+```bash
+curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
+  -H "X-API-Key: $APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "external_sub": "user-10001",
+    "create_if_missing": true,
+    "display_name": "张三",
+    "expires_in_minutes": 60
+  }'
+```
+
+响应返回 `access_token`（终端用户 JWT）、`refresh_token` 与 `expires_in`。当 `create_if_missing` 为 `true` 且用户不存在时会自动创建。
+
+## 第四步 — 创建会话
+
+```bash
+curl -X POST https://agent.bahew.com/v1/conversations \
+  -H "Authorization: Bearer $USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"agent_id": "'"$AGENT_ID"'", "title": "晨间记录"}'
+```
+
+将返回的会话 `id` 记为 `CONVERSATION_ID`。服务端会自动为其绑定一个应用隔离的 ADK Session。
+
+## 第五步 — 启动 Run 并接收 AG-UI 事件流
+
+<Steps>
+  <Step title="以流式方式创建并启动 Run">
+    ```bash
+    curl -N -X POST "https://agent.bahew.com/v1/conversations/$CONVERSATION_ID/runs?stream=true" \
+      -H "Authorization: Bearer $USER_TOKEN" \
+      -H "Content-Type: application/json" \
+      -H "Accept: text/event-stream" \
+      -H "Idempotency-Key: morning-pages-001" \
+      -d '{"message": "请用三句话帮我回顾今天。"}'
+    ```
+
+    不带 `stream=true` 时，接口返回 `202 Accepted` 及包含 `id` 的 `RunResponse`，随后可用 `GET /v1/runs/{run_id}/events` 订阅 SSE 事件流（支持重放）。
+  </Step>
+
+  <Step title="解析事件流">
+    每一帧 SSE 的 `id` 即事件的单调递增 `seq`，`data` 为官方 AG-UI 事件：
+
+    ```text
+    id: 1
+    data: {"type":"RUN_STARTED","threadId":"...","runId":"..."}
+
+    id: 2
+    data: {"type":"TEXT_MESSAGE_START","messageId":"msg-1","role":"assistant"}
+
+    id: 3
+    data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"今天你..."}
+
+    id: 4
+    data: {"type":"TEXT_MESSAGE_END","messageId":"msg-1"}
+
+    id: 5
+    data: {"type":"RUN_FINISHED","threadId":"...","runId":"...","outcome":"success"}
+    ```
+
+    断开 SSE 连接**不会**取消后台 Run。重连时携带 `Last-Event-ID: 4` 或 `?after_seq=4` 即可从断点无损续传。
+  </Step>
+</Steps>
+
+## 接下来
+
+<CardGroup cols={2}>
+  <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
+    Token 类型、刷新与退出、代理请求头与错误码。
+  </Card>
+  <Card title="Run 与流式事件" icon="wave-square" href="/zh/concepts/runs-and-streaming">
+    取消、HITL 暂停与恢复、事件历史与 AG-UI 端点。
+  </Card>
+  <Card title="记忆与知识库" icon="brain" href="/zh/guides/memory-knowledge">
+    长期记忆、知识库、文件与 Webhook。
+  </Card>
+  <Card title="客户端 SDK" icon="cube" href="/zh/guides/sdks">
+    使用 TypeScript、Android 或 Python SDK 替代原始 HTTP 调用。
+  </Card>
+</CardGroup>

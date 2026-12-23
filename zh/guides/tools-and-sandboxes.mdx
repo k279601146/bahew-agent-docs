@@ -1,0 +1,102 @@
+---
+title: "工具、MCP、沙箱与评估"
+description: "注册工具与 MCP Server（带 SSRF 防护）、执行隔离沙箱、存储 BYOK 凭据，并对 Agent 进行评估与优化。"
+---
+
+当 Agent 能真正执行动作时才有价值。Bahew Agent 为每个 App 提供工具注册表、MCP 与 Skills 支持、托管沙箱、加密 BYOK 凭据，以及基于 ADK 的评估与优化接口。
+
+## 工具注册表
+
+工具是 App 级可复用定义，Agent 通过 `enabled_tools`、`mcp_servers`、`skills`、`plugins` 字段引用（或绑定覆盖）。
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/tools` | 注册工具：`slug`、`name`、`kind`、`description`、`config`、`is_enabled`。 |
+| `GET /v1/tools` | 列出工具，支持 `?kind=` 过滤。 |
+| `GET /v1/tools/{tool_id}` | 获取工具定义。 |
+| `PATCH /v1/tools/{tool_id}` | 更新配置或启停状态。 |
+| `DELETE /v1/tools/{tool_id}` | 删除工具。 |
+
+支持的 `kind`：
+
+| 类型 | 配置说明 |
+| --- | --- |
+| `builtin` | 内置平台工具名称（如请求输入、用户选择、接地检索、退出循环、人工确认等）。 |
+| `mcp_server` | 远程 MCP Server 连接配置；URL 校验默认拒绝私有/链路本地地址（`allow_stdio_mcp_servers=false` 时禁用 stdio MCP）。 |
+| `openapi` | OpenAPI 文档 URL 或内联 Schema，用于 HTTP 工具调用，受 SSRF 校验约束。 |
+| `skill` | 引用平台提供的打包 Agent Skill。 |
+
+安全默认值：
+
+- 内置 Bash / 本地执行默认禁用（`allow_bash_tool=false`）。
+- 远程 URL（MCP、OpenAPI、Webhook、媒体网关）统一经 `validate_remote_url` 校验，默认拦截回环、私有网段与云元数据地址。
+- 被禁用的工具在运行时会被忽略，只有对当前 Agent 启用的工具才会被绑定。
+
+## BYOK 凭据
+
+### 应用级模型与网关凭据
+
+`/v1/credentials` 用于加密存储 App 的模型 Provider 与媒体网关密钥：
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/credentials` | 写入/更新凭据：`provider`、`api_key`、`api_base`、`allowed_models`、`is_active`。 |
+| `GET /v1/credentials` | 列出凭据，仅返回脱敏 `masked_api_key`。 |
+| `POST /v1/credentials/probe` | 探测自定义模型网关连通性（可覆盖 `api_base`）并发现可用模型。 |
+| `DELETE /v1/credentials/{provider}` | 删除指定 Provider 凭据。 |
+
+### 终端用户工具凭据
+
+`/v1/user-credentials` 用于管理终端用户访问第三方工具时的 OAuth / API 凭据。该组接口要求明确的终端用户身份，纯 App 服务 Key 会被拒绝。凭据加密存储且从不回显明文，摘要包含 `credential_key`、`auth_type`、`has_refresh_token` 与 `expires_at`。
+
+- `GET /v1/user-credentials`
+- `PUT /v1/user-credentials/{credential_key}` — `auth_type`（如 `oauth2` 或 `api_key`）、`access_token`、`refresh_token`、`expires_at`、`client_id`、`api_key`。
+- `DELETE /v1/user-credentials/{credential_key}`
+
+OAuth 2.0 协商与 Token 刷新由服务端通过 ADK 凭据服务完成。
+
+## 沙箱
+
+需要执行代码或命令的 Agent 运行在由 `SandboxManager` 管理的多租户隔离沙箱中，支持 TTL 续期、过期回收与故障恢复。
+
+| 接口 | 作用 |
+| --- | --- |
+| `GET /v1/sandboxes` | 列出当前调用方可见的沙箱，可按状态或会话过滤。 |
+| `GET /v1/sandboxes/{sandbox_id}` | 查看后端类型、镜像、工作目录、状态、`ttl_seconds`、`expires_at`、`resource_limits`、`policy_snapshot` 与恢复次数。 |
+| `POST /v1/sandboxes/{sandbox_id}/renew` | 续期 TTL（`ttl_seconds` 取值 30–86400）。 |
+| `DELETE /v1/sandboxes/{sandbox_id}` | 关闭沙箱并释放资源。 |
+| `GET /v1/sandboxes/{sandbox_id}/audit-logs` | 查询该沙箱的命令审计记录（已脱敏）。 |
+
+执行策略要点：
+
+- 结构化命令分类器（`command_safety.py`）将 argv 命令分类为 allow / ask / deny，而非简单字符串匹配。
+- `SandboxSecurityPolicy` 强制租户路径隔离、超时、资源上限与审计脱敏。
+- 沙箱元数据按 App 与 User 隔离；关闭操作幂等，过期沙箱会被自动回收。
+
+## 评估与优化
+
+ADK 原生评估能力按 Agent 暴露：
+
+- `POST /v1/agents/{agent_id}/evaluate` — 运行 `LocalEvalService` 推理与评估。请求体：`cases`（必填），可选 `eval_set_id`、`metrics`、`tool_trajectory_threshold`、`num_runs`、`parallelism`、`live_model_config`、`user_simulator_config`。返回逐用例得分与轨迹指标。
+- `POST /v1/agents/{agent_id}/optimize` — 运行 `GridSearchAgentOptimizer` 或 `SimplePromptOptimizer`。请求体：`cases`（必填）、`optimizer_type`、`param_grid`、`metrics`、`num_iterations`、`batch_size`、`max_concurrent_candidates`、`scheduler`、`optimizer_model`、`seed`。
+
+## Agent 间协作（A2A）
+
+每个 Agent 都可以作为 A2A 服务端：
+
+- `GET /v1/agents/{agent_id}/agent-card`（及 `/.well-known/agent-card.json`）返回 A2A Agent Card。
+- `POST /v1/agents/{agent_id}/a2a` 为 JSON-RPC 2.0 端点，支持 `message/send`、`message/stream`、`tasks/get` 与 `tasks/cancel`。
+- `GET /v1/agents/{agent_id}/mcp-server` 返回基于 ADK `to_mcp_server` 导出的 MCP 工具元信息。
+
+## 定时任务与事件触发
+
+Agent 可以按计划无人值守运行，或响应外部事件：
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/routines` | 创建 Cron 定时任务：`agent_id`、`name`、`prompt`、`cron_expression`（5 字段），可选 `timezone`、`description`、`conversation_id`、`allowed_secret_keys`、`config`、`status`。 |
+| `GET /v1/routines`、`GET/PATCH/DELETE /v1/routines/{id}` | 管理定时任务。 |
+| `POST /v1/routines/{routine_id}/trigger` | 立即触发一次任务，不改变既有调度时间（202）。 |
+| `POST /v1/agents/{agent_id}/trigger` | 入站事件触发：`event_type`、`event_id`、`source`、`message`、`payload`。创建会话前先去重，随后启动无头后台 Run（202，返回 `X-Run-Id`、`X-Conversation-Id`、`deduplicated`）。 |
+
+定时任务运行在无头隔离模式中，客户端传入的上下文无法伪造受信任的系统级键。

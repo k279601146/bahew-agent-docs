@@ -1,0 +1,62 @@
+{
+  "POST /v1/knowledge-bases": {
+    "en": ["Create knowledge base", "Create an App-scoped knowledge base with `name`, optional `description`, `chunk_size`, and `chunk_overlap`. Requires `agents:write`."],
+    "zh": ["创建知识库", "创建 App 级知识库：`name`，可选 `description`、`chunk_size`、`chunk_overlap`。需要 `agents:write` Scope。"]
+  },
+  "GET /v1/knowledge-bases": {
+    "en": ["List knowledge bases", "List knowledge bases accessible to the authenticated App or user."],
+    "zh": ["列出知识库", "列出当前 App 或用户可访问的知识库。"]
+  },
+  "POST /v1/knowledge-bases/search": {
+    "en": ["Search across knowledge bases", "Run one hybrid retrieval query across multiple knowledge bases and merge the ranked results."],
+    "zh": ["跨知识库检索", "一次调用在多个知识库中执行混合检索并合并排序结果。"]
+  },
+  "GET /v1/knowledge-bases/{kb_id}": {
+    "en": ["Get knowledge base", "Retrieve a knowledge base's metadata, chunking configuration, and document counts."],
+    "zh": ["获取知识库", "获取知识库元数据、分块配置与文档数量。"]
+  },
+  "PATCH /v1/knowledge-bases/{kb_id}": {
+    "en": ["Update knowledge base", "Update a knowledge base's name, description, or default chunking settings."],
+    "zh": ["更新知识库", "更新知识库名称、描述或默认分块设置。"]
+  },
+  "DELETE /v1/knowledge-bases/{kb_id}": {
+    "en": ["Delete knowledge base", "Delete a knowledge base together with its documents and chunks. Requires `agents:write`."],
+    "zh": ["删除知识库", "删除知识库及其全部文档与分块，需要 `agents:write` Scope。"]
+  },
+  "POST /v1/knowledge-bases/{kb_id}/reindex": {
+    "en": ["Reindex knowledge base", "Re-chunk and re-embed every document in a knowledge base."],
+    "zh": ["重建知识库索引", "重新分块并向量化知识库中的全部文档。"]
+  },
+  "POST /v1/knowledge-bases/{kb_id}/documents": {
+    "en": ["Ingest knowledge document", "Add a document from inline `content` or an uploaded `source_file_id`. Supports `async_ingest`, `deduplicate`, `contextual_enrichment`, `reject_unsafe`, and `visibility` (`app` or `user_private`)."],
+    "zh": ["知识库文档入库", "通过内联 `content` 或已上传的 `source_file_id` 添加文档。支持 `async_ingest`、`deduplicate`、`contextual_enrichment`、`reject_unsafe` 与 `visibility`（`app` 或 `user_private`）。"]
+  },
+  "GET /v1/knowledge-bases/{kb_id}/documents": {
+    "en": ["List knowledge documents", "List documents in a knowledge base with ingestion status, chunk counts, and metadata."],
+    "zh": ["列出知识库文档", "列出知识库文档及其入库状态、分块数量与元数据。"]
+  },
+  "PATCH /v1/knowledge-bases/{kb_id}/documents/{document_id}": {
+    "en": ["Update knowledge document", "Update a document's title, content, metadata, or visibility. Content changes trigger re-embedding."],
+    "zh": ["更新知识库文档", "更新文档标题、内容、元数据或可见性；内容变更会触发重新向量化。"]
+  },
+  "GET /v1/knowledge-bases/{kb_id}/documents/{document_id}": {
+    "en": ["Get knowledge document", "Retrieve a single document's metadata, ingestion status, and chunk statistics."],
+    "zh": ["获取知识库文档", "获取单个文档的元数据、入库状态与分块统计。"]
+  },
+  "DELETE /v1/knowledge-bases/{kb_id}/documents/{document_id}": {
+    "en": ["Delete knowledge document", "Delete a document and all of its chunks and embeddings."],
+    "zh": ["删除知识库文档", "删除文档及其全部分块与向量。"]
+  },
+  "POST /v1/knowledge-bases/{kb_id}/documents/{document_id}/reindex": {
+    "en": ["Reindex knowledge document", "Re-chunk and re-embed a single document."],
+    "zh": ["重建文档索引", "对单个文档重新分块并向量化。"]
+  },
+  "GET /v1/knowledge-bases/{kb_id}/documents/{document_id}/chunks": {
+    "en": ["List document chunks", "List the stored chunks of a document, including chunk indices, token counts, and text."],
+    "zh": ["列出文档分块", "列出文档已存储的分块，包括序号、Token 数与文本内容。"]
+  },
+  "POST /v1/knowledge-bases/{kb_id}/search": {
+    "en": ["Search knowledge base", "Hybrid retrieval within a knowledge base. Supports `filters`, `fusion_mode`, `rrf_k`, `score_threshold`, `expand_neighbors`, and optional `rerank`."],
+    "zh": ["检索知识库", "在单个知识库内执行混合检索，支持 `filters`、`fusion_mode`、`rrf_k`、`score_threshold`、`expand_neighbors` 与可选 `rerank`。"]
+  }
+}

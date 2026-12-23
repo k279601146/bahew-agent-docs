@@ -1,0 +1,93 @@
+---
+title: "核心实体与隔离"
+description: "App、User、Agent、Conversation、ADK Session、Run 与 Event 之间的关系，以及多应用隔离机制。"
+---
+
+Bahew Agent 从架构层面支持多租户：每个请求都会认证到一个 **App**，所有读写都受该 App 边界约束。
+
+## 实体模型
+
+```text
+App (apps)                         租户根实体：配额、BYOK 凭据、计费
+ ├── User (users)                  终端用户，由 external_sub 标识
+ ├── Agent (agents)                带版本的 Agent 定义与已发布快照
+ │    ├── Tool / MCP / Skill       应用级注册或内置
+ │    └── AgentVersion /publish 生成的不可变快照
+ ├── Conversation (conversations)  归属 (app, user) 的业务会话
+ │    └── ADK Session 绑定         一个活跃会话 + 历史会话
+ ├── Run (runs)                    一次 Agent 执行任务
+ │    └── Event (run_events)       带单调 seq 1..N 的 AG-UI 事件
+ ├── Memory (memories)             按 (app, user) 隔离的长期记忆
+ ├── Knowledge Base                文档、分块与向量
+ ├── File (files)                  上传文件与 Artifact
+ └── Wallet / Subscription         应用钱包、套餐与积分流水
+```
+
+## 实体说明
+
+| 实体 | 数据表 | 关键关系 | 说明 |
+| --- | --- | --- | --- |
+| **App** | `apps` | 归属某个平台开发者 | 软删除后 `status='deleted'`；停用（`status='suspended'`）会立即阻断所有运行时请求。 |
+| **User** | `users` | `app_id`，唯一约束 `(app_id, external_sub)` | 状态为 `active` / `disabled`；禁用后既有 Token 在下一次请求即失效。 |
+| **Agent** | `agents` | `app_id` | `PATCH` 会递增 `version`；`POST /publish` 写入不可变版本快照。 |
+| **Conversation** | `conversations` | `app_id`、`user_id`、`agent_id` | 持有 `active_adk_session_id` 与 `session_generation`；轮换 Session 时业务会话 ID 不变。 |
+| **ADK Session** | ADK 原生表 + `adk_session_bindings` | `conversation_id`、`app_id`、`user_id` | 内部执行状态，不直接暴露；统一通过会话接口访问。 |
+| **Run** | `runs` | `conversation_id`、`agent_id`、`user_id` | 独立于连接；通过 `parent_run_id` / `resumed_by_run_id` 关联 HITL 恢复。 |
+| **Event** | `run_events` | `run_id`，唯一 `(run_id, seq)` | 持久化的 AG-UI 事件；重放读取 `seq > after_seq`。 |
+| **Memory** | `memories` | `(app_id, user_id)` | 内容哈希去重，支持向量 + 词法检索。 |
+| **Knowledge** | `knowledge_bases`、`knowledge_documents` 及分块表 | `app_id` | 支持文档可见性控制与异步入库。 |
+| **File** | `files` | `(app_id, user_id)` | 元数据保存在 PostgreSQL，二进制内容存储在对象存储或数据库。 |
+
+## 隔离保障
+
+### 应用级归属校验
+
+所有仓储查询都会强制带上 `app_id` 过滤，而 `app_id` 来自已认证主体 — **绝不**信任请求体或查询参数里客户端传入的 `app_id`。跨 App 访问返回 `404` 或 `403`，不会泄露部分数据。
+
+### PostgreSQL 行级安全（RLS）
+
+全部核心业务表（共 14 张，包括 apps、users、agents、conversations、runs、run_events、memories、files、webhooks、知识库与文档表）启用了 `FORCE ROW LEVEL SECURITY`。在非特权运行角色 `saas_app_rls` 下，未绑定应用上下文的查询默认 **fail-closed**：返回 0 行并拒绝写入。
+
+### ADK Session 命名空间隔离
+
+ADK 原生表没有 `app_id` 字段，服务端通过三层机制隔离：
+
+- 通过 `adk_session_bindings` 校验会话归属权；
+- 复合命名空间：`app_name = app_{app_id.hex}_a_{agent_id.hex}`、`user_id = app_{app_id.hex}_u_{user_id.hex}`；
+- `GuardedSessionServiceProxy` 在每次 ADK Session 操作前校验绑定关系。
+
+### Conversation 与 ADK Session 解耦
+
+**Conversation** 是业务实体，**ADK Session** 是运行时执行上下文，两者刻意解耦：
+
+- `POST /v1/conversations/{id}/rotate-session` 会创建新的 ADK Session（`session_generation` 递增），客户端继续使用同一个 `conversation_id`。
+- `GET /v1/conversations/{id}/adk-sessions` 列出历史与当前绑定。
+- `GET /v1/conversations/{id}/state` 返回公开 `state`、`user_state` 与消息历史。
+- `POST /v1/conversations/{id}/rewind` 将会话状态与 Artifact 回滚到指定 `invocation_id` 之前。
+
+### 密钥与凭据
+
+App 的 BYOK 模型密钥、工具凭据与媒体网关凭据均使用 Fernet（AES + HMAC，`SAAS_AGENT_MASTER_ENCRYPTION_KEY`）加密存储；API Key 仅保存 SHA-256 哈希；列表接口只返回脱敏值。
+
+## Agent 复用与应用绑定
+
+Agent 默认归属创建它的 App（`GET /v1/agents`）。平台开发者也可以维护可复用 Agent，并通过 `POST /v1/apps/{app_id}/agents/{agent_id}/bind` 绑定到其他自有 App（支持配置与工具白名单覆盖）。`GET /v1/apps/me/agents` 返回当前 App 自有及已绑定的全部可用 Agent。
+
+能力发现相关接口：
+
+- `GET /v1/agents/{agent_id}/capabilities` — AG-UI 与 ADK 运行时能力。
+- `GET /v1/agents/{agent_id}/agent-card` — A2A Agent Card（也支持标准 `/.well-known/agent-card.json`）。
+- `GET /v1/agents/{agent_id}/mcp-server` — 导出的 FastMCP 工具元信息。
+- `GET /v1/agents/presets` — 内置多 Agent 蓝图预设。
+
+## 软删除与生命周期
+
+| 操作 | 效果 |
+| --- | --- |
+| `DELETE /v1/apps/{app_id}` | 软删除；App 及其 Key 立即不可用。 |
+| `DELETE /v1/apps/users/{user_id}` | 软禁用用户（`status='disabled'`），保留历史数据。 |
+| `DELETE /v1/agents/{agent_id}` | 归档 Agent；已发布的版本仍可查询。 |
+| `DELETE /v1/conversations/{id}` | 标记删除，不再出现在列表接口。 |
+| `DELETE /v1/files/{file_id}` | 删除元数据并清理底层存储。 |
+
+运行时状态迁移请参阅 [Run 与流式事件](/zh/concepts/runs-and-streaming)。

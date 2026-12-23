@@ -1,0 +1,154 @@
+---
+title: "认证与鉴权"
+description: "平台 JWT、App API Key、终端用户 Token、代理请求头、Scope 授权与统一错误格式。"
+---
+
+Bahew Agent 将**控制面**认证（平台开发者管理应用）与**运行时**认证（应用及其终端用户调用 Agent、会话与 Run）严格分离。不要把两类平面的凭据混用。
+
+## 凭据类型
+
+| 凭据 | 请求头 | 持有方 | 用途 |
+| --- | --- | --- | --- |
+| **平台 JWT** | `Authorization: Bearer <platform_jwt>` | 开发者控制台 / 自有管理后端 | `/v1/platform/*`、创建与管理 App |
+| **App API Key** | `X-API-Key: sk-app-...` 或 `Authorization: Bearer sk-app-...` | **仅限自有后端** | 服务端运行时调用、用户管理、应用级管理接口 |
+| **终端用户 JWT** | `Authorization: Bearer <runtime_jwt>` | Web / Android / iOS 客户端 | 会话、Run、记忆、文件、积分 |
+| **平台管理员 Key** | `X-Platform-Admin-Key` | 平台超级管理员 / CI | 替代超级管理员 JWT 执行平台级操作 |
+| **WebSocket Ticket** | `?ticket=` 或 `Sec-WebSocket-Protocol` | 建立 WS 会话的客户端 | 一次性、短时效的 WebSocket 握手凭据 |
+
+<Warning>
+  **严禁在浏览器、移动端或桌面客户端中内置 `sk-app-*` App API Key。** 客户端只能持有由自有后端换取的短期终端用户 JWT 与 Refresh Token。一旦泄露请立即轮换（`POST /v1/apps/api-keys/{key_id}/rotate`）。
+</Warning>
+
+## 平台（控制面）认证
+
+平台开发者通过 `/v1/platform/auth/*` 注册与登录：
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/platform/auth/register` | 使用邮箱、密码与显示名注册开发者账号。 |
+| `POST /v1/platform/auth/verify-email` | 使用邮件中的验证令牌完成邮箱验证。 |
+| `POST /v1/platform/auth/login` | 使用邮箱与密码换取平台 JWT 与 Refresh Token。 |
+| `POST /v1/platform/auth/refresh` | 轮换 Refresh Token 并签发新的一对令牌。 |
+| `POST /v1/platform/auth/logout` | 吊销当前 JWT（`jti`）并可选吊销全部 Refresh Token。 |
+| `GET /v1/platform/auth/me` | 获取当前平台开发者信息。 |
+| `POST /v1/platform/auth/password-reset/request` | 通过邮箱申请密码重置令牌。 |
+| `POST /v1/platform/auth/password-reset/confirm` | 重置密码并吊销所有活跃的平台 Refresh Token。 |
+
+平台 JWT 的 `token_type="platform"`，默认有效期 **60 分钟**（`SAAS_AGENT_PLATFORM_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`）。Refresh Token 具备复用检测：已轮换的 Refresh Token 被重放时会吊销整个令牌家族。开发者可创建多个 App（`POST /v1/apps`），每个 App 都是独立租户。
+
+平台**超级管理员**还可以访问 `/v1/platform/admin/*`、`/v1/platform/plans`、`/v1/platform/media/*` 及所有 App。超级管理员接口接受超级管理员平台 JWT 或已配置的 `X-Platform-Admin-Key`。
+
+## App API Key
+
+创建 App 时会自动签发 App API Key，也可通过 `/v1/apps/api-keys` 管理：
+
+- 格式为 `sk-app-<随机串>`，明文**仅在创建时返回一次**；数据库只保存 SHA-256 哈希与前缀。
+- Key 携带 `scopes`。拥有 `app:manage` 或 `*` 的 Key 可调用应用管理接口，并以 App 服务身份运行。
+- 支持过期时间（`expires_at`）、吊销（`DELETE /v1/apps/api-keys/{key_id}`）与原子轮换（`POST /v1/apps/api-keys/{key_id}/rotate`，旧 Key 立即失效）。
+- 已吊销 Key、过期 Key、已停用 App 或已禁用用户会立即返回 `403 Forbidden`，即使 JWT 尚未过期。
+
+使用 `require_app_client` 保护的接口（如 `/v1/apps/users*`、`/v1/apps/api-keys*`、`/v1/webhooks*`、`/v1/credentials*`、`/v1/usage*`、`/v1/billing/wallet*`）要求凭据持有 `app:manage` 或 `*`，且**拒绝代理请求**。
+
+## 终端用户（运行时）认证
+
+### 在业务后端换取 Token
+
+自有后端携带 App API Key 调用 `POST /v1/apps/users/exchange-token`，并传入你自己系统内稳定的用户标识：
+
+```bash
+curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
+  -H "X-API-Key: $APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "external_sub": "user-10001",
+    "create_if_missing": true,
+    "display_name": "张三",
+    "expires_in_minutes": 60
+  }'
+```
+
+也可以先通过 `POST /v1/apps/users` 显式创建用户，再用 `POST /v1/apps/users/{user_id}/token` 签发 Token。无需传入真实姓名、手机号或邮箱，`external_sub` 即可唯一标识用户。
+
+### 运行时 Token 生命周期
+
+| 接口 | 作用 |
+| --- | --- |
+| `GET /v1/users/me` | 当前用户资料。 |
+| `PATCH /v1/users/me` | 更新显示名或邮箱。 |
+| `POST /v1/users/me/token` | 为当前活跃用户续签访问令牌。 |
+| `POST /v1/auth/refresh` | 将 Refresh Token（`rt_user_*`）轮换为新的 Access + Refresh Token。 |
+| `POST /v1/auth/logout` | 吊销当前 JWT 并可选吊销全部运行时 Refresh Token。 |
+| `POST /v1/auth/ws-ticket` | 签发一次性、短时效的 WebSocket Ticket。 |
+
+运行时 JWT 的 `token_type="runtime"`，绑定 `(app_id, user_id)`，默认有效期 **1440 分钟**（`SAAS_AGENT_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`）。Refresh Token 默认有效期 **30 天**（`SAAS_AGENT_REFRESH_TOKEN_EXPIRE_DAYS`）。刷新采用复用检测，重放已轮换 Token 会吊销整个家族。
+
+<Warning>
+  终端用户 JWT 严禁携带 `X-User-Id` 或 `X-User-Sub`，否则直接返回 `403 Forbidden`，用于防止身份冒充。
+</Warning>
+
+## 使用 App Key 代理终端用户
+
+业务后端可使用 App API Key 搭配以下可选请求头直接调用运行时接口：
+
+| 请求头 | 行为 |
+| --- | --- |
+| `X-User-Sub: <external_sub>` | 在同一 App 内按 `external_sub` 查找用户，必要时自动建档。 |
+| `X-User-Id: <uuid>` | 以同一 App 内已存在的活跃用户身份执行。 |
+
+网关强制执行的规则：
+
+- 同时传入 `X-User-Id` 与 `X-User-Sub` 返回 `400 Bad Request`。
+- 被代理用户的权限会收敛为标准终端用户 Scope（`agents:read`、`conversations:write`、`runs:write`），绝不会获得 `app:manage`。
+- 代理请求（`delegated=True`）访问应用管理类、`require_app_client` 接口会被拒绝。
+- 不携带上述任一请求头时，App API Key 以 App 服务身份运行。
+
+`X-App-Id` 与 `X-App-Slug` 仅在使用外部 **OIDC** Token（而非 Bahew JWT）认证时需要，用于定位 App。
+
+## Scope 权限
+
+| Scope | 权限范围 |
+| --- | --- |
+| `agents:read` | 读取 Agent、工具、能力、会话、Run、知识库、文件、记忆。 |
+| `agents:write` | 创建/更新/删除 Agent、工具、知识库文档，以及执行评估与优化。 |
+| `app:manage` | 应用级管理：用户、API Key、Webhook、凭据、计费钱包、用量。 |
+| `*` | 通配，包含全部 Scope。 |
+
+缺少 Scope 时返回 `403 Forbidden`，并提示 `Missing required scope(s): ...`。默认终端用户 Token 携带 `agents:read`、`conversations:write`、`runs:write`。
+
+## OIDC 外部身份提供方
+
+除了 Bahew 签发的运行时 JWT，你也可以接入外部 OIDC Provider。在服务端配置 `SAAS_AGENT_OIDC_JWKS_URL`（及可选的 audience / issuer），或在 App 的 `settings.oidc` 中按应用配置。服务端支持非对称 JWKS 验签，拒绝 `HS*` 与 `none` 算法。使用 OIDC 时通过 `X-App-Id` 或 `X-App-Slug` 指定 App。
+
+## 配额与限流
+
+每个 App 拥有：
+
+- `rpm_limit` — 每滚动分钟请求数（默认 120）
+- `tpm_limit` — 每分钟 Token 数（默认 200000）
+- `max_concurrent_runs` — 排队中 + 运行中的 Run 上限（默认 10）
+
+超过限额时返回 `429 Too Many Requests`，且 `error.code = "QUOTA_EXCEEDED"`。创建 Run 前会依次校验 RPM、TPM 与并发配额。
+
+## 错误格式
+
+所有领域错误统一返回如下结构：
+
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "conversation '...' not found"
+  }
+}
+```
+
+| HTTP | `error.code` | 含义 |
+| --- | --- | --- |
+| `400` | `BAD_REQUEST` / 校验错误 | 请求格式错误或请求头冲突 |
+| `401` | `UNAUTHENTICATED` | 凭据缺失、过期、已吊销或无效 |
+| `403` | `PERMISSION_DENIED` | Scope 不足、用户已禁用、App 已停用或尝试身份冒充 |
+| `404` | `NOT_FOUND` | 资源不存在或不属于当前 App |
+| `409` | `CONFLICT` | 幂等载荷不一致、slug 重复或状态非法 |
+| `402` | `PAYMENT_REQUIRED` | 积分或钱包余额不足 |
+| `429` | `QUOTA_EXCEEDED` | RPM、TPM、并发或积分配额超限 |
+| `503` | `UPSTREAM_*` | 上游模型或网关异常 |

@@ -1,0 +1,95 @@
+---
+title: "官方 SDK"
+description: "TypeScript/Web、Android（Kotlin）与 Python 客户端：自动刷新 Token、断线重连、HITL 恢复与实时语音。"
+---
+
+所有接口都可以直接通过 HTTP 调用，但官方 SDK 已经帮你处理了最繁琐的部分：并发刷新 Token、SSE 按序号重连重放、进程被杀后的 Run 检查点恢复，以及 AG-UI 事件归约。
+
+## TypeScript / Web（`@saas-agent/sdk`）
+
+零运行时依赖的 ESM 包，适用于浏览器、Electron 与 Node.js 20+，仅依赖标准 Web API（`fetch`、`ReadableStream`、`WebSocket`、`crypto.subtle`、`AudioContext`）。
+
+```ts
+import { SaasAgentBrowser } from "@saas-agent/sdk";
+
+export const webSdk = SaasAgentBrowser.create({
+  baseUrl: "https://agent.bahew.com",
+  authOptions: {
+    refreshLeewaySeconds: 60, // 过期前 60 秒主动刷新
+  },
+  resiliencePolicy: {
+    maxStreamReconnectAttempts: 12,
+    initialBackoffMs: 500,
+    maxBackoffMs: 15_000,
+    createRunRetriesOnNetworkError: 3,
+  },
+});
+
+export const sdk = webSdk.client;
+
+// 业务后端换取终端用户 Token 后写入 SDK
+await sdk.setTokenSession({
+  access_token: accessToken,
+  refresh_token: refreshToken,
+  expires_in: expiresInSeconds,
+  user_id: userId,
+  app_id: appId,
+});
+
+// 远端吊销 Refresh Token 并清理本地状态
+await sdk.auth.logout({ revokeAll: false });
+```
+
+- 入口：`@saas-agent/sdk`（核心 + 浏览器适配）与 `@saas-agent/sdk/browser`（SSR 安全的浏览器适配层）。
+- 默认 Token 存储为 `sessionStorage`；需要跨标签页登录态时传入 `tokenStorage: localStorage`。
+- 多个并发 `401` 只会触发一次刷新请求（`AuthCoordinator` 单飞锁），与服务端 Refresh Token 复用检测保持兼容。
+
+## Android / Kotlin
+
+两个模块，`minSdk 26`、Java 17、Kotlin 2.0+、Coroutines：
+
+- `:saas-agent-core` — 纯 Kotlin/JVM：认证刷新、AG-UI 1.0 模型、HTTP/SSE/WS 传输、`ResilientRunController`、`AguiEventReducer`。
+- `:saas-agent-android` — Android 适配：`AndroidKeystoreTokenStore`、`AndroidSQLiteRunCheckpointStore`、`AndroidNetworkMonitor`、`AndroidAttachmentProcessor`、`AndroidLiveAudioEngine`、`SaasAgentAndroid`。
+
+```kotlin
+// settings.gradle.kts（源码 Composite Build）
+includeBuild("../path/to/saasagent/sdk/android") {
+    dependencySubstitution {
+        substitute(module("com.saasagent.sdk:saas-agent-core")).using(project(":saas-agent-core"))
+        substitute(module("com.saasagent.sdk:saas-agent-android")).using(project(":saas-agent-android"))
+    }
+}
+
+// app/build.gradle.kts
+dependencies {
+    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+}
+```
+
+Manifest 已声明 `INTERNET`、`ACCESS_NETWORK_STATE` 与 `MODIFY_AUDIO_SETTINGS`。使用实时语音时需申请 `RECORD_AUDIO`（Android 12+ 展示蓝牙耳机可加 `BLUETOOTH_CONNECT`）。可通过 `.\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease` 构建 AAR。配合 `AndroidSQLiteRunCheckpointStore`，在断网或进程被杀后仍能无损续传 Run。
+
+## Python（`saas-agent-sdk`）
+
+基于 REST + AG-UI SSE 的异步客户端，要求 Python 3.11+，仅依赖 `httpx`。
+
+```python
+from saas_agent_sdk import SaasAgentAsyncClient
+
+async with SaasAgentAsyncClient("https://agent.bahew.com", token=api_key) as client:
+    run = await client.start_run(conversation_id=conv_id, message="Hello!")
+    async for evt in client.stream_run_events(run["id"]):
+        print(evt["id"], evt["data"]["type"])
+```
+
+Python SDK 适合后端自动化、定时任务（Routines）、评估脚本以及需要安全持有 App API Key 的服务端集成。
+
+## 各端凭据选择
+
+| 客户端 | 凭据 | 说明 |
+| --- | --- | --- |
+| 浏览器 / Web | 终端用户 JWT + Refresh Token | 由业务后端调用 `exchange-token` 换取，严禁内置 `sk-app-*`。 |
+| Android / iOS | 终端用户 JWT + Refresh Token | Token 存入 Keystore / Keychain，并使用较短有效期。 |
+| 自有后端 | App API Key（`X-API-Key`） | 可通过 `X-User-Sub` / `X-User-Id` 代理终端用户。 |
+| CI / 管理脚本 | 平台 JWT 或 `X-Platform-Admin-Key` | 仅用于管理与超级管理员接口。 |
+
+更完整的接入说明见服务端仓库的 `sdk/android/INTEGRATION.md` 与 `sdk/typescript/INTEGRATION.md`。

@@ -1,0 +1,122 @@
+{
+  "POST /v1/agents": {
+    "en": ["Create Agent", "Create an App-scoped Agent definition: slug, name, template type, system instruction, model, enabled tools, MCP servers, skills, plugins, memory flag, and config. Requires the `agents:write` scope."],
+    "zh": ["创建 Agent", "创建归属当前 App 的 Agent 定义：slug、名称、模板类型、系统指令、模型、启用工具、MCP Server、Skills、插件、记忆开关与配置。需要 `agents:write` Scope。"]
+  },
+  "GET /v1/agents": {
+    "en": ["List Agents", "List active Agents belonging to the authenticated App. Requires the `agents:read` scope."],
+    "zh": ["列出 Agent", "列出当前 App 下的活跃 Agent。需要 `agents:read` Scope。"]
+  },
+  "GET /v1/agents/presets": {
+    "en": ["List Agent presets", "Return built-in multi-agent blueprint presets (for example deep research with citations) that can seed a new Agent."],
+    "zh": ["列出 Agent 预设", "返回内置多 Agent 蓝图预设（如带引用的深度研究），可用于快速初始化 Agent。"]
+  },
+  "GET /v1/agents/{agent_id}": {
+    "en": ["Get Agent", "Retrieve a single Agent definition owned by the authenticated App."],
+    "zh": ["获取 Agent", "获取当前 App 下的单个 Agent 定义。"]
+  },
+  "PATCH /v1/agents/{agent_id}": {
+    "en": ["Update Agent", "Update an Agent's instruction, model, tools, MCP servers, skills, plugins, memory flag, or config in place. Each update increments `version`."],
+    "zh": ["更新 Agent", "原地更新 Agent 的指令、模型、工具、MCP Server、Skills、插件、记忆开关或配置，每次更新递增 `version`。"]
+  },
+  "DELETE /v1/agents/{agent_id}": {
+    "en": ["Delete Agent", "Soft-archive an Agent owned by the authenticated App. Existing published versions remain available."],
+    "zh": ["删除 Agent", "软归档当前 App 下的 Agent，已发布的版本仍可查询。"]
+  },
+  "POST /v1/agents/{agent_id}/publish": {
+    "en": ["Publish Agent", "Create an immutable version snapshot of the Agent's current configuration and mark it as published."],
+    "zh": ["发布 Agent", "为 Agent 当前配置生成不可变版本快照，并标记为已发布。"]
+  },
+  "GET /v1/agents/{agent_id}/versions": {
+    "en": ["List Agent versions", "List immutable published version snapshots for an Agent in descending order."],
+    "zh": ["列出 Agent 版本", "按时间倒序列出该 Agent 的不可变已发布版本快照。"]
+  },
+  "GET /v1/agents/{agent_id}/capabilities": {
+    "en": ["Get Agent capabilities", "Return AG-UI and ADK native runtime capabilities for an App Agent, including reasoning and multimodal flags."],
+    "zh": ["获取 Agent 能力", "返回该 Agent 的 AG-UI 与 ADK 原生运行时能力，包括推理与多模态能力标记。"]
+  },
+  "GET /v1/agents/{agent_id}/.well-known/agent-card.json": {
+    "en": ["Get Agent A2A card (well-known)", "Return the A2A-compliant Agent Card at the standard `.well-known` path."],
+    "zh": ["获取 Agent A2A 卡片（well-known）", "在标准 `.well-known` 路径返回符合 A2A 规范的 Agent Card。"]
+  },
+  "GET /v1/agents/{agent_id}/agent-card": {
+    "en": ["Get Agent A2A card", "Build an A2A-compliant Agent Card from the Agent's ADK tree, describing skills, capabilities, and endpoint."],
+    "zh": ["获取 Agent A2A 卡片", "根据该 Agent 的 ADK 树构建符合 A2A 规范的 Agent Card，描述技能、能力与端点。"]
+  },
+  "GET /v1/agents/{agent_id}/mcp-server": {
+    "en": ["Inspect Agent MCP server", "Expose Agent metadata and the exported FastMCP tool schema from ADK's `to_mcp_server`."],
+    "zh": ["查看 Agent MCP Server", "通过 ADK `to_mcp_server` 暴露 Agent 元数据与导出的 FastMCP 工具 Schema。"]
+  },
+  "POST /v1/agents/{agent_id}/a2a": {
+    "en": ["A2A JSON-RPC endpoint", "App-isolated A2A JSON-RPC 2.0 endpoint supporting `message/send`, `message/stream`, `tasks/get`, and `tasks/cancel`."],
+    "zh": ["A2A JSON-RPC 端点", "应用隔离的 A2A JSON-RPC 2.0 端点，支持 `message/send`、`message/stream`、`tasks/get` 与 `tasks/cancel`。"]
+  },
+  "POST /v1/agents/{agent_id}/evaluate": {
+    "en": ["Evaluate Agent", "Run ADK's native `LocalEvalService` inference and evaluation against test cases, returning metric scores and tool trajectory checks."],
+    "zh": ["评估 Agent", "使用 ADK 原生 `LocalEvalService` 对测试用例执行推理与评估，返回指标得分与工具轨迹校验结果。"]
+  },
+  "POST /v1/agents/{agent_id}/optimize": {
+    "en": ["Optimize Agent", "Run ADK's `GridSearchAgentOptimizer` or `SimplePromptOptimizer` to search prompt/parameter candidates against an evaluation set."],
+    "zh": ["优化 Agent", "运行 ADK 的 `GridSearchAgentOptimizer` 或 `SimplePromptOptimizer`，基于评估集搜索更优的提示词或参数组合。"]
+  },
+  "POST /v1/agents/{agent_id}/agui": {
+    "en": ["Run Agent (AG-UI)", "Official AG-UI protocol endpoint. Accepts a standard `RunAgentInput` payload, resolves or creates the conversation for `threadId`, and returns an AG-UI SSE event stream. Compatible with `@ag-ui/client` and CopilotKit."],
+    "zh": ["运行 Agent（AG-UI）", "官方 AG-UI 协议端点。接收标准 `RunAgentInput`，按 `threadId` 解析或创建会话，并返回 AG-UI SSE 事件流，兼容 `@ag-ui/client` 与 CopilotKit。"]
+  },
+  "GET /v1/agents/{agent_id}/agui/capabilities": {
+    "en": ["Get AG-UI capabilities", "Return the official `ag_ui.core.capabilities.AgentCapabilities` JSON for an Agent."],
+    "zh": ["获取 AG-UI 能力", "返回该 Agent 的官方 `ag_ui.core.capabilities.AgentCapabilities` JSON。"]
+  },
+  "GET /v1/a2ui/catalogs": {
+    "en": ["List A2UI catalogs", "Return all built-in A2UI catalog JSON schemas used by Web, Android, and iOS renderers."],
+    "zh": ["列出 A2UI Catalog", "返回 Web、Android 与 iOS 渲染器使用的全部内置 A2UI Catalog JSON Schema。"]
+  },
+  "GET /v1/a2ui/catalogs/{catalog_kind}": {
+    "en": ["Get A2UI catalog", "Return a specific built-in A2UI catalog schema (`universal` or `basic`) for a given protocol version (`0.9` or `1.0`)."],
+    "zh": ["获取 A2UI Catalog", "按协议版本（`0.9` 或 `1.0`）返回指定内置 A2UI Catalog：`universal` 或 `basic`。"]
+  },
+  "POST /v1/conversations/{conversation_id}/agui": {
+    "en": ["Run Conversation (AG-UI)", "Official AG-UI protocol endpoint scoped to an existing conversation. Accepts `RunAgentInput` and streams AG-UI events."],
+    "zh": ["在会话中运行（AG-UI）", "面向既有会话的官方 AG-UI 协议端点，接收 `RunAgentInput` 并返回 AG-UI 事件流。"]
+  },
+  "POST /v1/tools": {
+    "en": ["Register tool", "Register a reusable App-level tool of kind `builtin`, `mcp_server`, `openapi`, or `skill`. Remote configurations are validated against SSRF rules."],
+    "zh": ["注册工具", "注册 App 级可复用工具，`kind` 支持 `builtin`、`mcp_server`、`openapi`、`skill`。远程配置会经过 SSRF 校验。"]
+  },
+  "GET /v1/tools": {
+    "en": ["List tools", "List tools registered for the authenticated App, optionally filtered by `kind`."],
+    "zh": ["列出工具", "列出当前 App 注册的工具，可按 `kind` 过滤。"]
+  },
+  "GET /v1/tools/{tool_id}": {
+    "en": ["Get tool", "Retrieve a tool definition, including its config and enabled state."],
+    "zh": ["获取工具", "获取工具定义，包括配置与启用状态。"]
+  },
+  "PATCH /v1/tools/{tool_id}": {
+    "en": ["Update tool", "Update a tool's description, config, or enabled state. Config changes are re-validated."],
+    "zh": ["更新工具", "更新工具描述、配置或启用状态，配置变更会重新校验。"]
+  },
+  "DELETE /v1/tools/{tool_id}": {
+    "en": ["Delete tool", "Delete a registered tool from the App."],
+    "zh": ["删除工具", "从当前 App 删除已注册的工具。"]
+  },
+  "GET /v1/sandboxes": {
+    "en": ["List sandboxes", "List managed execution sandboxes visible to the caller, with status, TTL, backend type, and resource limits."],
+    "zh": ["列出沙箱", "列出当前调用方可见的托管执行沙箱，包含状态、TTL、后端类型与资源上限。"]
+  },
+  "GET /v1/sandboxes/{sandbox_id}": {
+    "en": ["Get sandbox", "Get a sandbox's details: backend type, image, working directory, status, expiry, resource limits, security policy snapshot, and recovery count."],
+    "zh": ["获取沙箱", "查看沙箱详情：后端类型、镜像、工作目录、状态、过期时间、资源上限、安全策略快照与恢复次数。"]
+  },
+  "DELETE /v1/sandboxes/{sandbox_id}": {
+    "en": ["Close sandbox", "Close the sandbox and release its resources. Closing an already closed sandbox is idempotent."],
+    "zh": ["关闭沙箱", "关闭沙箱并释放资源，对已关闭沙箱重复调用是幂等的。"]
+  },
+  "POST /v1/sandboxes/{sandbox_id}/renew": {
+    "en": ["Renew sandbox", "Extend the sandbox TTL. `ttl_seconds` accepts 30 to 86400 seconds."],
+    "zh": ["续期沙箱", "延长沙箱 TTL，`ttl_seconds` 取值范围为 30–86400 秒。"]
+  },
+  "GET /v1/sandboxes/{sandbox_id}/audit-logs": {
+    "en": ["List sandbox audit logs", "Return redacted command audit entries recorded for commands executed inside the sandbox."],
+    "zh": ["列出沙箱审计日志", "返回沙箱内命令执行的脱敏审计记录。"]
+  }
+}

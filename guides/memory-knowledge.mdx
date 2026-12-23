@@ -1,0 +1,141 @@
+---
+title: "Memory, knowledge & files"
+description: "Long-term memory, Knowledge Base RAG, file uploads, and signed webhook delivery."
+---
+
+This guide covers the persistence features that let agents remember users, retrieve your own documents, accept file inputs, and notify your backend asynchronously.
+
+## Long-term memory
+
+Memory is independent of conversations and ADK sessions. Records are scoped to `(app_id, user_id)` and optionally to a specific `agent_id`. When an Agent has `memory_enabled: true`, the runtime can extract and recall memory automatically; you can also manage memories directly.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/memories` | Create or deduplicate a memory. Body: `content` (required, ≤ 10,000 chars), `category` (default `general`), `importance` (0–10), `agent_id`, `metadata`. |
+| `GET /v1/memories` | List memories for the current user; filter by `?category=` and `?limit=`. |
+| `POST /v1/memories/search` | Hybrid retrieval: `query`, `top_k`, optional `category` and `agent_id`. Combines vector cosine similarity, lexical matching, and time decay. |
+| `POST /v1/memories/merge` | Consolidate several memories into one deduplicated record. |
+| `PUT /v1/memories/{memory_id}` | Update content; embeddings are recomputed. |
+| `DELETE /v1/memories/{memory_id}` | Delete a memory. |
+
+Behavior worth knowing:
+
+- **Deduplication** — a SHA-256 hash of normalized content prevents duplicate entries on write and merge.
+- **Safety scanning** — every write is scanned for prompt-injection patterns, invisible Unicode, and data-exfiltration payloads before storage (`memory_engine/content_safety.py`).
+- **Dream review** — cross-session structured user profiles can be consolidated asynchronously without blocking chat responses.
+
+## Knowledge bases (RAG)
+
+Knowledge bases are App-scoped document collections with vector + lexical hybrid retrieval and optional contextual enrichment.
+
+### Manage knowledge bases
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/knowledge-bases` | Create a KB: `name`, optional `description`, `chunk_size`, `chunk_overlap`. |
+| `GET /v1/knowledge-bases` | List KBs visible to the caller. |
+| `GET /v1/knowledge-bases/{kb_id}` | Get KB details. |
+| `PATCH /v1/knowledge-bases/{kb_id}` | Update name, description, or chunking settings. |
+| `DELETE /v1/knowledge-bases/{kb_id}` | Delete a KB and its documents. |
+| `POST /v1/knowledge-bases/{kb_id}/reindex` | Re-embed all documents in a KB. |
+| `POST /v1/knowledge-bases/search` | Search across multiple KBs in one call. |
+
+### Ingest and manage documents
+
+`POST /v1/knowledge-bases/{kb_id}/documents` accepts either inline `content` or an already uploaded `source_file_id`:
+
+| Field | Description |
+| --- | --- |
+| `title`, `content`, `source_type` | Document metadata and inline text (`source_type` defaults to `text`). |
+| `source_file_id` | Use a file uploaded via `POST /v1/files` instead of inline content. |
+| `metadata` | Arbitrary JSON metadata for filtering. |
+| `chunk_size`, `chunk_overlap` | Override KB chunking for this document. |
+| `visibility` | `app` (default) or `user_private`. |
+| `deduplicate` | Skip re-ingesting an identical document. |
+| `contextual_enrichment` | Add context to chunks before embedding (improves recall, costs more tokens). |
+| `async_ingest` | Return immediately and ingest in the background (recommended for large files). |
+| `reject_unsafe` | Reject documents that fail prompt-injection scanning. |
+
+Document endpoints:
+
+- `GET /v1/knowledge-bases/{kb_id}/documents` and `GET .../documents/{document_id}` — list and detail (including status while async ingestion runs).
+- `PATCH .../documents/{document_id}` — update title, content, metadata, or visibility.
+- `POST .../documents/{document_id}/reindex` — re-embed a single document.
+- `GET .../documents/{document_id}/chunks` — inspect stored chunks.
+- `DELETE .../documents/{document_id}` — delete a document and its chunks.
+
+### Search
+
+`POST /v1/knowledge-bases/{kb_id}/search` with:
+
+```json
+{
+  "query": "How do I rotate an ADK session?",
+  "top_k": 8,
+  "filters": {"source_type": "text"},
+  "fusion_mode": "rrf",
+  "rrf_k": 60,
+  "expand_neighbors": true,
+  "score_threshold": 0.2,
+  "rerank": false
+}
+```
+
+Results combine dense vector similarity and lexical matching. Use `expand_neighbors` to include adjacent chunks around each hit, and `rerank` to improve ordering when a reranker provider is configured.
+
+## Files
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/files` | Upload with `multipart/form-data`. Files are scoped to `(app_id, user_id)`. |
+| `GET /v1/files` | List files. End users only see their own; App credentials can see App scope. |
+| `GET /v1/files/{file_id}` | File metadata (`filename`, `mime_type`, size, timestamps). |
+| `GET /v1/files/{file_id}/content` | Download raw bytes. |
+| `DELETE /v1/files/{file_id}` | Delete metadata and stored content. |
+
+Limits: default `10 MiB` per upload (`SAAS_AGENT_MAX_UPLOAD_BYTES`) and a per-App storage quota (default `100 MiB`, enforced against `storage_quota_bytes`). Uploaded files can be referenced by `file_ids` when starting a run, by `source_file_id` when ingesting knowledge, or by reference artifact filenames in media requests.
+
+## Artifacts
+
+Conversation artifacts use the ADK `BaseArtifactService` model with versioning:
+
+- `POST /v1/conversations/{id}/artifacts` — save a named artifact.
+- `GET /v1/conversations/{id}/artifacts` — list artifact keys.
+- `GET /v1/conversations/{id}/artifacts/{filename}` — load the latest or `?version=N`.
+- `GET /v1/conversations/{id}/artifacts/{filename}/versions` — list versions.
+- `DELETE /v1/conversations/{id}/artifacts/{filename}` — delete all versions.
+
+## Webhooks
+
+Webhooks let your backend react to asynchronous events. Manage endpoints with `/v1/webhooks` (requires an App credential with `app:manage`):
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/webhooks` | Register `url`, optional `description`, optional `secret` (returned once if generated), and `events` (use `["*"]` for all). |
+| `GET /v1/webhooks`, `GET /v1/webhooks/{id}` | Inspect endpoints. |
+| `PATCH /v1/webhooks/{id}` | Change URL, subscribed events, or active state. |
+| `DELETE /v1/webhooks/{id}` | Remove an endpoint. |
+| `GET /v1/webhooks/{id}/deliveries` | Delivery history with status codes and last error. |
+| `POST /v1/webhooks/{id}/test` | Send a signed synchronous test delivery. |
+
+Each delivery is a `POST` with JSON body:
+
+```json
+{
+  "id": "delivery-uuid",
+  "event": "webhook.test",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "data": {}
+}
+```
+
+Headers:
+
+| Header | Value |
+| --- | --- |
+| `X-SaasAgent-Event` | Event type |
+| `X-SaasAgent-Delivery` | Delivery ID |
+| `X-SaasAgent-Timestamp` | Unix timestamp in seconds |
+| `X-SaasAgent-Signature` | `t=<timestamp>,v1=<hex HMAC-SHA256>` |
+
+Verify by computing `HMAC_SHA256(secret, "<timestamp>.<raw_body>")` and comparing in constant time. Reject stale timestamps. Target URLs are validated against private networks unless explicitly allowed by server configuration.

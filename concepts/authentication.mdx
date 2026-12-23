@@ -1,0 +1,154 @@
+---
+title: "Authentication"
+description: "Platform JWTs, App API keys, end-user tokens, delegation headers, scopes, and error responses."
+---
+
+Bahew Agent separates **control-plane** authentication (platform developers managing apps) from **runtime** authentication (apps and their end users calling agents, conversations, and runs). Never mix the two planes in one credential.
+
+## Credential types
+
+| Credential | Header | Who holds it | Used for |
+| --- | --- | --- | --- |
+| **Platform JWT** | `Authorization: Bearer <platform_jwt>` | Your developer console / backend admin | `/v1/platform/*`, creating and managing apps |
+| **App API Key** | `X-API-Key: sk-app-...` or `Authorization: Bearer sk-app-...` | **Your backend only** | Server-side runtime calls, user provisioning, app management APIs |
+| **End-user JWT** | `Authorization: Bearer <runtime_jwt>` | Web / Android / iOS clients | Conversations, runs, memory, files, credits |
+| **Platform Admin Key** | `X-Platform-Admin-Key` | Platform superadmin / CI | Superadmin operations as an alternative to a superadmin JWT |
+| **WebSocket ticket** | `?ticket=` or `Sec-WebSocket-Protocol` | Clients opening a WS session | One-time, short-lived WebSocket handshake |
+
+<Warning>
+  **Never embed an App API key (`sk-app-*`) in a browser bundle, mobile app, or desktop binary.** Clients should only hold short-lived end-user JWTs and refresh tokens obtained through your backend. Rotate keys immediately if one leaks (`POST /v1/apps/api-keys/{key_id}/rotate`).
+</Warning>
+
+## Platform (control-plane) authentication
+
+Platform developers register and sign in through `/v1/platform/auth/*`:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/platform/auth/register` | Register with email, password, and display name. |
+| `POST /v1/platform/auth/verify-email` | Verify the email with the token from the verification email. |
+| `POST /v1/platform/auth/login` | Exchange email and password for a platform JWT and refresh token. |
+| `POST /v1/platform/auth/refresh` | Rotate the refresh token and issue a fresh token pair. |
+| `POST /v1/platform/auth/logout` | Revoke the current JWT (`jti`) and optionally all refresh tokens. |
+| `GET /v1/platform/auth/me` | Return the current platform profile. |
+| `POST /v1/platform/auth/password-reset/request` | Request a password reset token by email. |
+| `POST /v1/platform/auth/password-reset/confirm` | Set a new password and revoke all active platform refresh tokens. |
+
+Platform JWTs are issued with `token_type="platform"` and a default lifetime of **60 minutes** (`SAAS_AGENT_PLATFORM_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). Refresh token reuse is detected: reusing a rotated refresh token revokes the whole token family. Once verified, a platform developer can create multiple Apps (`POST /v1/apps`), each isolated as its own tenant.
+
+A platform **superadmin** can additionally access `/v1/platform/admin/*`, `/v1/platform/plans`, `/v1/platform/media/*`, and any App. Superadmin endpoints accept either a superadmin platform JWT or the configured `X-Platform-Admin-Key`.
+
+## App API keys
+
+An App API key is created automatically when the App is bootstrapped and can be managed with `/v1/apps/api-keys`:
+
+- Format: `sk-app-<random>`; the plaintext is shown **once**. Only a SHA-256 hash and a short prefix are stored.
+- Scopes are attached to the key. A key with `app:manage` or `*` can call app-management endpoints and act as the App service identity.
+- Keys can expire (`expires_at`), be revoked (`DELETE /v1/apps/api-keys/{key_id}`), or be rotated atomically (`POST /v1/apps/api-keys/{key_id}/rotate`, the old key stops working immediately).
+- Revoked, expired, suspended-app, or disabled-user credentials fail immediately, even if a JWT has not expired yet.
+
+Endpoints guarded by `require_app_client` (for example `/v1/apps/users*`, `/v1/apps/api-keys*`, `/v1/webhooks*`, `/v1/credentials*`, `/v1/usage*`, `/v1/billing/wallet*`) require a credential with `app:manage` or `*` and **reject delegated requests**.
+
+## End-user (runtime) authentication
+
+### Exchange a token on your backend
+
+Your backend calls `POST /v1/apps/users/exchange-token` with the App API key and your own stable user identifier:
+
+```bash
+curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
+  -H "X-API-Key: $APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "external_sub": "user-10001",
+    "create_if_missing": true,
+    "display_name": "Zhang San",
+    "expires_in_minutes": 60
+  }'
+```
+
+You can also create users explicitly with `POST /v1/apps/users` and mint tokens with `POST /v1/apps/users/{user_id}/token`. You never need to send real names, phone numbers, or emails — `external_sub` is enough.
+
+### Runtime token lifecycle
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /v1/users/me` | Current user profile. |
+| `PATCH /v1/users/me` | Update display name or email. |
+| `POST /v1/users/me/token` | Issue a fresh access token for the current active user. |
+| `POST /v1/auth/refresh` | Rotate a refresh token (`rt_user_*`) into a new access + refresh token pair. |
+| `POST /v1/auth/logout` | Revoke the current JWT and optionally all runtime refresh tokens. |
+| `POST /v1/auth/ws-ticket` | Mint a one-time WebSocket ticket. |
+
+Runtime JWTs are issued with `token_type="runtime"`, bound to `(app_id, user_id)`, and default to **1440 minutes** (`SAAS_AGENT_JWT_ACCESS_TOKEN_EXPIRE_MINUTES`). Refresh tokens default to **30 days** (`SAAS_AGENT_REFRESH_TOKEN_EXPIRE_DAYS`). Refresh rotation uses reuse detection and revokes the token family if a rotated token is replayed.
+
+<Warning>
+  A runtime JWT must never send `X-User-Id` or `X-User-Sub`. Doing so is rejected with `403 Forbidden` to prevent impersonation.
+</Warning>
+
+## Acting on behalf of a user with an App key
+
+Your backend can call runtime endpoints directly with an App API key plus one of these optional headers:
+
+| Header | Behavior |
+| --- | --- |
+| `X-User-Sub: <external_sub>` | Resolve the user by `external_sub` in the same App, provisioning a new user if allowed. |
+| `X-User-Id: <uuid>` | Act as an existing active user belonging to the same App. |
+
+Rules enforced by the gateway:
+
+- Sending **both** `X-User-Id` and `X-User-Sub` returns `400 Bad Request`.
+- The resolved user is narrowed to standard end-user scopes (`agents:read`, `conversations:write`, `runs:write`); `app:manage` is never granted to a delegated request.
+- Delegated requests (`delegated=True`) are rejected on App-management and require-app-client endpoints.
+- Without either header, an App API key acts as the App service identity.
+
+`X-App-Id` and `X-App-Slug` are only needed to select an App when authenticating with an external **OIDC** token instead of a Bahew JWT.
+
+## Scopes
+
+| Scope | Grants |
+| --- | --- |
+| `agents:read` | Read agents, tools, capabilities, conversations, runs, knowledge, files, memory. |
+| `agents:write` | Create/update/delete agents, tools, knowledge documents, evaluations, optimizations. |
+| `app:manage` | App-level administration: users, API keys, webhooks, credentials, billing wallet, usage. |
+| `*` | Wildcard, implies every scope. |
+
+Missing scopes return `403 Forbidden` with `Missing required scope(s): ...`. Default end-user tokens carry `agents:read`, `conversations:write`, and `runs:write`.
+
+## OIDC (external identity provider)
+
+Instead of Bahew-issued runtime JWTs, you may validate tokens from an external OIDC provider. Configure `SAAS_AGENT_OIDC_JWKS_URL` (and optional audience/issuer) on the server, or set per-App `settings.oidc`. Asymmetric JWKS verification is supported; `HS*` and `none` algorithms are rejected. When using OIDC, identify the App with `X-App-Id` or `X-App-Slug`.
+
+## Quotas and rate limits
+
+Every App has:
+
+- `rpm_limit` — requests per rolling minute (default 120)
+- `tpm_limit` — tokens per minute (default 200000)
+- `max_concurrent_runs` — queued + running runs (default 10)
+
+When a limit is exceeded, the API returns `429 Too Many Requests` with `error.code = "QUOTA_EXCEEDED"`. Run creation consumes RPM, TPM, and concurrency checks before a run is queued.
+
+## Error format
+
+All domain errors return a consistent envelope:
+
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "conversation '...' not found"
+  }
+}
+```
+
+| HTTP | `error.code` | Meaning |
+| --- | --- | --- |
+| `400` | `BAD_REQUEST` / validation | Malformed request or conflicting headers |
+| `401` | `UNAUTHENTICATED` | Missing, expired, revoked, or invalid credential |
+| `403` | `PERMISSION_DENIED` | Insufficient scope, disabled user, suspended App, or impersonation attempt |
+| `404` | `NOT_FOUND` | Resource missing or outside your App |
+| `409` | `CONFLICT` | Idempotency payload mismatch, duplicate slug, invalid state |
+| `402` | `PAYMENT_REQUIRED` | Insufficient credits or wallet balance |
+| `429` | `QUOTA_EXCEEDED` | RPM, TPM, concurrency, or credit quota exceeded |
+| `503` | `UPSTREAM_*` | Upstream model or gateway failure |

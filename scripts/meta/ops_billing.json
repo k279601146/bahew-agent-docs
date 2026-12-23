@@ -1,0 +1,86 @@
+{
+  "GET /v1/billing/plans": {
+    "en": ["List billing plans", "List active SaaS billing plans. Default plans (`free`, `pro`, `enterprise`) are seeded automatically on first access."],
+    "zh": ["列出计费套餐", "列出有效的 SaaS 计费套餐；首次访问时会自动初始化默认套餐（`free`、`pro`、`enterprise`）。"]
+  },
+  "POST /v1/platform/plans": {
+    "en": ["Create custom plan (admin)", "Create a custom billing plan with pricing, monthly credits, quotas, and feature flags. Requires platform superadmin or `X-Platform-Admin-Key`."],
+    "zh": ["创建自定义套餐（超管）", "创建自定义计费套餐（价格、月度积分、配额与功能开关）。需要平台超级管理员或 `X-Platform-Admin-Key`。"]
+  },
+  "GET /v1/billing/subscription": {
+    "en": ["Get App subscription", "Return the authenticated App's current plan, status, period, and effective quotas."],
+    "zh": ["获取 App 订阅", "返回当前 App 的套餐、状态、周期与生效配额。"]
+  },
+  "POST /v1/billing/subscription": {
+    "en": ["Subscribe or change plan", "Subscribe the authenticated App to a plan (`plan_slug`) or switch plans, syncing quotas and monthly credits. Optional `enforce_balance`."],
+    "zh": ["订阅或切换套餐", "为当前 App 订阅套餐（`plan_slug`）或切换套餐，同步配额与月度积分，可选 `enforce_balance`。"]
+  },
+  "GET /v1/billing/wallet": {
+    "en": ["Get App wallet", "Return the App's wallet balance in micro-units (`balance_micros`), currency, enforcement flag, and credit conversion rate."],
+    "zh": ["获取 App 钱包", "返回 App 钱包余额（微单位 `balance_micros`）、币种、余额校验开关与积分换算比例。"]
+  },
+  "PATCH /v1/billing/wallet": {
+    "en": ["Update App wallet", "Configure the App wallet's `enforce_balance` flag, which requires sufficient balance before billable operations."],
+    "zh": ["更新 App 钱包", "配置 App 钱包的 `enforce_balance` 开关，开启后计费操作前要求余额充足。"]
+  },
+  "POST /v1/billing/wallet/topup": {
+    "en": ["Top up App wallet", "Atomically credit the App wallet (`amount_micros`, optional `description`) and record a ledger entry."],
+    "zh": ["充值 App 钱包", "原子地为 App 钱包入账（`amount_micros`，可选 `description`）并记录流水。"]
+  },
+  "POST /v1/platform/apps/{app_id}/wallet/topup": {
+    "en": ["Top up App wallet (admin)", "Directly credit any App's wallet. Requires platform superadmin JWT or `X-Platform-Admin-Key`."],
+    "zh": ["充值 App 钱包（超管）", "直接为任意 App 钱包入账，需要超级管理员 JWT 或 `X-Platform-Admin-Key`。"]
+  },
+  "PATCH /v1/platform/apps/{app_id}/wallet": {
+    "en": ["Update App wallet (admin)", "Update any App wallet's `enforce_balance` toggle as platform superadmin."],
+    "zh": ["更新 App 钱包（超管）", "以平台超级管理员身份修改任意 App 钱包的 `enforce_balance` 开关。"]
+  },
+  "POST /v1/platform/apps/{app_id}/subscription": {
+    "en": ["Assign App subscription (admin)", "Assign or switch any App's billing plan directly as platform superadmin."],
+    "zh": ["分配 App 订阅（超管）", "以平台超级管理员身份直接为任意 App 分配或切换计费套餐。"]
+  },
+  "POST /v1/billing/checkout-session": {
+    "en": ["Create checkout session", "Create a Stripe Checkout Session for a plan subscription or wallet top-up (`kind`), or a development-mode session when Stripe is not configured."],
+    "zh": ["创建结账会话", "为套餐订阅或钱包充值创建 Stripe Checkout 会话（`kind`）；未配置 Stripe 时返回开发模式会话。"]
+  },
+  "POST /v1/billing/webhooks/stripe": {
+    "en": ["Handle Stripe webhook", "Verify the Stripe-Signature HMAC and idempotently fulfill subscription or top-up payments."],
+    "zh": ["处理 Stripe Webhook", "校验 `Stripe-Signature` HMAC 签名，并幂等地完成订阅或充值入账。"]
+  },
+  "GET /v1/billing/ledger": {
+    "en": ["List wallet ledger", "Return the App wallet ledger entries: top-ups, adjustments, and Run charges."],
+    "zh": ["列出钱包流水", "返回 App 钱包流水：充值、调整与 Run 扣费记录。"]
+  },
+  "GET /v1/usage/summary": {
+    "en": ["Get App usage summary", "Return aggregated token usage and billing summary for the authenticated App."],
+    "zh": ["获取 App 用量汇总", "返回当前 App 的 Token 用量与费用汇总。"]
+  },
+  "GET /v1/usage/records": {
+    "en": ["List App usage records", "Return the App's most recent usage records (up to 100)."],
+    "zh": ["列出 App 用量明细", "返回当前 App 最近的用量明细（最多 100 条）。"]
+  },
+  "GET /v1/usage/analytics": {
+    "en": ["Get App usage analytics", "Multi-dimensional usage analytics grouped by day, agent, or model: tokens, cost, tool calls, and storage over a time window."],
+    "zh": ["获取 App 用量分析", "按天、Agent 或模型聚合的多维用量分析：时间窗口内的 Token、费用、工具调用与存储。"]
+  },
+  "GET /v1/audit-logs": {
+    "en": ["List App audit logs", "Return App-scoped security and configuration audit entries. Supports filtering by `action`, `resource_type`, and pagination."],
+    "zh": ["列出 App 审计日志", "返回 App 级安全与配置审计记录，支持按 `action`、`resource_type` 过滤与分页。"]
+  },
+  "GET /metrics": {
+    "en": ["Prometheus metrics", "Expose Prometheus metrics in text format. Protect with a Bearer token when `SAAS_AGENT_METRICS_BEARER_TOKEN` is configured."],
+    "zh": ["Prometheus 指标", "以文本格式暴露 Prometheus 指标；配置 `SAAS_AGENT_METRICS_BEARER_TOKEN` 后需携带 Bearer Token 访问。"]
+  },
+  "GET /v1/platform/dashboard/overview": {
+    "en": ["Developer dashboard overview", "Aggregate usage, active runs, error rate, and storage across all Apps accessible to the platform developer (all Apps for superadmin)."],
+    "zh": ["开发者看板总览", "聚合当前开发者可见 App 的用量、活跃 Run、错误率与存储（超级管理员返回全部 App）。"]
+  },
+  "GET /v1/platform/dashboard/apps/{app_id}/analytics": {
+    "en": ["Owned App analytics", "Return detailed per-App run latency, error rate, and daily token usage trends for the owning developer."],
+    "zh": ["单 App 分析", "为拥有者返回单个 App 的 Run 延迟、错误率与每日 Token 用量趋势。"]
+  },
+  "GET /v1/platform/dashboard/runs": {
+    "en": ["Developer runs monitor", "List recent and active Runs across all Apps owned by the authenticated developer."],
+    "zh": ["开发者 Run 监控", "列出当前开发者名下所有 App 的最近及运行中 Run。"]
+  }
+}

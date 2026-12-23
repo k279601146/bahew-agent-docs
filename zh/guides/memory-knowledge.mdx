@@ -1,0 +1,141 @@
+---
+title: "记忆、知识库与文件"
+description: "长期记忆、知识库 RAG、文件上传以及带签名的 Webhook 异步通知。"
+---
+
+本指南介绍让 Agent 记住用户、检索自有文档、接收文件输入并向业务后端异步通知的持久化能力。
+
+## 长期记忆
+
+记忆独立于会话与 ADK Session，按 `(app_id, user_id)` 隔离，并可选择绑定到具体 `agent_id`。当 Agent 配置 `memory_enabled: true` 时，运行时可以自动提取与召回记忆，你也可以直接管理记忆。
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/memories` | 创建或去重一条记忆。请求体：`content`（必填，≤ 10000 字符）、`category`（默认 `general`）、`importance`（0–10）、`agent_id`、`metadata`。 |
+| `GET /v1/memories` | 列出当前用户的记忆，支持 `?category=` 与 `?limit=`。 |
+| `POST /v1/memories/search` | 混合检索：`query`、`top_k`，可选 `category` 与 `agent_id`，综合向量余弦相似度、词法匹配与时间衰减。 |
+| `POST /v1/memories/merge` | 将多条记忆合并为一条去重记录。 |
+| `PUT /v1/memories/{memory_id}` | 更新内容并重新计算向量。 |
+| `DELETE /v1/memories/{memory_id}` | 删除记忆。 |
+
+行为要点：
+
+- **去重** — 对规范化内容计算 SHA-256 哈希，写入与合并时自动避免重复。
+- **安全扫描** — 每次写入都会扫描 Prompt 注入特征、不可见 Unicode 与外泄载荷（`memory_engine/content_safety.py`）。
+- **跨会画像整理（Dream Review）** — 支持异步整理跨会话结构化用户画像，不阻塞正常对话响应。
+
+## 知识库（RAG）
+
+知识库是 App 级文档集合，支持向量 + 词法混合检索，并可选上下文增强。
+
+### 管理知识库
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/knowledge-bases` | 创建知识库：`name`、可选 `description`、`chunk_size`、`chunk_overlap`。 |
+| `GET /v1/knowledge-bases` | 列出当前调用方可见的知识库。 |
+| `GET /v1/knowledge-bases/{kb_id}` | 获取知识库详情。 |
+| `PATCH /v1/knowledge-bases/{kb_id}` | 更新名称、描述或分块参数。 |
+| `DELETE /v1/knowledge-bases/{kb_id}` | 删除知识库及其文档。 |
+| `POST /v1/knowledge-bases/{kb_id}/reindex` | 重新向量化整个知识库。 |
+| `POST /v1/knowledge-bases/search` | 一次检索多个知识库。 |
+
+### 入库与管理文档
+
+`POST /v1/knowledge-bases/{kb_id}/documents` 支持直接传入 `content` 或已上传的 `source_file_id`：
+
+| 字段 | 说明 |
+| --- | --- |
+| `title`、`content`、`source_type` | 文档元数据与正文（`source_type` 默认 `text`）。 |
+| `source_file_id` | 使用通过 `POST /v1/files` 上传的文件替代内联正文。 |
+| `metadata` | 用于过滤的任意 JSON 元数据。 |
+| `chunk_size`、`chunk_overlap` | 覆盖本文件的全局分块策略。 |
+| `visibility` | `app`（默认）或 `user_private`。 |
+| `deduplicate` | 跳过内容相同的重复文档。 |
+| `contextual_enrichment` | 入库前为分块添加上下文说明（提升召回，消耗更多 Token）。 |
+| `async_ingest` | 立即返回并在后台异步入库（大文件推荐）。 |
+| `reject_unsafe` | 拦截未通过 Prompt 注入扫描的文档。 |
+
+文档接口：
+
+- `GET /v1/knowledge-bases/{kb_id}/documents` 与 `GET .../documents/{document_id}` — 列表与详情（异步入库时可查看状态）。
+- `PATCH .../documents/{document_id}` — 更新标题、内容、元数据或可见性。
+- `POST .../documents/{document_id}/reindex` — 重新向量化单个文档。
+- `GET .../documents/{document_id}/chunks` — 查看已存储的分块。
+- `DELETE .../documents/{document_id}` — 删除文档及分块。
+
+### 检索
+
+`POST /v1/knowledge-bases/{kb_id}/search` 请求示例：
+
+```json
+{
+  "query": "如何轮换 ADK Session？",
+  "top_k": 8,
+  "filters": {"source_type": "text"},
+  "fusion_mode": "rrf",
+  "rrf_k": 60,
+  "expand_neighbors": true,
+  "score_threshold": 0.2,
+  "rerank": false
+}
+```
+
+检索结果融合稠密向量相似度与词法匹配。`expand_neighbors` 会带回命中分块的相邻上下文，`rerank` 在配置了重排 Provider 时对结果重新排序。
+
+## 文件
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/files` | 以 `multipart/form-data` 上传文件，按 `(app_id, user_id)` 隔离。 |
+| `GET /v1/files` | 列出文件；终端用户只看到自己的文件，App 凭据可查看应用级文件。 |
+| `GET /v1/files/{file_id}` | 文件元信息（`filename`、`mime_type`、大小、时间）。 |
+| `GET /v1/files/{file_id}/content` | 下载原始二进制内容。 |
+| `DELETE /v1/files/{file_id}` | 删除元数据与存储内容。 |
+
+限制：单文件默认上限 `10 MiB`（`SAAS_AGENT_MAX_UPLOAD_BYTES`），每个 App 默认存储配额 `100 MiB`（受 `storage_quota_bytes` 约束）。上传的文件可在启动 Run 时通过 `file_ids` 引用，在知识库入库时通过 `source_file_id` 引用，或在媒体生成中作为参考图文件名引用。
+
+## Artifacts
+
+会话 Artifact 基于 ADK `BaseArtifactService` 模型并带版本管理：
+
+- `POST /v1/conversations/{id}/artifacts` — 保存命名 Artifact。
+- `GET /v1/conversations/{id}/artifacts` — 列出 Artifact 键。
+- `GET /v1/conversations/{id}/artifacts/{filename}` — 读取最新或指定 `?version=N` 版本。
+- `GET /v1/conversations/{id}/artifacts/{filename}/versions` — 列出版本历史。
+- `DELETE /v1/conversations/{id}/artifacts/{filename}` — 删除全部版本。
+
+## Webhook
+
+Webhook 用于让业务后端接收异步事件通知，管理接口位于 `/v1/webhooks`（需要带 `app:manage` 的 App 凭据）：
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/webhooks` | 注册 `url`、可选 `description`、可选 `secret`（未提供时生成并仅返回一次）及 `events`（`["*"]` 表示全部）。 |
+| `GET /v1/webhooks`、`GET /v1/webhooks/{id}` | 查看端点。 |
+| `PATCH /v1/webhooks/{id}` | 修改 URL、订阅事件或启停状态。 |
+| `DELETE /v1/webhooks/{id}` | 删除端点。 |
+| `GET /v1/webhooks/{id}/deliveries` | 查看投递历史（状态码与最近错误）。 |
+| `POST /v1/webhooks/{id}/test` | 同步发送一条带签名的测试投递。 |
+
+每次投递都是一个 JSON `POST` 请求：
+
+```json
+{
+  "id": "delivery-uuid",
+  "event": "webhook.test",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "data": {}
+}
+```
+
+请求头：
+
+| 请求头 | 值 |
+| --- | --- |
+| `X-SaasAgent-Event` | 事件类型 |
+| `X-SaasAgent-Delivery` | 投递 ID |
+| `X-SaasAgent-Timestamp` | Unix 秒级时间戳 |
+| `X-SaasAgent-Signature` | `t=<timestamp>,v1=<hex HMAC-SHA256>` |
+
+验签方式：计算 `HMAC_SHA256(secret, "<timestamp>.<raw_body>")` 并恒定时间比较，同时拒绝过期时间戳。除非服务端显式放开，目标 URL 会受到私有网络地址校验（SSRF 防护）。

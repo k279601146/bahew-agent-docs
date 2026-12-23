@@ -1,0 +1,93 @@
+---
+title: "Core entities & isolation"
+description: "How Apps, Users, Agents, Conversations, ADK Sessions, Runs, and Events relate, and how data is isolated between Apps."
+---
+
+Bahew Agent is multi-tenant by design. Every request is authenticated to an **App**, and every read or write is constrained to that App.
+
+## Entity model
+
+```text
+App (apps)                         tenant root, quotas, BYOK credentials, billing
+ ├── User (users)                  end users, keyed by external_sub
+ ├── Agent (agents)                versioned definition + published snapshots
+ │    ├── Tool / MCP / Skill       registered per app or built in
+ │    └── AgentVersion             immutable snapshots from /publish
+ ├── Conversation (conversations)  business thread owned by (app, user)
+ │    └── ADK Session bindings     one active + historical sessions
+ ├── Run (runs)                    one execution of an agent in a conversation
+ │    └── Event (run_events)       AG-UI events with monotonic seq 1..N
+ ├── Memory (memories)             long-term memory per (app, user)
+ ├── Knowledge Base                documents, chunks, embeddings
+ ├── File (files)                  uploaded files and artifacts
+ └── Wallet / Subscription         app wallet, plans, credit ledger
+```
+
+## Entity reference
+
+| Entity | Table | Key relationships | Notes |
+| --- | --- | --- | --- |
+| **App** | `apps` | Owned by a platform user | Soft delete sets `status='deleted'`. Suspending an App (`status='suspended'`) blocks all runtime requests immediately. |
+| **User** | `users` | `app_id`, unique `(app_id, external_sub)` | Status `active` / `disabled`. Disabling a user invalidates existing tokens on the next request. |
+| **Agent** | `agents` | `app_id` | `PATCH` increments `version`; `POST /publish` stores an immutable snapshot in agent versions. |
+| **Conversation** | `conversations` | `app_id`, `user_id`, `agent_id` | Holds `active_adk_session_id` and `session_generation`. Rotating a session keeps the conversation ID. |
+| **ADK Session** | ADK tables + `adk_session_bindings` | `conversation_id`, `app_id`, `user_id` | Internal execution state. Never exposed directly; query through conversation endpoints. |
+| **Run** | `runs` | `conversation_id`, `agent_id`, `user_id` | Independent of connections. Supports `parent_run_id` / `resumed_by_run_id` for HITL resume. |
+| **Event** | `run_events` | `run_id`, unique `(run_id, seq)` | Persisted AG-UI events. Replay reads `seq > after_seq`. |
+| **Memory** | `memories` | `(app_id, user_id)` | Content-hash deduplicated, vector + lexical search. |
+| **Knowledge** | `knowledge_bases`, `knowledge_documents`, chunks | `app_id` | Optional per-document visibility and asynchronous ingestion. |
+| **File** | `files` | `(app_id, user_id)` | Metadata in PostgreSQL, binary content in the configured object store or database. |
+
+## Isolation guarantees
+
+### Application-level ownership
+
+All repository queries filter by `app_id`, and ownership is derived from the authenticated principal — **never** from a client-supplied `app_id` in the body or query string. Cross-app access returns `404` or `403`, not partial data.
+
+### PostgreSQL row-level security
+
+Core business tables (14 tables including apps, users, agents, conversations, runs, run_events, memories, files, webhooks, knowledge bases and documents) have `FORCE ROW LEVEL SECURITY` enabled. Under the non-privileged runtime role `saas_app_rls`, queries without a bound app context are **fail-closed**: they return zero rows and reject writes.
+
+### ADK session namespacing
+
+ADK's native tables have no `app_id` column. The server isolates them with:
+
+- an ownership check through `adk_session_bindings`;
+- a composite namespace: `app_name = app_{app_id.hex}_a_{agent_id.hex}`, `user_id = app_{app_id.hex}_u_{user_id.hex}`;
+- `GuardedSessionServiceProxy`, which verifies the binding on every ADK session operation.
+
+### Conversation vs. ADK session
+
+A **Conversation** is the business object your product references. An **ADK Session** is the execution context the runtime uses. They are deliberately decoupled:
+
+- `POST /v1/conversations/{id}/rotate-session` starts a fresh ADK session (new `session_generation`) while the client keeps using the same `conversation_id`.
+- `GET /v1/conversations/{id}/adk-sessions` lists historical and active bindings.
+- `GET /v1/conversations/{id}/state` returns public session state, user state, and message history.
+- `POST /v1/conversations/{id}/rewind` rolls back session state and artifacts before a given `invocation_id`.
+
+### Secrets
+
+App BYOK model keys, tool credentials, and media gateway credentials are encrypted at rest with Fernet (AES + HMAC) using `SAAS_AGENT_MASTER_ENCRYPTION_KEY`. API keys are stored only as SHA-256 hashes. List endpoints return masked values.
+
+## Agents and app bindings
+
+Agents belong to the App that created them (`GET /v1/agents`). A platform developer can also maintain reusable agents and bind them to another owned App with `POST /v1/apps/{app_id}/agents/{agent_id}/bind`, optionally overriding config and allowed tools. `GET /v1/apps/me/agents` lists every enabled agent (owned or bound) accessible to the authenticated App.
+
+Capability discovery endpoints:
+
+- `GET /v1/agents/{agent_id}/capabilities` — AG-UI and ADK runtime capabilities.
+- `GET /v1/agents/{agent_id}/agent-card` — A2A Agent Card (also at `/.well-known/agent-card.json`).
+- `GET /v1/agents/{agent_id}/mcp-server` — exported FastMCP tool metadata.
+- `GET /v1/agents/presets` — built-in multi-agent blueprints.
+
+## Soft delete and lifecycle
+
+| Action | Effect |
+| --- | --- |
+| `DELETE /v1/apps/{app_id}` | Soft delete; App and its keys stop working. |
+| `DELETE /v1/apps/users/{user_id}` | Soft disable user (`status='disabled'`); history is preserved. |
+| `DELETE /v1/agents/{agent_id}` | Archive agent; existing published versions remain queryable. |
+| `DELETE /v1/conversations/{id}` | Mark conversation deleted; hidden from list endpoints. |
+| `DELETE /v1/files/{file_id}` | Remove metadata and delete stored content. |
+
+For runtime state transitions, see [Runs & streaming](/concepts/runs-and-streaming).

@@ -1,0 +1,142 @@
+{
+  "POST /v1/conversations": {
+    "en": ["Create conversation", "Create a business conversation for an Agent and bind its initial app-isolated ADK session. `title` defaults to `New Conversation`."],
+    "zh": ["创建会话", "为指定 Agent 创建业务会话，并绑定初始的应用隔离 ADK Session。`title` 默认 `New Conversation`。"]
+  },
+  "GET /v1/conversations": {
+    "en": ["List conversations", "List the current user's non-deleted conversations, newest first (default limit 50)."],
+    "zh": ["列出会话", "按时间倒序列出当前用户的未删除会话（默认上限 50）。"]
+  },
+  "GET /v1/conversations/{conversation_id}": {
+    "en": ["Get conversation", "Return conversation metadata, status, active ADK session ID, and session generation."],
+    "zh": ["获取会话", "返回会话元数据、状态、当前 ADK Session ID 与会话代数。"]
+  },
+  "PATCH /v1/conversations/{conversation_id}": {
+    "en": ["Update conversation", "Update a conversation's title, archive status (`active` / `archived`), or metadata."],
+    "zh": ["更新会话", "更新会话标题、归档状态（`active` / `archived`）或元数据。"]
+  },
+  "DELETE /v1/conversations/{conversation_id}": {
+    "en": ["Delete conversation", "Soft-delete a conversation owned by the caller."],
+    "zh": ["删除会话", "软删除当前用户拥有的会话。"]
+  },
+  "POST /v1/conversations/{conversation_id}/rotate-session": {
+    "en": ["Rotate ADK session", "Start a fresh underlying ADK session while preserving the business `conversation_id`. Use this to compact context without breaking clients."],
+    "zh": ["轮换 ADK Session", "在保持业务 `conversation_id` 不变的前提下轮换底层 ADK Session，用于压缩上下文而不影响客户端。"]
+  },
+  "GET /v1/conversations/{conversation_id}/adk-sessions": {
+    "en": ["List conversation ADK sessions", "List all historical and active ADK session bindings attached to a conversation."],
+    "zh": ["列出会话的 ADK Session", "列出该会话绑定的全部历史与当前 ADK Session。"]
+  },
+  "GET /v1/conversations/{conversation_id}/messages": {
+    "en": ["List conversation messages", "Return user-facing AG-UI message history for a conversation without exposing ADK session internals."],
+    "zh": ["列出会话消息", "返回面向用户的 AG-UI 消息历史，不暴露 ADK Session 内部结构。"]
+  },
+  "GET /v1/conversations/{conversation_id}/state": {
+    "en": ["Get conversation ADK state", "Return the conversation's public `state`, `user_state`, and message history converted via `adk_events_to_messages`."],
+    "zh": ["获取会话 ADK 状态", "返回会话公开的 `state`、`user_state` 以及通过 `adk_events_to_messages` 转换的消息历史。"]
+  },
+  "POST /v1/conversations/{conversation_id}/rewind": {
+    "en": ["Rewind conversation session", "Roll back the conversation's ADK session state and artifacts before `rewind_before_invocation_id` using ADK `Runner.rewind_async`."],
+    "zh": ["回滚会话", "调用 ADK `Runner.rewind_async`，将会话状态与 Artifact 回滚到 `rewind_before_invocation_id` 之前。"]
+  },
+  "POST /v1/conversations/{conversation_id}/artifacts": {
+    "en": ["Save conversation artifact", "Save a versioned artifact (inline text or base64) into the ADK artifact service. Supports conversation/user scope and custom metadata."],
+    "zh": ["保存会话 Artifact", "将带版本的 Artifact（内联文本或 base64）保存到 ADK Artifact 服务，支持会话/用户作用域与自定义元数据。"]
+  },
+  "GET /v1/conversations/{conversation_id}/artifacts": {
+    "en": ["List conversation artifacts", "List artifact keys visible in the conversation's ADK session and user scope."],
+    "zh": ["列出会话 Artifact", "列出当前会话 ADK Session 与用户作用域内可见的 Artifact 键。"]
+  },
+  "GET /v1/conversations/{conversation_id}/artifacts/{filename}/versions": {
+    "en": ["List artifact versions", "List every stored version of a conversation artifact with metadata and timestamps."],
+    "zh": ["列出 Artifact 版本", "列出指定 Artifact 的所有已存储版本及元数据与时间戳。"]
+  },
+  "GET /v1/conversations/{conversation_id}/artifacts/{filename}": {
+    "en": ["Get conversation artifact", "Load the latest version of an artifact, or a specific version via `?version=N`."],
+    "zh": ["获取会话 Artifact", "读取 Artifact 最新版本，或通过 `?version=N` 读取指定版本。"]
+  },
+  "DELETE /v1/conversations/{conversation_id}/artifacts/{filename}": {
+    "en": ["Delete conversation artifact", "Delete all versions of an artifact from the conversation."],
+    "zh": ["删除会话 Artifact", "删除该会话中此 Artifact 的全部版本。"]
+  },
+  "POST /v1/files": {
+    "en": ["Upload file", "Upload a file with `multipart/form-data` into the caller's `(app_id, user_id)` isolated store. Default per-file limit is 10 MiB."],
+    "zh": ["上传文件", "通过 `multipart/form-data` 将文件上传到当前 `(app_id, user_id)` 隔离存储，单文件默认上限 10 MiB。"]
+  },
+  "GET /v1/files": {
+    "en": ["List files", "List files scoped to the App. End users only see files they uploaded; App credentials can list App-scope files."],
+    "zh": ["列出文件", "列出当前 App 作用域内的文件；终端用户只看到自己上传的文件，App 凭据可查看应用级文件。"]
+  },
+  "GET /v1/files/{file_id}": {
+    "en": ["Get file metadata", "Return filename, MIME type, size, checksum, and timestamps for a file."],
+    "zh": ["获取文件元信息", "返回文件的名称、MIME 类型、大小、校验和与时间戳。"]
+  },
+  "GET /v1/files/{file_id}/content": {
+    "en": ["Download file content", "Download the raw binary content of a file."],
+    "zh": ["下载文件内容", "下载文件的原始二进制内容。"]
+  },
+  "DELETE /v1/files/{file_id}": {
+    "en": ["Delete file", "Delete a file's metadata and remove its stored content."],
+    "zh": ["删除文件", "删除文件元数据并清理底层存储内容。"]
+  },
+  "GET /v1/models": {
+    "en": ["List available models", "List supported model providers, default models, and App-specific BYOK restrictions or allowed models."],
+    "zh": ["列出可用模型", "列出支持的模型供应商、默认模型以及 App 级 BYOK 限制或允许的模型清单。"]
+  },
+  "POST /v1/webhooks": {
+    "en": ["Create webhook", "Register a webhook endpoint with `url`, optional `description`, optional `secret` (generated and returned once if omitted), and subscribed `events` (`[\"*\"]` for all)."],
+    "zh": ["创建 Webhook", "注册 Webhook 端点：`url`、可选 `description`、可选 `secret`（未提供时生成并仅返回一次）以及订阅的 `events`（`[\"*\"]` 表示全部）。"]
+  },
+  "GET /v1/webhooks": {
+    "en": ["List webhooks", "List webhook endpoints registered for the authenticated App."],
+    "zh": ["列出 Webhook", "列出当前 App 注册的全部 Webhook 端点。"]
+  },
+  "GET /v1/webhooks/{webhook_id}": {
+    "en": ["Get webhook", "Retrieve a webhook endpoint's URL, subscribed events, and active status."],
+    "zh": ["获取 Webhook", "获取 Webhook 端点的 URL、订阅事件与启用状态。"]
+  },
+  "PATCH /v1/webhooks/{webhook_id}": {
+    "en": ["Update webhook", "Update a webhook endpoint's URL, subscribed events, description, or active state."],
+    "zh": ["更新 Webhook", "更新 Webhook 的 URL、订阅事件、描述或启停状态。"]
+  },
+  "DELETE /v1/webhooks/{webhook_id}": {
+    "en": ["Delete webhook", "Delete a webhook endpoint."],
+    "zh": ["删除 Webhook", "删除 Webhook 端点。"]
+  },
+  "GET /v1/webhooks/{webhook_id}/deliveries": {
+    "en": ["List webhook deliveries", "Return delivery history for a webhook endpoint, including response status codes and last error."],
+    "zh": ["列出 Webhook 投递记录", "返回 Webhook 端点的投递历史，包括响应状态码与最近错误信息。"]
+  },
+  "POST /v1/webhooks/{webhook_id}/test": {
+    "en": ["Test webhook delivery", "Send a signed synchronous test event (`webhook.test`) to the webhook endpoint and return the delivery result."],
+    "zh": ["测试 Webhook 投递", "向该 Webhook 端点同步发送一条带签名的测试事件（`webhook.test`）并返回投递结果。"]
+  },
+  "POST /v1/credentials": {
+    "en": ["Upsert App credential", "Encrypt and store a BYOK model provider credential (`provider`, `api_key`, `api_base`, `allowed_models`, `is_active`) for the App."],
+    "zh": ["写入 App 凭据", "为当前 App 加密存储 BYOK 模型供应商凭据（`provider`、`api_key`、`api_base`、`allowed_models`、`is_active`）。"]
+  },
+  "GET /v1/credentials": {
+    "en": ["List App credentials", "List the App's BYOK credentials with only masked API keys."],
+    "zh": ["列出 App 凭据", "列出当前 App 的 BYOK 凭据，仅返回脱敏后的 API Key。"]
+  },
+  "POST /v1/credentials/probe": {
+    "en": ["Probe credential gateway", "Verify connectivity for a custom model gateway using provided or stored credentials and discover available models."],
+    "zh": ["探测凭据网关", "使用传入或已保存的凭据验证自定义模型网关连通性，并发现可用模型。"]
+  },
+  "DELETE /v1/credentials/{provider}": {
+    "en": ["Delete App credential", "Delete the stored BYOK credential for a provider. Agents using it fall back to platform defaults when available."],
+    "zh": ["删除 App 凭据", "删除指定供应商的 BYOK 凭据；使用该凭据的 Agent 在可行时回退到平台默认配置。"]
+  },
+  "GET /v1/user-credentials": {
+    "en": ["List user tool credentials", "List the authenticated end user's third-party tool credential summaries. Plaintext secrets are never returned."],
+    "zh": ["列出用户工具凭据", "列出当前终端用户的第三方工具凭据摘要，绝不返回明文密钥。"]
+  },
+  "PUT /v1/user-credentials/{credential_key}": {
+    "en": ["Upsert user tool credential", "Store or update an encrypted per-user credential for a tool (`auth_type`, `access_token`, `refresh_token`, `expires_at`, `client_id`, `api_key`). Requires an explicit end-user identity."],
+    "zh": ["写入用户工具凭据", "为指定工具写入或更新按用户加密的凭据（`auth_type`、`access_token`、`refresh_token`、`expires_at`、`client_id`、`api_key`），要求明确的终端用户身份。"]
+  },
+  "DELETE /v1/user-credentials/{credential_key}": {
+    "en": ["Delete user tool credential", "Delete a third-party tool credential stored for the current end user."],
+    "zh": ["删除用户工具凭据", "删除当前终端用户存储的第三方工具凭据。"]
+  }
+}

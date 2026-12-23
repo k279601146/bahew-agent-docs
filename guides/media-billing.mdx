@@ -1,0 +1,122 @@
+---
+title: "Media generation & billing"
+description: "Image and video generation, credit wallets, plans, app wallet top-ups, and usage analytics."
+---
+
+Bahew Agent includes a media generation pipeline and a complete billing loop for consumer apps: plan subscriptions, an app-level wallet, end-user credit wallets with ledger entries, and usage analytics.
+
+## Media generation
+
+### Discover models
+
+`GET /v1/media/models` returns the models available to the authenticated App (platform catalog plus App-private models, filtered by active pricing rules). Each entry includes modality (image or video), capabilities, and pricing metadata.
+
+### Generate images
+
+`POST /v1/media/images/generate`
+
+```json
+{
+  "prompt": "A minimal journaling app icon, flat green gradient",
+  "model": "gpt-image-1",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "reference_artifact_filenames": ["cover.png"],
+  "conversation_id": "optional-conversation-uuid"
+}
+```
+
+- Only `prompt` is required; `model` falls back to the App/platform default for the modality.
+- Reference images can come from conversation artifacts saved through `/v1/conversations/{id}/artifacts`.
+- When `conversation_id` is provided, generated artifacts can be saved into that conversation and emitted as A2UI cards during a run.
+- Credits are validated and pre-deducted based on model, resolution, and quality, then settled or refunded on completion.
+
+### Generate videos
+
+`POST /v1/media/videos/generate`
+
+```json
+{
+  "prompt": "Slow pan over a misty mountain lake at sunrise",
+  "model": "MiniMax-H3-Lite",
+  "duration": 6,
+  "resolution": "1080p",
+  "aspect_ratio": "16:9",
+  "first_frame_url": "https://example.com/frame.png"
+}
+```
+
+Supports text-to-video, image-to-video via `first_frame_url` / `last_frame_url`, or conversation artifacts via `first_frame_artifact` (+ optional `first_frame_version`) and `last_frame_artifact`.
+
+### Tasks and artifacts
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/media/images/generate` | Generate images. Returns media generation result or task metadata depending on provider mode. |
+| `POST /v1/media/videos/generate` | Start a video generation task (long-running; poll or await callback). |
+| `GET /v1/media/tasks/{task_id}` | Poll task status, progress, and result artifacts. |
+| `POST /v1/media/tasks/{task_id}/cancel` | Request cancellation of a pending task. |
+| `GET /v1/media/artifacts/{signed_token}` | Stream or redirect to a signed artifact URL (no API key required; supports HTTP `Range`). |
+| `POST /v1/webhooks/media/apimart/callback` | Provider callback endpoint; validated by `X-Webhook-Signature`. |
+
+Long-running tasks are tracked in PostgreSQL, can be resumed after a worker restart, and cancelled through the tasks API.
+
+## Credits
+
+End users hold a credit wallet per App.
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /v1/users/me/credits` | End-user JWT | Current user's credit balance. |
+| `GET /v1/users/me/credits/ledger` | End-user JWT | Credit ledger entries. |
+| `GET /v1/apps/users/{user_id}/credits` | App credential | Inspect a user's balance. |
+| `GET /v1/apps/users/{user_id}/credits/ledger` | App credential | Inspect a user's ledger. |
+| `POST /v1/apps/users/{user_id}/credits/topup` | App credential | Credit a user: `amount_credits`, optional `idempotency_key`, `description`, `reference_id`, `deduct_from_app_wallet`. |
+
+Credit operations use row locks (`SELECT ... FOR UPDATE`) and idempotency keys to prevent double crediting. Media generation performs a two-layer check to prevent free-riding: sufficient user credits and, when `enforce_balance` is on, a sufficient App wallet balance.
+
+## Plans and App wallet
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /v1/billing/plans` | Public | List active plans (default plans `free`, `pro`, `enterprise` are seeded automatically). |
+| `GET /v1/billing/subscription` | App credential | Current App subscription. |
+| `POST /v1/billing/subscription` | App credential | Subscribe or switch plan (`plan_slug`, optional `enforce_balance`); quotas and monthly credits sync. |
+| `GET /v1/billing/wallet` | App credential | Wallet balance in micro-units (`balance_micros`), currency, `enforce_balance`, `credit_usd_micros_rate`. |
+| `PATCH /v1/billing/wallet` | App credential | Toggle `enforce_balance`. |
+| `POST /v1/billing/wallet/topup` | App credential | Credit wallet: `amount_micros`, optional `description`. |
+| `GET /v1/billing/ledger` | App credential | Wallet ledger (top-ups and run charges). |
+| `POST /v1/billing/checkout-session` | App credential | Create a Stripe Checkout Session (`kind`: plan or top-up) or a dev-mode session. |
+| `POST /v1/billing/webhooks/stripe` | Signature | Stripe webhook (verified by `Stripe-Signature`) that fulfills subscriptions and top-ups idempotently. |
+
+Superadmin endpoints for platform operations:
+
+- `POST /v1/platform/plans` — create or update a custom plan.
+- `POST /v1/platform/apps/{app_id}/wallet/topup` and `PATCH /v1/platform/apps/{app_id}/wallet` — adjust any App wallet.
+- `POST /v1/platform/apps/{app_id}/subscription` — assign a plan to any App.
+
+## Usage and observability
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /v1/usage/summary` | App credential | Aggregated token usage and cost for the App. |
+| `GET /v1/usage/records` | App credential | Recent usage records. |
+| `GET /v1/usage/analytics` | App credential | Multi-dimensional analytics grouped by day, agent, or model: tokens, cost, tool calls, storage. |
+| `GET /v1/audit-logs` | App credential | Security and configuration audit trail filtered by action, resource type, and pagination. |
+| `GET /v1/users/me/usage` and `/records` | End-user JWT | Usage strictly scoped to the current user. |
+| `GET /v1/platform/dashboard/overview` | Platform JWT | Cross-App usage, error rate, active runs, and storage. |
+| `GET /v1/platform/dashboard/apps/{app_id}/analytics` | Platform JWT | Per-App latency, error rate, and daily trends. |
+| `GET /v1/platform/dashboard/runs` | Platform JWT | Recent and active runs across owned Apps. |
+| `GET /metrics` | Optional Bearer | Prometheus metrics text endpoint (set `SAAS_AGENT_METRICS_BEARER_TOKEN` to protect it in production). |
+
+### App-level media routing (BYOK)
+
+Apps that bring their own image/video gateways can configure routing, models, and pricing under `/v1/apps/media/*`:
+
+- Models: `GET/POST /v1/apps/media/models`, `PATCH/DELETE /v1/apps/media/models/{model_key}`.
+- Pricing: `GET/POST /v1/apps/media/pricing`, `PATCH/DELETE /v1/apps/media/pricing/{rule_id}`.
+- Gateways: `GET/POST /v1/apps/media/gateways`, `PATCH/DELETE /v1/apps/media/gateways/{binding_id}`, plus `POST .../gateways/probe` (zero-cost connectivity and protocol detection) and `POST .../gateways/sync-openai-models`.
+- Credentials are stored encrypted via the BYOK credentials API (`/v1/credentials`).
+
+Platform superadmins manage the built-in catalog and gateway bindings through `/v1/platform/media/*` and `/v1/platform/admin/gateways`.

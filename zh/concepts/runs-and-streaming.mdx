@@ -1,0 +1,129 @@
+---
+title: "Run 与流式事件"
+description: "Run 生命周期、AG-UI 事件流、断线重连与重放、HITL 暂停/恢复以及 WebSocket 网关。"
+---
+
+**Run** 是 Agent 在某个 Conversation 中的一次执行。Run 持久化在 PostgreSQL 并由后台 Worker 执行，与发起它的 HTTP、SSE 或 WebSocket 连接完全解耦。
+
+## Run 生命周期
+
+```text
+queued ──► running ──► completed
+              ├──────► failed
+              ├──────► paused ──(resume)──► 新的子 Run
+              └──────► cancelling ──► cancelled
+queued / paused ──► cancelled
+```
+
+| 状态 | 含义 |
+| --- | --- |
+| `queued` | 已受理，等待 Worker 执行。 |
+| `running` | 正在执行并产生事件；Worker 周期性续约租约。 |
+| `paused` | 因 HITL 中断或长耗时操作暂停；读取 `interrupt_payload` 后调用 `/resume`。 |
+| `cancelling` | 已请求取消，运行时正在收敛。 |
+| `completed` | 正常结束，已记录 `RUN_FINISHED`。 |
+| `failed` | 异常结束，已记录 `RUN_ERROR`，查看 `error_code` / `error_message`。 |
+| `cancelled` | 已取消。 |
+
+若 Worker 崩溃，其租约 `lease_expires_at` 过期后由 `WorkerRecoveryManager` 扫描处理：当 `auto_resume_on_crash: true` 且存在 ADK invocation 记录时从检查点恢复，否则安全收敛为 `failed`（`WORKER_CRASHED`）。
+
+## 启动 Run
+
+### REST：创建并启动
+
+`POST /v1/conversations/{conversation_id}/runs`
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `message` | string | 单轮对话的便捷文本输入。 |
+| `agui_input` | object | 需要自定义消息、状态、工具或恢复数据时传入完整 `RunAgentInput`。 |
+| `state` | object | 可选，合并到本次 Run 的输入状态。 |
+| `forwarded_props` | object | 透传给工具与前端。 |
+| `file_ids` | uuid[] | 最多 20 个已上传文件，自动解析为多模态输入。 |
+| `auto_resume_on_crash` | boolean | Worker 崩溃后是否自动恢复（默认 `false`）。 |
+
+行为说明：
+
+- 携带 `?stream=true`（或 `Accept: text/event-stream`）时，响应为从 `seq=0` 开始的官方 AG-UI SSE 流。
+- 否则返回 `202 Accepted` 与 `RunResponse`。
+- **断开连接不会取消 Run**。
+- `Idempotency-Key`（最长 255 字符）按 `(app_id, user_id, key)` 与请求载荷指纹去重：同 Key 同载荷返回已有 Run 且不重复扣配额；载荷不同返回 `409 Conflict`。
+
+### AG-UI 原生端点
+
+如果客户端已使用 AG-UI（如 `@ag-ui/client`、CopilotKit），可直接提交标准 `RunAgentInput`：
+
+- `POST /v1/agents/{agent_id}/agui` — 按 `threadId` 解析或创建会话并返回事件流。
+- `POST /v1/conversations/{conversation_id}/agui` — 在已知会话中运行。
+- `GET /v1/agents/{agent_id}/agui/capabilities` — 返回 `AgentCapabilities`。
+- `GET /v1/a2ui/catalogs` 与 `GET /v1/a2ui/catalogs/{catalog_kind}` — Web / Android / iOS 渲染器使用的 A2UI Catalog。
+
+## 事件流格式
+
+每个 Run 的事件都有单调递增序号，持久化在 `run_events` 并同步发布到 Redis Streams：
+
+```text
+id: 12
+data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"你好"}
+
+```
+
+| 事件类型 | 关键字段 |
+| --- | --- |
+| `RUN_STARTED` | `threadId`、`runId` |
+| `RUN_FINISHED` | `runId`、`outcome`（`success` / `interrupted` / `cancelled`） |
+| `RUN_ERROR` | `message`、`code` |
+| `TEXT_MESSAGE_START` / `_CONTENT` / `_END` | `messageId`、`role`、`delta` |
+| `TOOL_CALL_START` / `_ARGS` / `_END` / `TOOL_CALL_RESULT` | `toolCallId`、`toolCallName`、参数与结果 |
+| `STEP_STARTED` / `STEP_FINISHED` | `stepName`（默认将推理折叠为 `stepName="thinking"`） |
+| `STATE_SNAPSHOT` / `STATE_DELTA` | 共享状态 |
+| `MESSAGES_SNAPSHOT` | 完整消息列表替换 |
+| `REASONING_*` | 仅在 Agent 配置开启 `capabilities.reasoning.supported` 时下发 |
+
+未开启推理透传的模型输出会被清洗为 `StepStarted(name="thinking")` / `StepFinished(name="thinking")`，不会暴露原始思考内容或加密推理值。
+
+### 订阅、重放与历史
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /v1/runs/{run_id}/events` | SSE 事件流。重连时携带 `Last-Event-ID: <seq>` 或 `?after_seq=<seq>` 先重放遗漏事件，再继续接收实时事件。 |
+| `GET /v1/runs/{run_id}/events/history` | 分页拉取持久化事件（`seq > after_seq`）。 |
+| `GET /v1/runs/{run_id}/steps` | 聚合执行步骤、工具调用耗时与用量摘要。 |
+| `GET /v1/runs/{run_id}` | 当前 `RunResponse`，含 `last_event_seq`、`checkpoint_seq`、`interrupt_payload`。 |
+| `GET /v1/runs` | 列出当前用户的 Run，可加 `?status=paused` 查找等待审批的任务。 |
+
+## 取消、暂停与恢复
+
+- **取消** — `POST /v1/runs/{run_id}/cancel` 原子地将 `queued`/`running`/`paused` 转为 `cancelled`，通知运行时中断，并记录 `outcome=cancelled` 的 `RUN_FINISHED`。对终态 Run 重复取消是无害的空操作。
+- **暂停（HITL）** — 工具需要人工确认（如 `request_input` 或确认类工具）时，Run 进入 `paused` 并保存 `interrupt_payload`。
+- **恢复** — 调用 `POST /v1/runs/{run_id}/resume`：
+
+```json
+{
+  "confirmed": true,
+  "payload": {"approved": true},
+  "interrupt_id": "可选-interrupt-id",
+  "tool_call_id": "可选-tool-call-id",
+  "status": "可选"
+}
+```
+
+恢复会创建一个**新的子 Run**（`parent_run_id` 指向暂停的 Run，父 Run 记录 `resumed_by_run_id`），保留完整可审计历史。同样支持 `Idempotency-Key`。
+
+## WebSocket 网关
+
+`WS /v1/ws/conversations/{conversation_id}` 通过单一双向通道承载 Run 与实时语音。鉴权方式：`Authorization: Bearer <jwt>`、`?token=`，或通过 `POST /v1/auth/ws-ticket` 获取的一次性 Ticket（`?ticket=` 或 `Sec-WebSocket-Protocol`）。生产环境建议使用 Ticket，避免长效 JWT 出现在访问日志中。
+
+客户端消息（JSON）使用 `action` 字段：
+
+| Action | 作用 |
+| --- | --- |
+| `start_run` | 创建并启动 Run，服务端先返回 `run_created`，随后推送 `agui_event`。 |
+| `subscribe_run` | 订阅已有 Run 并按指定序号重放。 |
+| `cancel_run` | 通过 WebSocket 取消 Run。 |
+| `resume_run` | 恢复暂停的 Run。 |
+| `live_start` | 开启 Live BIDI 实时语音会话。 |
+| `live_input` | 向实时会话输入音频或文本。 |
+| `live_stop` | 结束实时会话。 |
+
+服务端消息使用 `type` 字段：`run_created`、`run_status`、`agui_event`、`live_started`、`live_agui_event`、`live_stopped`、`live_error`。服务端会强制执行 App 级与用户级 Live BIDI 并发配额。

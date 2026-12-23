@@ -1,0 +1,122 @@
+---
+title: "媒体生成与计费"
+description: "图片/视频生成、终端用户积分、套餐订阅、应用钱包充值与用量分析。"
+---
+
+Bahew Agent 内置媒体生成管线与完整的 C 端商业化计费闭环：套餐订阅、应用级钱包、终端用户积分钱包与流水记录，以及多维度用量分析。
+
+## 媒体生成
+
+### 查看可用模型
+
+`GET /v1/media/models` 返回当前 App 可用的模型（平台目录 + 应用私有模型，按生效的定价规则过滤），包含模态（图片或视频）、能力与价格元数据。
+
+### 生成图片
+
+`POST /v1/media/images/generate`
+
+```json
+{
+  "prompt": "简洁的日记应用图标，绿色渐变扁平风格",
+  "model": "gpt-image-1",
+  "size": "1024x1024",
+  "quality": "high",
+  "n": 1,
+  "reference_artifact_filenames": ["cover.png"],
+  "conversation_id": "可选-会话-uuid"
+}
+```
+
+- 仅 `prompt` 必填；未指定 `model` 时使用该模态的应用/平台默认模型。
+- 参考图可来自通过 `/v1/conversations/{id}/artifacts` 保存的会话 Artifact。
+- 传入 `conversation_id` 时，生成的 Artifact 可写回该会话，并在 Run 中作为 A2UI 卡片下发。
+- 生成前按模型、分辨率与质量校验并预扣积分，任务完成后结算或多退少补。
+
+### 生成视频
+
+`POST /v1/media/videos/generate`
+
+```json
+{
+  "prompt": "清晨薄雾中的山间湖泊，镜头缓慢平移",
+  "model": "MiniMax-H3-Lite",
+  "duration": 6,
+  "resolution": "1080p",
+  "aspect_ratio": "16:9",
+  "first_frame_url": "https://example.com/frame.png"
+}
+```
+
+支持文生视频、图生视频（`first_frame_url` / `last_frame_url`），或使用会话 Artifact 作为首尾帧（`first_frame_artifact` 及可选 `first_frame_version`、`last_frame_artifact`）。
+
+### 任务与 Artifact
+
+| 接口 | 作用 |
+| --- | --- |
+| `POST /v1/media/images/generate` | 生成图片，按 Provider 模式返回生成结果或任务元信息。 |
+| `POST /v1/media/videos/generate` | 创建视频生成任务（长耗时，可轮询或等待回调）。 |
+| `GET /v1/media/tasks/{task_id}` | 查询任务状态、进度与结果 Artifact。 |
+| `POST /v1/media/tasks/{task_id}/cancel` | 取消待处理任务。 |
+| `GET /v1/media/artifacts/{signed_token}` | 通过签名链接读取或跳转 Artifact（无需 API Key，支持 HTTP `Range`）。 |
+| `POST /v1/webhooks/media/apimart/callback` | 媒体 Provider 回调，使用 `X-Webhook-Signature` 验签。 |
+
+长耗时任务持久化在 PostgreSQL 中，Worker 重启后可恢复，并支持通过任务接口取消。
+
+## 终端用户积分
+
+每个 App 下的终端用户拥有独立的积分钱包。
+
+| 接口 | 鉴权 | 作用 |
+| --- | --- | --- |
+| `GET /v1/users/me/credits` | 终端用户 JWT | 当前用户积分余额。 |
+| `GET /v1/users/me/credits/ledger` | 终端用户 JWT | 当前用户积分流水。 |
+| `GET /v1/apps/users/{user_id}/credits` | App 凭据 | 查看指定用户余额。 |
+| `GET /v1/apps/users/{user_id}/credits/ledger` | App 凭据 | 查看指定用户流水。 |
+| `POST /v1/apps/users/{user_id}/credits/topup` | App 凭据 | 为用户充值：`amount_credits`，可选 `idempotency_key`、`description`、`reference_id`、`deduct_from_app_wallet`。 |
+
+积分扣减使用行锁（`SELECT ... FOR UPDATE`）与幂等键防止重复入账。媒体生成执行双层防白嫖校验：用户积分充足；若开启 `enforce_balance`，同时校验应用钱包余额充足。
+
+## 套餐与应用钱包
+
+| 接口 | 鉴权 | 作用 |
+| --- | --- | --- |
+| `GET /v1/billing/plans` | 公开 | 列出有效套餐（自动初始化 `free`、`pro`、`enterprise`）。 |
+| `GET /v1/billing/subscription` | App 凭据 | 当前 App 订阅信息。 |
+| `POST /v1/billing/subscription` | App 凭据 | 订阅或切换套餐（`plan_slug`，可选 `enforce_balance`），同步配额与月度积分。 |
+| `GET /v1/billing/wallet` | App 凭据 | 钱包余额（微单位 `balance_micros`）、币种、`enforce_balance`、`credit_usd_micros_rate`。 |
+| `PATCH /v1/billing/wallet` | App 凭据 | 切换 `enforce_balance`。 |
+| `POST /v1/billing/wallet/topup` | App 凭据 | 钱包充值：`amount_micros`，可选 `description`。 |
+| `GET /v1/billing/ledger` | App 凭据 | 钱包流水（充值与 Run 扣费）。 |
+| `POST /v1/billing/checkout-session` | App 凭据 | 创建 Stripe Checkout 会话（`kind` 为套餐或充值）或开发模式会话。 |
+| `POST /v1/billing/webhooks/stripe` | 验签 | Stripe Webhook（校验 `Stripe-Signature`），幂等完成订阅与充值入账。 |
+
+平台超级管理员接口：
+
+- `POST /v1/platform/plans` — 创建或更新自定义套餐。
+- `POST /v1/platform/apps/{app_id}/wallet/topup` 与 `PATCH /v1/platform/apps/{app_id}/wallet` — 调整任意 App 钱包。
+- `POST /v1/platform/apps/{app_id}/subscription` — 直接为任意 App 分配套餐。
+
+## 用量与可观测性
+
+| 接口 | 鉴权 | 作用 |
+| --- | --- | --- |
+| `GET /v1/usage/summary` | App 凭据 | App 级 Token 用量与费用汇总。 |
+| `GET /v1/usage/records` | App 凭据 | 最近的用量明细。 |
+| `GET /v1/usage/analytics` | App 凭据 | 按天、Agent 或模型聚合的多维分析：Token、费用、工具调用与存储。 |
+| `GET /v1/audit-logs` | App 凭据 | 安全与配置审计流水，支持按 `action`、`resource_type` 过滤与分页。 |
+| `GET /v1/users/me/usage` 与 `/records` | 终端用户 JWT | 严格限定为当前用户的用量。 |
+| `GET /v1/platform/dashboard/overview` | 平台 JWT | 跨 App 用量、错误率、活跃 Run 与存储总览。 |
+| `GET /v1/platform/dashboard/apps/{app_id}/analytics` | 平台 JWT | 单 App 延迟、错误率与每日趋势。 |
+| `GET /v1/platform/dashboard/runs` | 平台 JWT | 名下各 App 最近及运行中的 Run。 |
+| `GET /metrics` | 可选 Bearer | Prometheus 指标端点（生产建议配置 `SAAS_AGENT_METRICS_BEARER_TOKEN`）。 |
+
+### 应用级媒体路由（BYOK）
+
+自带图片/视频网关的 App 可通过 `/v1/apps/media/*` 配置路由、模型与定价：
+
+- 模型：`GET/POST /v1/apps/media/models`、`PATCH/DELETE /v1/apps/media/models/{model_key}`。
+- 定价：`GET/POST /v1/apps/media/pricing`、`PATCH/DELETE /v1/apps/media/pricing/{rule_id}`。
+- 网关：`GET/POST /v1/apps/media/gateways`、`PATCH/DELETE /v1/apps/media/gateways/{binding_id}`，以及 `POST .../gateways/probe`（零成本探测连通性与协议族）与 `POST .../gateways/sync-openai-models`。
+- 网关密钥通过 BYOK 凭据接口（`/v1/credentials`）加密存储。
+
+平台超级管理员通过 `/v1/platform/media/*` 与 `/v1/platform/admin/gateways` 管理内置模型目录与网关绑定。

@@ -1,7 +1,5 @@
 {
-  "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
-  "version": 2,
   "name": "Bahew Agent Docs",
   "colors": {
     "primary": "#16A34A",
@@ -9,56 +7,106 @@
     "dark": "#15803D"
   },
   "favicon": "/favicon.svg",
-  "navigation": {
-    "tabs": [
-      {
-        "tab": "Guides",
-        "groups": [
-          {
-            "group": "Getting Started",
-            "pages": [
-              "index",
-              "quickstart"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "API Reference",
-        "openapi": "https://agent.bahew.com/openapi.json"
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"
   },
-  "navbar": {
-    "links": [
+  "navigation": {
+    "languages": [
       {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
+        "language": "en",
+        "default": true,
+        "tabs": [
+          {
+            "tab": "Guides",
+            "groups": [
+              {
+                "group": "Getting Started",
+                "pages": [
+                  "index",
+                  "quickstart"
+                ]
+              },
+              {
+                "group": "Core Concepts",
+                "pages": [
+                  "concepts/authentication",
+                  "concepts/isolation-and-entities",
+                  "concepts/runs-and-streaming"
+                ]
+              },
+              {
+                "group": "Guides",
+                "pages": [
+                  "guides/memory-knowledge",
+                  "guides/tools-and-sandboxes",
+                  "guides/media-billing",
+                  "guides/sdks"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "API Reference",
+            "icon": "code",
+            "openapi": "openapi/en.json"
+          }
+        ],
+        "navbar": {
+          "primary": {
+            "type": "button",
+            "label": "Dashboard",
+            "href": "https://agent.bahew.com/admin/"
+          }
+        }
+      },
+      {
+        "language": "zh",
+        "tabs": [
+          {
+            "tab": "指南",
+            "groups": [
+              {
+                "group": "开始使用",
+                "pages": [
+                  "zh/index",
+                  "zh/quickstart"
+                ]
+              },
+              {
+                "group": "核心概念",
+                "pages": [
+                  "zh/concepts/authentication",
+                  "zh/concepts/isolation-and-entities",
+                  "zh/concepts/runs-and-streaming"
+                ]
+              },
+              {
+                "group": "使用指南",
+                "pages": [
+                  "zh/guides/memory-knowledge",
+                  "zh/guides/tools-and-sandboxes",
+                  "zh/guides/media-billing",
+                  "zh/guides/sdks"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "API 参考",
+            "icon": "code",
+            "openapi": "openapi/zh.json"
+          }
+        ],
+        "navbar": {
+          "primary": {
+            "type": "button",
+            "label": "控制台",
+            "href": "https://agent.bahew.com/admin/"
+          }
+        }
       }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
-    }
+    ]
   },
   "contextual": {
     "options": [
@@ -66,17 +114,7 @@
       "view",
       "chatgpt",
       "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
+      "mcp"
     ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
   }
 }

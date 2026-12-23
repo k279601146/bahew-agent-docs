@@ -1,0 +1,190 @@
+{
+  "GET /healthz": {
+    "en": ["Health check", "Liveness probe. Returns `{\"status\": \"ok\"}` while the API process is serving requests."],
+    "zh": ["存活检查", "存活探针。API 进程正常服务时返回 `{\"status\": \"ok\"}`。"]
+  },
+  "GET /readyz": {
+    "en": ["Readiness check", "Readiness probe that verifies PostgreSQL and Redis connectivity. Returns `200` when ready and `503` otherwise."],
+    "zh": ["就绪检查", "就绪探针，检查 PostgreSQL 与 Redis 连通性。就绪返回 `200`，否则返回 `503`。"]
+  },
+  "POST /v1/platform/auth/register": {
+    "en": ["Register platform user", "Create a platform developer account with email, password, and display name, then issue a platform JWT and refresh token. In non-production environments the email verification token may be returned directly."],
+    "zh": ["注册平台开发者", "使用邮箱、密码与显示名创建平台开发者账号，并签发平台 JWT 与 Refresh Token。非生产环境会直接返回邮箱验证令牌。"]
+  },
+  "POST /v1/platform/auth/login": {
+    "en": ["Log in platform user", "Authenticate with email and password and receive a platform access token, refresh token, and profile."],
+    "zh": ["平台开发者登录", "使用邮箱和密码登录，返回平台访问令牌、Refresh Token 与用户资料。"]
+  },
+  "POST /v1/platform/auth/refresh": {
+    "en": ["Refresh platform token", "Rotate a platform refresh token into a new access + refresh token pair. Reusing an already rotated token revokes the token family."],
+    "zh": ["刷新平台令牌", "将平台 Refresh Token 轮换为新的访问令牌与 Refresh Token。重放已轮换的令牌会吊销整个令牌家族。"]
+  },
+  "POST /v1/platform/auth/logout": {
+    "en": ["Log out platform user", "Revoke the current platform JWT by its `jti`, optionally revoking all refresh tokens for the account."],
+    "zh": ["平台开发者退出", "按 `jti` 吊销当前平台 JWT，可选同时吊销该账号的全部 Refresh Token。"]
+  },
+  "GET /v1/platform/auth/me": {
+    "en": ["Get my platform profile", "Return the authenticated platform developer's profile, role, and verification status."],
+    "zh": ["获取平台开发者资料", "返回当前登录的平台开发者资料、角色与邮箱验证状态。"]
+  },
+  "POST /v1/platform/auth/verify-email": {
+    "en": ["Verify platform email", "Verify the platform account email using the token from the verification email."],
+    "zh": ["验证平台邮箱", "使用验证邮件中的令牌完成平台账号邮箱验证。"]
+  },
+  "POST /v1/platform/auth/password-reset/request": {
+    "en": ["Request password reset", "Issue a time-limited password reset token by email. In production the response does not reveal whether the email exists."],
+    "zh": ["申请重置密码", "通过邮箱签发限时密码重置令牌。生产环境不会泄露邮箱是否已注册。"]
+  },
+  "POST /v1/platform/auth/password-reset/confirm": {
+    "en": ["Confirm password reset", "Set a new password using a valid reset token and revoke all active platform refresh tokens."],
+    "zh": ["确认重置密码", "使用有效重置令牌设置新密码，并吊销所有活跃的平台 Refresh Token。"]
+  },
+  "GET /v1/platform/admin/users": {
+    "en": ["List platform users (superadmin)", "List all platform developer and superadmin accounts with owned App counts."],
+    "zh": ["列出平台用户（超级管理员）", "列出全部平台开发者与超级管理员账号及其拥有的 App 数量。"]
+  },
+  "POST /v1/platform/admin/users": {
+    "en": ["Create platform user (superadmin)", "Directly create a platform developer or superadmin account. Requires a superadmin JWT or `X-Platform-Admin-Key`."],
+    "zh": ["创建平台用户（超级管理员）", "直接创建平台开发者或超级管理员账号。需要超级管理员 JWT 或 `X-Platform-Admin-Key`。"]
+  },
+  "PATCH /v1/platform/admin/users/{user_id}": {
+    "en": ["Update platform user (superadmin)", "Update a platform user's display name, role, or active/disabled status."],
+    "zh": ["修改平台用户（超级管理员）", "修改平台用户的显示名、角色或启用/禁用状态。"]
+  },
+  "GET /v1/platform/admin/gateways": {
+    "en": ["List platform gateways", "Return all built-in platform gateway settings with secrets masked."],
+    "zh": ["查看平台网关配置", "返回所有平台内置网关配置，密钥字段已脱敏。"]
+  },
+  "PATCH /v1/platform/admin/gateways": {
+    "en": ["Update platform gateways", "Update or reset built-in platform gateway settings and hot-reload them at runtime through encrypted PostgreSQL storage."],
+    "zh": ["更新平台网关配置", "更新或重置平台内置网关配置，并通过加密的 PostgreSQL 存储热重载运行时配置。"]
+  },
+  "POST /v1/platform/admin/gateways/import-env": {
+    "en": ["Import platform gateways from env", "Import non-empty gateway settings from server `.env` into encrypted PostgreSQL storage."],
+    "zh": ["从环境变量导入平台网关", "将服务器 `.env` 中非空的网关配置导入加密的 PostgreSQL 存储。"]
+  },
+  "POST /v1/platform/admin/gateways/probe": {
+    "en": ["Probe platform gateway", "Test connectivity for a built-in platform gateway using provided or saved credentials."],
+    "zh": ["探测平台网关", "使用传入或已保存的凭据测试平台内置网关的连通性。"]
+  },
+  "POST /v1/apps": {
+    "en": ["Create App", "Register a new tenant App. Bootstraps its default service user, `sk-app-*` API key, and management JWT in one response."],
+    "zh": ["创建 App", "注册新的租户 App，一次响应内完成默认服务用户、`sk-app-*` API Key 与管理 JWT 的初始化。"]
+  },
+  "GET /v1/apps": {
+    "en": ["List my Apps", "List non-deleted Apps owned by the authenticated platform developer (all Apps for superadmin)."],
+    "zh": ["列出我的 App", "列出当前平台开发者拥有的未删除 App（超级管理员返回全部 App）。"]
+  },
+  "GET /v1/apps/me": {
+    "en": ["Get my App", "Return the App identity and effective quotas for the authenticated principal (App API key or runtime token)."],
+    "zh": ["获取当前 App", "返回当前认证主体（App API Key 或运行时令牌）对应的 App 信息与有效配额。"]
+  },
+  "GET /v1/apps/me/agents": {
+    "en": ["List available Agents for current App", "List every enabled Agent accessible to the authenticated App, including owned and bound Agents."],
+    "zh": ["列出当前 App 可用 Agent", "列出当前 App 可访问的全部已启用 Agent，包括自有与绑定的 Agent。"]
+  },
+  "POST /v1/apps/users": {
+    "en": ["Create App user", "Create an end user inside the authenticated App with `external_sub` and display name. Returns the user profile and an initial token."],
+    "zh": ["创建终端用户", "在当前 App 内使用 `external_sub` 与显示名创建终端用户，返回用户资料及初始令牌。"]
+  },
+  "GET /v1/apps/users": {
+    "en": ["List App users", "List end users in the authenticated App. Supports filtering by `status`, `external_sub`, and `q`, with `limit` / `offset` pagination."],
+    "zh": ["列出终端用户", "列出当前 App 的终端用户，支持按 `status`、`external_sub`、`q` 过滤及 `limit` / `offset` 分页。"]
+  },
+  "POST /v1/apps/users/exchange-token": {
+    "en": ["Exchange end-user token", "Resolve a user by `external_sub` (provisioning when `create_if_missing` is true) and mint a runtime JWT plus refresh token. Call this from your backend with the App API key."],
+    "zh": ["换取终端用户令牌", "按 `external_sub` 查找用户（`create_if_missing=true` 时自动建档），并签发运行时 JWT 与 Refresh Token。应在业务后端使用 App API Key 调用。"]
+  },
+  "GET /v1/apps/users/{user_id}": {
+    "en": ["Get App user", "Retrieve a single end user belonging to the caller's App."],
+    "zh": ["获取终端用户", "获取当前 App 下的单个终端用户。"]
+  },
+  "PATCH /v1/apps/users/{user_id}": {
+    "en": ["Update App user", "Update an end user's profile or status. Setting `status` to `disabled` blocks all of the user's credentials immediately."],
+    "zh": ["更新终端用户", "更新终端用户的资料或状态。将 `status` 设为 `disabled` 会立即使其所有凭据失效。"]
+  },
+  "DELETE /v1/apps/users/{user_id}": {
+    "en": ["Disable App user", "Soft-disable an App user (idempotent) while preserving audit and usage history."],
+    "zh": ["禁用终端用户", "软禁用 App 终端用户（幂等），保留审计与用量历史。"]
+  },
+  "POST /v1/apps/users/{user_id}/token": {
+    "en": ["Issue user token", "Mint a fresh runtime JWT (and optional refresh token) for an active user in the caller's App."],
+    "zh": ["签发用户令牌", "为当前 App 内的活跃用户签发新的运行时 JWT（及可选 Refresh Token）。"]
+  },
+  "POST /v1/apps/api-keys": {
+    "en": ["Create App API key", "Create a new `sk-app-*` API key with scopes and optional expiry. The plaintext key is returned only once."],
+    "zh": ["创建 App API Key", "创建带 Scope 与可选过期时间的 `sk-app-*` API Key，明文仅返回一次。"]
+  },
+  "GET /v1/apps/api-keys": {
+    "en": ["List App API keys", "List API key metadata for the authenticated App (prefix, scopes, active state, last used time). Secrets are never returned."],
+    "zh": ["列出 App API Key", "列出当前 App 的 API Key 元数据（前缀、Scope、启用状态、最近使用时间），不返回密钥明文。"]
+  },
+  "DELETE /v1/apps/api-keys/{key_id}": {
+    "en": ["Revoke App API key", "Deactivate an API key immediately. The record is kept for audit and revoking twice is a no-op."],
+    "zh": ["吊销 App API Key", "立即停用 API Key，记录保留用于审计，重复吊销无副作用。"]
+  },
+  "POST /v1/apps/api-keys/{key_id}/rotate": {
+    "en": ["Rotate App API key", "Issue a replacement key with the same name, scopes, and identity. The old key stops working immediately."],
+    "zh": ["轮换 App API Key", "签发同名、同 Scope、同身份的新 Key，旧 Key 立即失效。"]
+  },
+  "GET /v1/apps/{app_id}": {
+    "en": ["Get owned App detail", "Retrieve an App owned by the authenticated platform developer (any non-deleted App for superadmin)."],
+    "zh": ["获取 App 详情", "获取当前平台开发者拥有的 App（超级管理员可获取任意未删除 App）。"]
+  },
+  "PATCH /v1/apps/{app_id}": {
+    "en": ["Update owned App", "Update an owned App's name, status (`active` / `suspended`), quotas (RPM, TPM, concurrent runs), or settings."],
+    "zh": ["更新 App", "更新自有 App 的名称、状态（`active` / `suspended`）、配额（RPM、TPM、并发 Run）或设置。"]
+  },
+  "DELETE /v1/apps/{app_id}": {
+    "en": ["Delete owned App", "Soft-delete an owned App. Its API keys and tokens stop working immediately."],
+    "zh": ["删除 App", "软删除自有 App，其 API Key 与令牌立即失效。"]
+  },
+  "POST /v1/apps/{app_id}/token": {
+    "en": ["Issue App management token", "Mint an App-scoped management JWT (`app:manage` scope) for an active App the caller can access."],
+    "zh": ["签发 App 管理令牌", "为当前开发者可访问的活跃 App 签发带 `app:manage` Scope 的管理 JWT。"]
+  },
+  "POST /v1/apps/{app_id}/agents/{agent_id}/bind": {
+    "en": ["Bind Agent to App", "Bind an active Agent to a target App, optionally overriding allowed tools and configuration."],
+    "zh": ["绑定 Agent 到 App", "将已激活的 Agent 绑定到目标 App，可选覆盖允许的工具与配置。"]
+  },
+  "DELETE /v1/apps/{app_id}/agents/{agent_id}/bind": {
+    "en": ["Unbind Agent from App", "Remove an Agent binding from an owned App."],
+    "zh": ["解绑 Agent", "从自有 App 移除 Agent 绑定。"]
+  },
+  "GET /v1/apps/{app_id}/agents": {
+    "en": ["List App Agent bindings", "List all Agent bindings configured for an owned App."],
+    "zh": ["列出 App 的 Agent 绑定", "列出指定 App 已配置的全部 Agent 绑定。"]
+  },
+  "POST /v1/auth/refresh": {
+    "en": ["Refresh runtime token", "Rotate a runtime refresh token (`rt_user_*`) into a new runtime access + refresh token pair. Reuse detection revokes the token family."],
+    "zh": ["刷新运行时令牌", "将运行时 Refresh Token（`rt_user_*`）轮换为新的运行时访问令牌与 Refresh Token；复用检测会吊销整个家族。"]
+  },
+  "POST /v1/auth/logout": {
+    "en": ["Log out runtime user", "Revoke the current runtime JWT (`jti`) and optionally all runtime refresh tokens for the user."],
+    "zh": ["终端用户退出", "吊销当前运行时 JWT（`jti`），可选吊销该用户全部运行时 Refresh Token。"]
+  },
+  "POST /v1/auth/ws-ticket": {
+    "en": ["Create WebSocket ticket", "Issue a short-lived, single-use WebSocket ticket (default 60 seconds) so JWTs do not need to appear in query strings."],
+    "zh": ["创建 WebSocket 票据", "签发短期一次性 WebSocket 票据（默认 60 秒），避免 JWT 出现在查询字符串中。"]
+  },
+  "GET /v1/users/me": {
+    "en": ["Get my profile", "Return the authenticated end user's profile and effective session context."],
+    "zh": ["获取我的资料", "返回当前终端用户的资料与有效会话上下文。"]
+  },
+  "PATCH /v1/users/me": {
+    "en": ["Update my profile", "Update the authenticated user's own display name or email (never status)."],
+    "zh": ["更新我的资料", "更新当前用户自己的显示名或邮箱（不可修改状态）。"]
+  },
+  "POST /v1/users/me/token": {
+    "en": ["Refresh my token", "Issue a fresh JWT for the authenticated active user without privilege escalation."],
+    "zh": ["续签我的令牌", "为当前活跃用户签发新的 JWT，不提升权限。"]
+  },
+  "GET /v1/users/me/usage": {
+    "en": ["Get my usage summary", "Return aggregated token and cost usage scoped strictly to the authenticated user."],
+    "zh": ["获取我的用量汇总", "返回严格限定为当前用户的 Token 与费用用量汇总。"]
+  },
+  "GET /v1/users/me/usage/records": {
+    "en": ["List my usage records", "Return recent token usage records scoped strictly to the authenticated user."],
+    "zh": ["列出我的用量明细", "返回严格限定为当前用户的最近用量记录。"]
+  }
+}

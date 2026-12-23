@@ -1,0 +1,102 @@
+---
+title: "Tools, MCP, sandboxes & evaluation"
+description: "Register tools and MCP servers, protect them with SSRF guards, run isolated sandboxes, store BYOK credentials, and evaluate or optimize agents."
+---
+
+Agents become useful when they can act. Bahew Agent gives every App a tool registry, MCP and Skills support, a managed sandbox layer, encrypted BYOK credentials, and built-in evaluation and optimization endpoints powered by ADK.
+
+## Tool registry
+
+Tools are App-scoped, reusable definitions referenced by agents through `enabled_tools`, `mcp_servers`, `skills`, and `plugins` fields (or overridden per binding).
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/tools` | Register a tool: `slug`, `name`, `kind`, `description`, `config`, `is_enabled`. |
+| `GET /v1/tools` | List tools; filter by `?kind=`. |
+| `GET /v1/tools/{tool_id}` | Get a tool definition. |
+| `PATCH /v1/tools/{tool_id}` | Update config or enable/disable. |
+| `DELETE /v1/tools/{tool_id}` | Delete a tool. |
+
+Supported `kind` values:
+
+| Kind | Config expectations |
+| --- | --- |
+| `builtin` | Name of a built-in platform tool (for example input request, user choice, grounding, exit loop, approvals). |
+| `mcp_server` | Remote MCP server connection settings. URL validation rejects private/link-local addresses unless explicitly allowed. Stdio MCP servers are disabled by default (`allow_stdio_mcp_servers=false`). |
+| `openapi` | OpenAPI specification URL or inline schema for HTTP tool calls. Validated against SSRF rules. |
+| `skill` | References a packaged Agent Skill provided by the platform. |
+
+Security defaults:
+
+- Built-in Bash / local execution tools are disabled by default (`allow_bash_tool=false`).
+- Remote URLs (MCP, OpenAPI, webhooks, media gateways) go through `validate_remote_url`, which blocks loopback, private ranges, and cloud metadata endpoints unless server configuration allows private URLs.
+- Tools marked disabled are ignored at runtime, and only tools enabled for the Agent are bound.
+
+## BYOK credentials
+
+### App-level model and gateway credentials
+
+`/v1/credentials` stores encrypted provider secrets for the App (for example model provider keys or media gateway keys):
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/credentials` | Upsert a credential: `provider`, `api_key`, `api_base`, `allowed_models`, `is_active`. |
+| `GET /v1/credentials` | List credentials with `masked_api_key` only. |
+| `POST /v1/credentials/probe` | Verify custom model gateway connectivity (optional `api_base` override) and discover models. |
+| `DELETE /v1/credentials/{provider}` | Delete a provider credential. |
+
+### End-user tool credentials
+
+`/v1/user-credentials` lets an App manage a user's third-party OAuth/API credentials for tools. These endpoints require an explicit end-user identity — an App service key without a user is rejected. Values are encrypted at rest and never returned in plaintext; summaries include `credential_key`, `auth_type`, `has_refresh_token`, and `expires_at`.
+
+- `GET /v1/user-credentials`
+- `PUT /v1/user-credentials/{credential_key}` — `auth_type` (for example `oauth2` or `api_key`), `access_token`, `refresh_token`, `expires_at`, `client_id`, `api_key`.
+- `DELETE /v1/user-credentials/{credential_key}`
+
+OAuth 2.0 negotiation and token refresh happen server-side through the ADK credential service.
+
+## Sandboxes
+
+Agents that execute code or commands do so in tenant-isolated sandboxes managed by `SandboxManager`, with TTL renewal, reclamation, and crash recovery.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /v1/sandboxes` | List sandboxes visible to the caller, optionally filtered by status or conversation. |
+| `GET /v1/sandboxes/{sandbox_id}` | Inspect backend type, image, working dir, status, `ttl_seconds`, `expires_at`, `resource_limits`, `policy_snapshot`, and recovery count. |
+| `POST /v1/sandboxes/{sandbox_id}/renew` | Extend TTL (`ttl_seconds` between 30 and 86400). |
+| `DELETE /v1/sandboxes/{sandbox_id}` | Close the sandbox and release resources. |
+| `GET /v1/sandboxes/{sandbox_id}/audit-logs` | Query command audit entries (redacted) for the sandbox. |
+
+Execution policy highlights:
+
+- Structured command classification (`command_safety.py`) classifies argv commands as allow / ask / deny instead of naive string matching.
+- `SandboxSecurityPolicy` enforces per-tenant path isolation, timeouts, resource limits, and audit redaction.
+- Sandbox metadata is isolated by App and User; closing is idempotent and expired sandboxes are reaped automatically.
+
+## Evaluation and optimization
+
+ADK's native evaluation tooling is exposed per Agent:
+
+- `POST /v1/agents/{agent_id}/evaluate` — run `LocalEvalService` inference and evaluation. Body: `cases` (required), optional `eval_set_id`, `metrics`, `tool_trajectory_threshold`, `num_runs`, `parallelism`, `live_model_config`, `user_simulator_config`. Returns per-case scores and trajectory metrics.
+- `POST /v1/agents/{agent_id}/optimize` — run `GridSearchAgentOptimizer` or `SimplePromptOptimizer`. Body: `cases` (required), `optimizer_type`, `param_grid`, `metrics`, `num_iterations`, `batch_size`, `max_concurrent_candidates`, `scheduler`, `optimizer_model`, `seed`.
+
+## Agent-to-Agent (A2A)
+
+Each Agent can act as an A2A server:
+
+- `GET /v1/agents/{agent_id}/agent-card` (and `/.well-known/agent-card.json`) returns the A2A Agent Card.
+- `POST /v1/agents/{agent_id}/a2a` is a JSON-RPC 2.0 endpoint supporting `message/send`, `message/stream`, `tasks/get`, and `tasks/cancel`.
+- `GET /v1/agents/{agent_id}/mcp-server` returns exported MCP tool metadata from ADK's `to_mcp_server`.
+
+## Routines and ambient triggers
+
+Agents can run unattended on a schedule or in response to inbound events:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /v1/routines` | Create a cron routine: `agent_id`, `name`, `prompt`, `cron_expression` (5-field), optional `timezone`, `description`, `conversation_id`, `allowed_secret_keys`, `config`, `status`. |
+| `GET /v1/routines`, `GET/PATCH/DELETE /v1/routines/{id}` | Manage routines. |
+| `POST /v1/routines/{routine_id}/trigger` | Trigger a routine immediately without changing its schedule (202). |
+| `POST /v1/agents/{agent_id}/trigger` | Inbound ambient event: `event_type`, `event_id`, `source`, `message`, `payload`. Deduplicates before creating a conversation, creates or reuses one, and starts a headless background run (202, returns `X-Run-Id`, `X-Conversation-Id`, `deduplicated`). |
+
+Routine runs execute in headless isolation so client-supplied context cannot influence trusted system keys.

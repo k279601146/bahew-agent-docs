@@ -1,0 +1,86 @@
+---
+title: "介绍"
+description: "Bahew Agent 是基于 Google ADK 与 AG-UI 协议构建、可独立部署的多应用 AI Agent 后端。"
+---
+
+**Bahew Agent** 是一个面向 Web、Android、iOS、桌面端与服务端集成的生产级 AI Agent 后端。它基于 **Google Agent Development Kit（ADK）** 与 **AG-UI 1.0** 事件协议构建，底层只依赖标准的 **PostgreSQL（含 `pgvector`）+ Redis**。
+
+客户端只需关注 UI 与业务交互，服务端统一提供对话管理、Agent 编排、工具调用、流式事件、长期记忆、动态界面卡片、实时语音、安全沙箱、多模态媒体生成以及终端用户积分计费等能力。
+
+<CardGroup cols={2}>
+  <Card title="快速开始" icon="rocket" href="/zh/quickstart">
+    创建应用、注册 Agent，并在几分钟内跑通第一个 AG-UI 流式 Run。
+  </Card>
+  <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
+    平台 JWT、App API Key、终端用户 Token 与完整鉴权规则。
+  </Card>
+</CardGroup>
+
+## 核心能力
+
+<CardGroup cols={2}>
+  <Card title="多应用隔离" icon="shield-halved">
+    所有实体都归属到 `App`，通过 PostgreSQL `FORCE ROW LEVEL SECURITY`、应用级 JWT 与配额实现强隔离。
+  </Card>
+  <Card title="解耦的 Run" icon="arrows-rotate">
+    `Run` 持久化在 PostgreSQL 中，独立于 SSE/WebSocket 连接；断线不丢任务，事件按单调递增的 `seq` 重放。
+  </Card>
+  <Card title="AG-UI 1.0 流式协议" icon="bolt">
+    SSE 与 WebSocket 均输出标准 AG-UI 事件；默认隐藏内部思考，也可按能力分级透传 `REASONING_*`。
+  </Card>
+  <Card title="人机协同（HITL）" icon="hand">
+    工具审批时暂停、从检查点恢复、毫秒级取消，并在 Worker 崩溃后自动扫描并恢复孤儿 Run。
+  </Card>
+  <Card title="长期记忆" icon="brain">
+    向量 + 词法混合检索、SHA-256 去重、记忆合并与写入防投毒扫描，并提供知识库 RAG。
+  </Card>
+  <Card title="工具、MCP 与沙箱" icon="screwdriver-wrench">
+    注册内置工具、远程 MCP Server、Skills 与 OpenAPI 工具（带 SSRF 防护），并在托管沙箱中隔离执行。
+  </Card>
+  <Card title="实时语音" icon="microphone">
+    通过 WebSocket 建立双向 Live BIDI 会话，支持 Speech-to-speech 与级联语音流。
+  </Card>
+  <Card title="媒体生成与计费" icon="credit-card">
+    图片/视频生成支持多网关渠道路由与定价，配套应用级钱包与终端用户积分钱包及完整流水。
+  </Card>
+</CardGroup>
+
+## 核心实体
+
+服务端严格分离七大核心实体，每个实体都有清晰的归属与生命周期：
+
+| 实体 | 职责 |
+| --- | --- |
+| **App** | 应用接入方隔离根实体，拥有 RPM / TPM / 最大并发 Run 配额、BYOK 凭据与计费配置。 |
+| **User** | App 下的终端用户，通过开发者自己的 `external_sub` 标识，无需同步 PII。 |
+| **Agent** | 带版本号的 Agent 定义：模型、系统指令、工具、MCP Server、Skills、记忆开关与配置。 |
+| **Conversation** | 面向用户的业务会话，底层 ADK Session 轮换或压缩时仍保持不变的 `conversation_id`。 |
+| **ADK Session** | ADK 运行时的执行上下文，通过受保护命名空间绑定到 App 与 User。 |
+| **Run** | 一次 Agent 执行任务，拥有独立状态机、Worker 租约心跳与检查点。 |
+| **Event** | 带单调 `seq` 的官方 AG-UI 事件，持久化到 PostgreSQL 并通过 Redis Streams 实时分发。 |
+
+归属规则与生命周期详见 [核心实体与隔离](/zh/concepts/isolation-and-entities)。
+
+## 基础地址
+
+| 环境 | 地址 |
+| --- | --- |
+| 生产环境 | `https://agent.bahew.com` |
+| 本地开发 | `http://localhost:8080` |
+| 管理后台 | `https://agent.bahew.com/admin/` |
+
+所有 REST 接口均位于 `/v1` 前缀下。OpenAPI 描述文件：`https://agent.bahew.com/openapi.json`。健康检查：`/healthz` 与 `/readyz`。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
+    平台 JWT、App API Key、终端用户 Token 与代理请求头。
+  </Card>
+  <Card title="Run 与流式事件" icon="wave-square" href="/zh/concepts/runs-and-streaming">
+    Run 生命周期、AG-UI 事件格式、`Last-Event-ID` 断线重连与 WebSocket。
+  </Card>
+  <Card title="客户端 SDK" icon="cube" href="/zh/guides/sdks">
+    TypeScript、Android（Kotlin）与 Python 官方 SDK。
+  </Card>
+</CardGroup>
