@@ -1,0 +1,190 @@
+---
+title: "Real-time voice & A2UI"
+description: "WebSocket binary audio protocol, Live BIDI voice architectures, watchdogs, and A2UI dynamic UI surfaces."
+---
+
+This guide documents the two interactive streaming extensions layered on top of Bahew Agent: **Live BIDI real-time voice** over WebSocket and **A2UI generative UI surfaces**.
+
+## WebSocket & Live BIDI real-time voice
+
+### Connection and authentication
+
+Connect to the unified bidirectional gateway:
+
+```text
+wss://agent.bahew.com/v1/ws/conversations/{conversation_id}
+```
+
+Authenticate using a short-lived, single-use ticket issued by `POST /v1/auth/ws-ticket` (default TTL 60 seconds, prefix `wst_*`). Pass it in `Sec-WebSocket-Protocol` (preferred, keeps credentials out of access logs) or via query parameter:
+
+- `Sec-WebSocket-Protocol: ticket.<ticket>` (recommended)
+- `?ticket=<ticket>`
+- `Authorization: Bearer <jwt>` or `Sec-WebSocket-Protocol: bearer.<jwt>` (non-browser clients)
+
+The server closes unauthorized sockets or sockets targeting another user's conversation with WebSocket code `1008` (`WS_1008_POLICY_VIOLATION`).
+
+### Client JSON actions
+
+All JSON control messages sent by the client use an `action` field:
+
+| Action | Key fields | Purpose |
+| --- | --- | --- |
+| `start_run` | `message` or `agui_input`, `auto_resume_on_crash`, `after_seq` | Create a decoupled Run and immediately subscribe to its AG-UI stream. |
+| `subscribe_run` | `run_id`, `after_seq` | Attach to an existing Run and replay events with `seq > after_seq`. |
+| `cancel_run` | `run_id` | Atomically cancel a queued, running, or paused Run. |
+| `resume_run` | `run_id`, `confirmed`, `payload` | Resume a paused HITL Run. |
+| `live_start` | `live_id`, `audio_transport` (`binary` or `json_base64`), `run_config` | Open a Live BIDI real-time audio/multimodal session. |
+| `live_input` | `live_id`, `blob_base64`, `mime_type`, `text`, `parts`, `partial`, `state_delta`, `activity_start`, `activity_end`, `audio_stream_end` | Send audio chunks, image frames, text, turn signals, or scoped `state_delta` updates. |
+| `live_stop` | `live_id` | Gracefully close the active Live session and receive final metrics. |
+
+### Server JSON messages
+
+| `type` | Key fields | Purpose |
+| --- | --- | --- |
+| `run_created` | `run_id`, `conversation_id`, `status` | Acknowledges `start_run`. |
+| `run_status` | `run_id`, `status` | Acknowledges `cancel_run` or `resume_run`. |
+| `agui_event` | `run_id`, `seq`, `event` | Official AG-UI event frame for a standard Run. |
+| `live_started` | `live_id`, `run_id`, `conversation_id`, `live_architecture`, `audio_transport` | Confirms the Live session is active and echoes the negotiated transport. |
+| `live_agui_event` | `live_id`, `run_id`, `seq`, `ephemeral`, `event` | Live event frame. Ephemeral frames carry `seq: 0` and `ephemeral: true`. |
+| `live_stopped` | `live_id`, `metrics` | Confirms clean shutdown with `duration_seconds`, `audio_in_bytes`, `audio_out_bytes`, `audio_out_chunks`. |
+| `live_error` | `live_id`, `run_id`, `code`, `message` | Reports a Live session error without tearing down the WebSocket connection. |
+
+### Binary PCM audio transport
+
+Setting `"audio_transport": "binary"` in `live_start` eliminates Base64 encoding and saves ~33% bandwidth. Each binary WebSocket frame uses an **8-byte big-endian header**:
+
+```text
++---------------+------------+-------------------+------------------+------------+-----------+
+| version (1 B) | kind (1 B) | sample_rate (4 B) | live_id_len (2B) | live_id    | pcm_bytes |
+| uint8 = 1     | 1=in 2=out | uint32 BE (Hz)    | uint16 BE        | UTF-8      | raw PCM   |
++---------------+------------+-------------------+------------------+------------+-----------+
+```
+
+- `version`: always `1`.
+- `kind`: `1` for client-to-server microphone audio, `2` for server-to-client agent audio.
+- `sample_rate_hz`: unsigned 32-bit big-endian integer (for example `16000` uplink, `24000` downlink).
+- `live_id_len`: unsigned 16-bit big-endian byte length of the UTF-8 `live_id`.
+- `pcm_bytes`: raw signed 16-bit little-endian mono PCM payload.
+
+When `audio_transport` is omitted, the server defaults to `json_base64` for backward compatibility.
+
+### Live architectures (`agents.config.live`)
+
+Bahew Agent supports two real-time voice architectures under the same WebSocket endpoint:
+
+| Architecture | `mode` | Providers | How it works |
+| --- | --- | --- | --- |
+| **Speech-to-speech** | `speech_to_speech` | Gemini Live, `openai_realtime`, `qwen_realtime` (DashScope) | Native full-duplex audio model streams speech and video frames directly with tool execution and automatic sliding-window context compression. |
+| **Cascade Live** | `cascade` | Any reasoning LLM + STT (`gemini`, `elevenlabs`, `openai_compatible`) + TTS (`gemini`, `elevenlabs`, `openai_compatible`) | Wraps your text Agent in a streaming STT → LLM → TTS pipeline with optional regex PII redaction before synthesis. Non-voice REST runs bypass STT/TTS automatically. |
+
+Both architectures emit unified captions (`adk_live_input_transcription`, `adk_live_output_transcription`) containing `is_final`, `update_mode` (`append` or `replace`; final captions always use `replace`), and `live_architecture`.
+
+### Event hot/cold split
+
+To keep PostgreSQL lean during real-time voice calls:
+
+- **Ephemeral (`ephemeral: true`, `seq: 0`)**: raw audio chunks (`adk_live_audio`) and interim captions (`is_final: false`). Streamed directly over WebSocket and never persisted.
+- **Persistent (`ephemeral: false`, monotonic `seq`)**: lifecycle events, tool calls, interruptions, errors, and final captions (`is_final: true`). Stored in `run_events` and replayable.
+
+### Quotas, watchdogs, and error codes
+
+Default limits (configurable via server env or App settings):
+
+| Limit | Default | Setting |
+| --- | --- | --- |
+| Concurrent Live sessions per App | `10` | `SAAS_AGENT_LIVE_MAX_CONCURRENT_PER_APP` |
+| Concurrent Live sessions per user | `2` | `SAAS_AGENT_LIVE_MAX_CONCURRENT_PER_USER` |
+| Idle timeout | `300s` (max `1800s`) | `SAAS_AGENT_LIVE_DEFAULT_IDLE_TIMEOUT_SECONDS` |
+| Max session duration | `3600s` | `SAAS_AGENT_LIVE_MAX_SESSION_DURATION_SECONDS` |
+| Max binary frame / decoded blob | `512 KiB` | `SAAS_AGENT_LIVE_MAX_BINARY_FRAME_BYTES` |
+| Max input queue depth | `256` chunks | `SAAS_AGENT_LIVE_MAX_INPUT_QUEUE_SIZE` |
+
+Silence PCM frames (RMS below `0.005`) do **not** extend the idle timeout watchdog.
+
+| Error code | Meaning |
+| --- | --- |
+| `LIVE_FRAME_TOO_LARGE` | Binary frame or Base64 blob exceeded the 512 KiB limit. |
+| `LIVE_BACKPRESSURE_DROPPED` | Uplink input queue is full; chunk dropped (throttled warning every 5s). |
+| `LIVE_IDLE_TIMEOUT` | No active voice/text/frame activity before idle timeout expired. |
+| `LIVE_MAX_DURATION_EXCEEDED` | Session hit absolute duration limit; Run converges to `cancelled`. |
+| `LIVE_SESSION_NOT_FOUND` | Unknown or already-closed `live_id`. |
+| `INVALID_BINARY_FRAME` | Header shorter than 8 bytes, unsupported version/kind, or truncated payload. |
+| `INVALID_AUDIO_TRANSPORT` | `audio_transport` is not `binary` or `json_base64`. |
+| `QUOTA_EXCEEDED` / `PAYMENT_REQUIRED` | App/user Live quota exceeded or insufficient wallet balance. |
+
+---
+
+## A2UI dynamic UI surfaces
+
+**A2UI (Agent-to-UI)** lets Agents stream declarative, cross-platform UI cards (forms, KPI cards, charts, tables, progress bars, media previews, and action buttons) alongside conversational text.
+
+### Protocol versions and catalogs
+
+Bahew Agent defaults to **A2UI 1.0** (`v0.9` remains supported for backward compatibility). Discover built-in schemas at runtime:
+
+- `GET /v1/a2ui/catalogs` — list available catalogs.
+- `GET /v1/a2ui/catalogs/{catalog_kind}?version=1.0` — fetch `basic` or `universal`.
+
+| Catalog | Components | Notes |
+| --- | --- | --- |
+| `basic` | 18 base components + 14 base functions | Standard A2UI primitives (layout, text, buttons, inputs, images, video). |
+| `universal` | 25 components | Extends `basic` with `Form`, `KpiCard`, `Chart`, `Table`, `ProgressBar`, `Badge`, and `CodeBlock` for Web, Android, and iOS. |
+
+### Generation modes (`agents.config.a2ui.mode`)
+
+| Mode | Behavior |
+| --- | --- |
+| `tool` (default) | Injects `generate_a2ui` with bounded validation and recovery retries (`max_attempts=3` by default). Sub-agent token usage is metered accurately. |
+| `prompt` | Injects the active catalog schema and few-shot examples into the prompt. Inline `<a2ui-json>` / `<a2ui-express>` / `<a2ui>` tags are stripped in real time from streaming text and history messages. |
+| `hybrid` | Enables both `generate_a2ui` and inline tag parsing. |
+
+Any custom backend tool returning `{"a2ui_operations": [...]}` is automatically validated against the active catalog and emitted as a surface.
+
+### Client capability negotiation
+
+Pass your renderer's capabilities in `forwardedProps` when starting a Run (or via `message.metadata.a2ui_client_capabilities` on A2A):
+
+```json
+{
+  "forwardedProps": {
+    "a2ui": {
+      "capabilities": {
+        "supportedCatalogIds": [
+          "https://saasagent.dev/a2ui/v1_0/universal_catalog.json"
+        ]
+      }
+    }
+  }
+}
+```
+
+The server resolves the matching catalog and emits AG-UI events:
+
+```json
+{
+  "type": "ACTIVITY_SNAPSHOT",
+  "activityType": "a2ui-surface",
+  "content": {
+    "a2ui_operations": [
+      { "createSurface": { "surfaceId": "summary-card", "catalogId": "..." } },
+      { "updateComponents": { "surfaceId": "summary-card", "components": [] } },
+      { "updateDataModel": { "surfaceId": "summary-card", "value": {} } }
+    ]
+  }
+}
+```
+
+<Tip>
+  Both the [TypeScript / Web SDK](/guides/sdk-typescript) and the [Android SDK](/guides/sdk-android) ship `A2uiSurfaceEngine` and `A2uiProtocolConstants.defaultV10ForwardedProps()`, automatically reducing `a2ui-surface` events into `uiState.parsedA2uiSurfaces` with `@path` data binding resolved.
+</Tip>
+
+## Related guides
+
+<CardGroup cols={2}>
+  <Card title="TypeScript / Web SDK" icon="js" href="/guides/sdk-typescript">
+    Use `webSdk.openLiveVoiceSession()` and `parsedA2uiSurfaces` in the browser.
+  </Card>
+  <Card title="Android (Kotlin) SDK" icon="mobile" href="/guides/sdk-android">
+    Use `agentSdk.openLiveVoiceSession()` with hardware AEC and Bluetooth routing.
+  </Card>
+</CardGroup>

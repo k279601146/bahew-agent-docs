@@ -1,0 +1,408 @@
+---
+title: "TypeScript / Web SDK"
+description: "Integrate @saas-agent/sdk into React, Vue, Next.js, Electron, or Node.js 20+ with auto-refresh, reconnect, A2UI, and Live voice."
+---
+
+`@saas-agent/sdk` is a zero-runtime-dependency ESM SDK built on Web Standard APIs (`fetch`, `ReadableStream`, `FormData`, `Blob`, `WebSocket`, `crypto.subtle`, and `AudioContext`). It works in modern browsers, Electron, Deno, Bun, and Node.js 20+.
+
+<Note>
+  New to Bahew Agent? Read the [SDK overview & integration flow](/guides/sdks) first to set up your App API key and backend `POST /v1/apps/users/exchange-token` endpoint.
+</Note>
+
+## Installation and setup
+
+### Requirements
+
+- Browser: modern Chromium, Safari, or Firefox (HTTPS or `localhost` required for microphone access).
+- Toolchain / Server: Node.js 20+ (or Deno / Bun) and TypeScript 5.7+.
+- Entry points:
+  - `@saas-agent/sdk` — full core client plus browser adapters.
+  - `@saas-agent/sdk/browser` — browser adapters only (SSR-safe; never touches `window` or `localStorage` during import).
+
+### Build and reference from source
+
+```bash
+cd sdk/typescript
+npm run typecheck   # strict TypeScript check
+npm run test        # Node native test runner
+npm run build       # emits ESM + .d.ts to dist/
+```
+
+In a monorepo or local host app, reference the package via workspace or `file:`:
+
+```json
+{
+  "dependencies": {
+    "@saas-agent/sdk": "file:../path/to/saasagent/sdk/typescript"
+  }
+}
+```
+
+## Initialize the client
+
+### Browser (`SaasAgentBrowser`)
+
+```ts
+import { SaasAgentBrowser } from "@saas-agent/sdk";
+
+export const webSdk = SaasAgentBrowser.create({
+  baseUrl: "https://agent.bahew.com",
+  authOptions: {
+    refreshLeewaySeconds: 60, // proactively refresh 60s before expiry
+  },
+  resiliencePolicy: {
+    maxStreamReconnectAttempts: 12,
+    initialBackoffMs: 500,
+    maxBackoffMs: 15_000,
+    createRunRetriesOnNetworkError: 3,
+  },
+  // Default token storage is sessionStorage; pass localStorage for cross-tab sessions
+  // tokenStorage: localStorage,
+});
+
+export const sdk = webSdk.client;
+```
+
+### Node.js / server-side (`SaasAgentClient`)
+
+```ts
+import { SaasAgentClient } from "@saas-agent/sdk";
+
+export const serverSdk = new SaasAgentClient({
+  baseUrl: "https://agent.bahew.com",
+  token: process.env.BAHEW_APP_API_KEY, // server-side only!
+});
+```
+
+## Authenticate and manage TokenSession
+
+<Warning>
+  Never pass an `sk-app-*` key to `SaasAgentBrowser` in client code. Always fetch a short-lived end-user JWT + refresh token from your backend's `exchange-token` endpoint.
+</Warning>
+
+```ts
+// After calling your backend /api/agent/token endpoint:
+await sdk.setTokenSession({
+  access_token: session.access_token,
+  refresh_token: session.refresh_token,
+  expires_in: session.expires_in,
+  user_id: session.id,
+  app_id: session.app_id,
+});
+
+// Sign out: revoke refresh token remotely and clear local storage
+await sdk.auth.logout({ revokeAll: false });
+```
+
+If you use an external **OIDC IdP**, pass `authOptions: { appId: "...", appSlug: "..." }` when creating the SDK (adds `X-App-Id` or `X-App-Slug`) and call `await sdk.setTokenSession({ access_token: oidcJwt })`.
+
+Because `POST /v1/auth/refresh` enforces refresh-token reuse detection, `AuthCoordinator` serializes refreshes behind an in-flight Promise lock (single-flight). Concurrent `401` responses trigger only one refresh request.
+
+## Discover Agents, Conversations, and Memories
+
+```ts
+// 1. List Agents enabled for the current App (owned + bound)
+const agents = await sdk.apps.listBoundAgents();
+const agentId = agents[0]!.agent_id;
+
+// 2. Fetch AG-UI capabilities (thinking panel, attachments, A2UI)
+const capabilities = await sdk.apps.getAgentCapabilities(agentId);
+
+// 3. Create or reuse a Conversation
+const conversation = await sdk.conversations.create({
+  agentId,
+  title: "New chat",
+});
+```
+
+Common conversation and memory helpers:
+
+- `sdk.conversations.list()` / `get(id)` / `update(id, ...)` / `delete(id)`
+- `sdk.conversations.getMessages(conversationId)` — user-facing history without ADK internals
+- `sdk.conversations.getState(conversationId)` — public `user:` state and compaction metadata
+- `sdk.conversations.rotateSession(conversationId)` — rotate underlying ADK Session while keeping `conversation_id`
+- `sdk.conversations.rewind(conversationId, rewindBeforeInvocationId)` — roll back state and artifacts
+- `sdk.memories.upsert(...)` / `list(...)` / `search(...)` / `merge(...)` / `update(id, ...)` / `delete(id)`
+
+## Stream resilient Runs
+
+`sdk.runs.sendMessageAndStream(...)` wraps the full production pipeline:
+
+1. Generates an `Idempotency-Key` and persists a `RunCheckpoint` in `BrowserStorageRunCheckpointStore` (`localStorage`).
+2. Calls `POST /v1/conversations/{id}/runs?stream=false` (retrying network timeouts safely with the same key).
+3. Subscribes to `GET /v1/runs/{runId}/events?after_seq={lastSeq}`, deduplicating events and reconnecting automatically on network blips.
+
+<CodeGroup>
+  ```ts Vanilla TypeScript
+  import { A2uiProtocolConstants } from "@saas-agent/sdk";
+
+  const controller = new AbortController();
+  const fileIds = await Promise.all(
+    selectedFiles.map((f) => webSdk.attachments.uploadFile(f).then((r) => r.id)),
+  );
+
+  const frames = sdk.runs.sendMessageAndStream(conversationId, {
+    message: "Analyze this screenshot",
+    fileIds,
+    forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+    autoResumeOnCrash: true,
+    signal: controller.signal,
+  });
+
+  for await (const uiState of sdk.runs.observeUiState(frames, { coalesceWindowMs: 33 })) {
+    render(uiState);
+  }
+
+  // Cancel an active Run:
+  // controller.abort();
+  // await sdk.runs.cancel(currentRunId);
+  ```
+
+  ```ts React Hook
+  import { useRef, useState, useSyncExternalStore } from "react";
+  import {
+    A2uiProtocolConstants,
+    createInitialRunUiState,
+    type RunUiState,
+  } from "@saas-agent/sdk";
+  import { webSdk, sdk } from "./agentSdk";
+
+  export function useAgentChat(conversationId: string) {
+    const [uiState, setUiState] = useState<RunUiState>(() => createInitialRunUiState());
+    const abortRef = useRef<AbortController | null>(null);
+
+    async function sendMessage(text: string, files: File[] = []) {
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      const fileIds = await Promise.all(
+        files.map((f) => webSdk.attachments.uploadFile(f, { signal: ac.signal }).then((r) => r.id)),
+      );
+
+      const frames = sdk.runs.sendMessageAndStream(conversationId, {
+        message: text,
+        fileIds,
+        forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+        autoResumeOnCrash: true,
+        signal: ac.signal,
+      });
+
+      for await (const next of sdk.runs.observeUiState(frames)) {
+        setUiState(next);
+      }
+    }
+
+    return { uiState, sendMessage, abort: () => abortRef.current?.abort() };
+  }
+
+  // Live voice state works natively with useSyncExternalStore:
+  // const voiceState = useSyncExternalStore(
+  //   (cb) => voiceSession.state.subscribe(cb),
+  //   () => voiceSession.state.value,
+  // );
+  ```
+
+  ```ts Vue 3 Composable
+  import { shallowRef, onScopeDispose } from "vue";
+  import {
+    A2uiProtocolConstants,
+    createInitialRunUiState,
+    type RunUiState,
+  } from "@saas-agent/sdk";
+  import { sdk } from "./agentSdk";
+
+  export function useAgentChat(conversationId: string) {
+    const uiState = shallowRef<RunUiState>(createInitialRunUiState());
+    let abortController: AbortController | null = null;
+
+    async function sendMessage(message: string) {
+      abortController?.abort();
+      abortController = new AbortController();
+      const frames = sdk.runs.sendMessageAndStream(conversationId, {
+        message,
+        forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+        signal: abortController.signal,
+      });
+      for await (const next of sdk.runs.observeUiState(frames)) {
+        uiState.value = next;
+      }
+    }
+
+    onScopeDispose(() => abortController?.abort());
+    return { uiState, sendMessage };
+  }
+  ```
+</CodeGroup>
+
+### Key `RunUiState` fields
+
+| Field | Purpose |
+| --- | --- |
+| `phase` | `IDLE` / `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`. |
+| `messages` | Streaming text bubbles (`messageId`, `role`, `text`, `isComplete`, `subagentRunId`). |
+| `reasoningMessages` | Reasoning stream chunks (when hidden, check `activeSteps.has("thinking")` for a spinner). |
+| `progressActivities` | Pre-token and tool-waiting `PROGRESS` heartbeat snapshots. |
+| `toolCalls` | Tool name, streaming JSON arguments, and execution result. |
+| `subagents` | Parallel sub-agent branch states. |
+| `a2uiSurfaces` / `parsedA2uiSurfaces` | Raw `a2ui-surface` activities and parsed A2UI v1.0 / v0.9 models from `A2uiSurfaceEngine`. |
+| `sharedState` | `user:` state kept in sync via RFC 6902 `STATE_DELTA`. |
+| `interrupts` / `isAwaitingHumanApproval` / `isAwaitingBackgroundTool` | Distinguishes HITL approval dialogs from auto-resumed background LRO tools. |
+
+## Page reload recovery
+
+Call `reconcilePending` when the chat screen mounts so in-flight Runs resume seamlessly after a tab reload:
+
+```ts
+async function recoverInFlightRuns(conversationId: string) {
+  const pendingRuns = await sdk.runs.reconcilePending(conversationId);
+  for (const run of pendingRuns) {
+    const cp = webSdk.checkpointStore.getByRunId(run.id);
+    const afterSeq = cp?.lastSeq ?? 0;
+    const tailFrames = sdk.runs.followRunChain(run.id, afterSeq);
+    for await (const state of sdk.runs.observeUiState(tailFrames)) {
+      render(state);
+    }
+  }
+}
+```
+
+## HITL approval vs background LRO
+
+```ts
+if (uiState.isAwaitingHumanApproval) {
+  const interrupt = uiState.interrupts[0];
+  if (interrupt && uiState.runId) {
+    const frames = sdk.runs.resumeAndStream(uiState.runId, {
+      confirmed: true,
+      payload: { approved: true },
+      interruptId: interrupt.id,
+      toolCallId: interrupt.toolCallId,
+    });
+    for await (const state of sdk.runs.observeUiState(frames)) {
+      render(state);
+    }
+  }
+}
+// If uiState.isAwaitingBackgroundTool is true (e.g. video generation),
+// the server resumes a child Run automatically; followRunChain tracks it.
+```
+
+## Media generation & end-user credits
+
+```ts
+// Credit wallet & ledger
+const wallet = await sdk.users.getMyCredits();
+const ledger = await sdk.users.getMyCreditLedger(20);
+
+// List media catalog & generate an image
+const models = await sdk.media.listModels("image");
+const img = await sdk.media.generateImages({
+  prompt: "Minimalist green gradient journaling app icon",
+  size: "1024x1024",
+  conversation_id: conversationId,
+});
+const fullImageUrl = sdk.resolveMediaUrl(img.media_url); // bind to <img src={fullImageUrl} />
+
+// Asynchronous video generation (HTTP 206 Range streaming)
+const vid = await sdk.media.generateVideo({
+  prompt: "Slow camera push forward",
+  first_frame_artifact: img.filename,
+  first_frame_version: img.version,
+  duration: 5,
+  resolution: "768P",
+  conversation_id: conversationId,
+});
+const task = await sdk.media.getTask(vid.task_id, true);
+const videoPlayUrl = task.media_url ? sdk.resolveMediaUrl(task.media_url) : null;
+```
+
+## Live BIDI real-time voice
+
+```ts
+const voiceSession = webSdk.openLiveVoiceSession(conversationId, {
+  preferBinaryAudio: true,
+});
+
+const unsubState = voiceSession.state.subscribe((state) => {
+  // state.phase: IDLE / CONNECTING / LISTENING / TOOL_RUNNING / SPEAKING / STOPPED / ERROR
+  // state.captions: merged append/replace captions with is_final handled
+}, true);
+
+const unsubIn = voiceSession.inputAudioLevel.subscribe((lvl) => updateMicWave(lvl));
+const unsubOut = voiceSession.outputAudioLevel.subscribe((lvl) => updateSpeakerWave(lvl));
+
+// Call inside a user-gesture handler to satisfy AudioContext autoplay policies
+await voiceSession.start();
+
+voiceSession.toggleMute();
+voiceSession.bargeIn();
+voiceSession.sendText("Please summarize that.");
+await voiceSession.resume(); // sends the latest resumptionHandle
+
+// Release microphone & WebSocket on hang-up / unmount
+voiceSession.close();
+unsubState();
+unsubIn();
+unsubOut();
+```
+
+See [Real-time voice & A2UI](/guides/realtime-and-a2ui) for the binary PCM frame format and watchdog limits.
+
+## Routines, triggers, credentials, knowledge & webhooks
+
+```ts
+// 1. Scheduled routines & ambient triggers
+const routine = await sdk.routines.create({
+  agent_id: agentId,
+  name: "Daily Digest",
+  prompt: "Summarize today's highlights",
+  cron_expression: "0 21 * * *",
+  timezone: "Asia/Shanghai",
+});
+await sdk.routines.triggerNow(routine.id);
+await sdk.apps.triggerAgent(agentId, { event_type: "expense.submitted", event_id: "exp-1" }, "exp-1");
+
+// 2. End-user tool credentials (metadata only; plaintext tokens never returned)
+await sdk.userCredentials.upsert("gdrive-auth", {
+  auth_type: "oauth2",
+  access_token: accessToken,
+  refresh_token: refreshToken,
+});
+const creds = await sdk.userCredentials.list();
+
+// 3. Hybrid knowledge base search & chunk inspection
+const hits = await sdk.knowledge.search(kbId, "refund policy", { topK: 5, fusionMode: "rrf" });
+const multi = await sdk.knowledge.searchMulti({ kb_ids: ["*"], query: "SLA", synthesize_answer: true });
+const chunks = await sdk.knowledge.listDocumentChunks(kbId, docId, { limit: 50, offset: 0 });
+
+// 4. Verify incoming webhooks on your Node.js / Edge backend (Web Crypto)
+import { verifyWebhookSignature } from "@saas-agent/sdk";
+
+const valid = await verifyWebhookSignature({
+  secret: process.env.WEBHOOK_SECRET!,
+  signatureHeader: req.headers.get("x-saasagent-signature") ?? "",
+  timestampHeader: req.headers.get("x-saasagent-timestamp") ?? "",
+  rawBody: await req.text(),
+  toleranceSeconds: 300,
+});
+```
+
+## Error triage
+
+| `error.kind` | HTTP | Meaning | Recommended action |
+| --- | --- | --- | --- |
+| `UNAUTHENTICATED` | `401` | JWT expired and refresh failed | Clear session and redirect to sign-in / exchange-token. |
+| `PAYMENT_REQUIRED` | `402` | Insufficient App wallet balance or user credits | Prompt user to top up or upgrade plan. |
+| `PERMISSION_DENIED` | `403` | App suspended, user disabled, or restricted model | Show permission message; do not retry. |
+| `QUOTA_EXCEEDED` | `429` | RPM, TPM, or concurrency limit hit | Back off and ask the user to retry shortly. |
+| `CONFLICT` | `409` | Idempotency payload mismatch or state conflict | Generate a new `Idempotency-Key` or refresh state. |
+| `DOMAIN_ERROR` | `400` | Invalid request or file exceeds `max_upload_bytes` | Display `error.message`. |
+
+## Go-live checklist
+
+- Confirm production JS bundles contain zero `sk-app-*` or `X-Platform-Admin-Key` strings.
+- Confirm server CORS allows `Authorization`, `Idempotency-Key`, `Last-Event-ID`, and `Content-Type`.
+- Serve browser Live voice pages over **HTTPS** (or `localhost`) and call `voiceSession.start()` inside a user click gesture.
+- Run `sdk.runs.reconcilePending(conversationId)` when mounting the chat page.
+- Call `voiceSession.close()` and `webSdk.close()` on unmount or logout.

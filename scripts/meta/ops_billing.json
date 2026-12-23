@@ -68,8 +68,8 @@
     "zh": ["列出 App 审计日志", "返回 App 级安全与配置审计记录，支持按 `action`、`resource_type` 过滤与分页。"]
   },
   "GET /metrics": {
-    "en": ["Prometheus metrics", "Expose Prometheus metrics in text format. Protect with a Bearer token when `SAAS_AGENT_METRICS_BEARER_TOKEN` is configured."],
-    "zh": ["Prometheus 指标", "以文本格式暴露 Prometheus 指标；配置 `SAAS_AGENT_METRICS_BEARER_TOKEN` 后需携带 Bearer Token 访问。"]
+    "en": ["Prometheus metrics", "Expose Prometheus metrics in text format. Protect with a Bearer token when `SAAS_AGENT_METRICS_AUTH_TOKEN` is configured."],
+    "zh": ["Prometheus 指标", "以文本格式暴露 Prometheus 指标；配置 `SAAS_AGENT_METRICS_AUTH_TOKEN` 后需携带 Bearer Token 访问。"]
   },
   "GET /v1/platform/dashboard/overview": {
     "en": ["Developer dashboard overview", "Aggregate usage, active runs, error rate, and storage across all Apps accessible to the platform developer (all Apps for superadmin)."],

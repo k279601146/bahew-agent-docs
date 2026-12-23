@@ -1,0 +1,188 @@
+---
+title: "实时语音与 A2UI 动态界面"
+description: "WebSocket 二进制音频帧协议、Live BIDI 语音架构、看门狗护栏与 A2UI 动态界面协商。"
+---
+
+本指南介绍构建在 Bahew Agent 之上的两大实时交互扩展能力：**基于 WebSocket 的 Live BIDI 实时双工语音**，以及 **A2UI 生成式跨端动态界面**。
+
+## WebSocket 与 Live BIDI 实时语音
+
+### 建连与鉴权
+
+连接到统一的双向 WebSocket 网关：
+
+```text
+wss://agent.bahew.com/v1/ws/conversations/{conversation_id}
+```
+
+通过 `POST /v1/auth/ws-ticket` 签发短期、一次性票据（默认有效期 60 秒，前缀 `wst_*`），推荐放在 `Sec-WebSocket-Protocol` 子协议中传递，避免凭据出现在网关访问日志里：
+
+- `Sec-WebSocket-Protocol: ticket.<ticket>`（推荐）
+- `?ticket=<ticket>`
+- `Authorization: Bearer <jwt>` 或 `Sec-WebSocket-Protocol: bearer.<jwt>`（仅限非浏览器客户端）
+
+认证失败或会话不属于当前用户时，服务端会以 WebSocket 状态码 `1008`（`WS_1008_POLICY_VIOLATION`）关闭连接。
+
+### 客户端 JSON 控制指令
+
+客户端发送的 JSON 控制消息统一使用 `action` 字段：
+
+| Action | 关键字段 | 作用 |
+| --- | --- | --- |
+| `start_run` | `message` 或 `agui_input`、`auto_resume_on_crash`、`after_seq` | 创建解耦 Run 并立即订阅其 AG-UI 事件流。 |
+| `subscribe_run` | `run_id`、`after_seq` | 订阅已有 Run，重放 `seq > after_seq` 的事件。 |
+| `cancel_run` | `run_id` | 原子取消排队中、运行中或暂停中的 Run。 |
+| `resume_run` | `run_id`、`confirmed`、`payload` | 恢复暂停的 HITL Run。 |
+| `live_start` | `live_id`、`audio_transport`（`binary` 或 `json_base64`）、`run_config` | 开启 Live BIDI 实时语音 / 多模态会话。 |
+| `live_input` | `live_id`、`blob_base64`、`mime_type`、`text`、`parts`、`partial`、`state_delta`、`activity_start`、`activity_end`、`audio_stream_end` | 推送音频块、图片抽帧、文本、轮次信号或 `user:` 状态增量。 |
+| `live_stop` | `live_id` | 优雅关闭当前 Live 会话并返回会话指标。 |
+
+### 服务端 JSON 消息
+
+| `type` | 关键字段 | 作用 |
+| --- | --- | --- |
+| `run_created` | `run_id`、`conversation_id`、`status` | `start_run` 确认响应。 |
+| `run_status` | `run_id`、`status` | `cancel_run` 或 `resume_run` 状态确认。 |
+| `agui_event` | `run_id`、`seq`、`event` | 普通 Run 的官方 AG-UI 事件帧。 |
+| `live_started` | `live_id`、`run_id`、`conversation_id`、`live_architecture`、`audio_transport` | 确认 Live 会话已建立，回显协商后的架构与传输方式。 |
+| `live_agui_event` | `live_id`、`run_id`、`seq`、`ephemeral`、`event` | Live 事件帧；瞬态事件固定为 `seq: 0`、`ephemeral: true`。 |
+| `live_stopped` | `live_id`、`metrics` | 确认会话结束并附带 `duration_seconds`、`audio_in_bytes`、`audio_out_bytes`、`audio_out_chunks`。 |
+| `live_error` | `live_id`、`run_id`、`code`、`message` | 报告 Live 会话错误，不会断开 WebSocket 连接。 |
+
+### 二进制裸 PCM 音频帧格式
+
+在 `live_start` 中传入 `"audio_transport": "binary"` 可省去 Base64 编解码并减少约 33% 带宽开销。每个二进制帧由 **8 字节大端帧头** + UTF-8 `live_id` + 裸 PCM 数据组成：
+
+```text
++---------------+------------+-------------------+------------------+------------+-----------+
+| version (1 B) | kind (1 B) | sample_rate (4 B) | live_id_len (2B) | live_id    | pcm_bytes |
+| uint8 = 1     | 1=in 2=out | uint32 BE (Hz)    | uint16 BE        | UTF-8      | raw PCM   |
++---------------+------------+-------------------+------------------+------------+-----------+
+```
+
+- `version`：固定为 `1`。
+- `kind`：`1` 表示客户端上行麦克风音频，`2` 表示服务端下行播报音频。
+- `sample_rate_hz`：32 位大端无符号整数（如上行 `16000`、下行 `24000`）。
+- `live_id_len`：16 位大端无符号整数，表示 UTF-8 `live_id` 字节长度。
+- `pcm_bytes`：有符号 16-bit 小端单声道裸 PCM 字节流。
+
+省略 `audio_transport` 时，服务端默认使用 `json_base64` 以保持向后兼容。
+
+### 两种 Live 语音架构（`agents.config.live`）
+
+| 架构 | `mode` | 支持供应商 | 工作方式 |
+| --- | --- | --- | --- |
+| **Speech-to-speech** | `speech_to_speech` | Gemini Live、`openai_realtime`、`qwen_realtime`（DashScope） | 原生双工语音模型直连，支持音频流、视频抽帧、函数工具调用与默认滑动窗口上下文压缩。 |
+| **Cascade Live** | `cascade` | 任意文本推理 LLM + STT（`gemini`、`elevenlabs`、`openai_compatible`）+ TTS（`gemini`、`elevenlabs`、`openai_compatible`） | 将文本 Agent 封装为流式 STT → LLM → TTS 管线，支持合成前正则脱敏；同一 Agent 走普通 REST 文本对话时自动跳过语音阶段。 |
+
+两种架构均会统一输出 `adk_live_input_transcription` 与 `adk_live_output_transcription` 字幕事件，并注入 `is_final`、`update_mode`（`append` / `replace`，定稿统一为 `replace`）与 `live_architecture` 字段。
+
+### 事件冷热分流
+
+为了避免实时语音刷爆 PostgreSQL 存储：
+
+- **瞬态帧（`ephemeral: true`、`seq: 0`）**：高频音频帧（`adk_live_audio`）与未定稿字幕（`is_final: false`），仅经 WebSocket 实时推送，不落库。
+- **持久化帧（`ephemeral: false`、单调递增 `seq`）**：生命周期、工具调用、打断、错误与定稿字幕（`is_final: true`），写入 `run_events` 支持重放与审计。
+
+### 并发配额、看门狗与错误码
+
+默认值（可通过服务端环境变量或 App 设置覆盖）：
+
+| 限制项 | 默认值 | 环境变量 |
+| --- | --- | --- |
+| 单 App 最大并发 Live 会话 | `10` | `SAAS_AGENT_LIVE_MAX_CONCURRENT_PER_APP` |
+| 单用户最大并发 Live 会话 | `2` | `SAAS_AGENT_LIVE_MAX_CONCURRENT_PER_USER` |
+| 空闲超时 | `300s`（上限 `1800s`） | `SAAS_AGENT_LIVE_DEFAULT_IDLE_TIMEOUT_SECONDS` |
+| 单会话绝对时长上限 | `3600s` | `SAAS_AGENT_LIVE_MAX_SESSION_DURATION_SECONDS` |
+| 最大二进制帧 / 解码载荷 | `512 KiB` | `SAAS_AGENT_LIVE_MAX_BINARY_FRAME_BYTES` |
+| 上行实时队列深度 | `256` 块 | `SAAS_AGENT_LIVE_MAX_INPUT_QUEUE_SIZE` |
+
+静音 PCM 帧（RMS 低于 `0.005`）**不会**续期空闲超时看门狗。
+
+| 错误码 | 含义 |
+| --- | --- |
+| `LIVE_FRAME_TOO_LARGE` | 二进制帧或解码后的 Base64 数据超过 512 KiB 上限。 |
+| `LIVE_BACKPRESSURE_DROPPED` | 上行队列已满，触发背压丢弃（每 5 秒最多告警一次）。 |
+| `LIVE_IDLE_TIMEOUT` | 超过空闲超时时间未收到有效语音 / 文本 / 抽帧输入。 |
+| `LIVE_MAX_DURATION_EXCEEDED` | 会话达到最大时长上限，Run 收敛为 `cancelled`。 |
+| `LIVE_SESSION_NOT_FOUND` | 对应的 `live_id` 不存在或已关闭。 |
+| `INVALID_BINARY_FRAME` | 二进制帧头不足 8 字节、版本或 `kind` 不支持或载荷被截断。 |
+| `INVALID_AUDIO_TRANSPORT` | `audio_transport` 不是 `binary` 或 `json_base64`。 |
+| `QUOTA_EXCEEDED` / `PAYMENT_REQUIRED` | 超出 Live 并发配额或钱包余额不足。 |
+
+---
+
+## A2UI 生成式动态界面
+
+**A2UI（Agent-to-UI）** 允许 Agent 在对话文本之外流式下发声明式、跨端界面卡片（表单、KPI 卡片、图表、表格、进度条、媒体预览与交互按钮）。
+
+### 协议版本与内置 Catalog
+
+Bahew Agent 默认使用 **A2UI 1.0**，并向后兼容 `v0.9`。运行时可通过以下接口发现 Schema：
+
+- `GET /v1/a2ui/catalogs` — 列出可用 Catalog。
+- `GET /v1/a2ui/catalogs/{catalog_kind}?version=1.0` — 获取 `basic` 或 `universal` Schema。
+
+| Catalog | 组件数量 | 说明 |
+| --- | --- | --- |
+| `basic` | 18 个基础组件 + 14 个基础函数 | 标准 A2UI 基础原子组件（布局、文本、按钮、输入框、图片、视频等）。 |
+| `universal` | 25 个跨端组件 | 在 `basic` 之上扩展 `Form`、`KpiCard`、`Chart`、`Table`、`ProgressBar`、`Badge`、`CodeBlock`。 |
+
+### 三种生成模式（`agents.config.a2ui.mode`）
+
+| 模式 | 行为 |
+| --- | --- |
+| `tool`（默认） | 注入 `generate_a2ui` 工具，内置有界校验与恢复重试（默认 `max_attempts=3`），子 Agent Token 消耗如实计费。 |
+| `prompt` | 将当前 Catalog Schema 与校验过的示例注入系统提示词；流式输出与历史消息中的 `<a2ui-json>` / `<a2ui-express>` / `<a2ui>` 标签会自动剥离，避免气泡泄露原始标签。 |
+| `hybrid` | 同时启用 `generate_a2ui` 工具与内联标签解析。 |
+
+任意自定义后端工具只要返回 `{"a2ui_operations": [...]}`，服务端都会自动校验并发射 A2UI 表面事件。
+
+### 客户端能力协商
+
+启动 Run 时在 `forwardedProps` 中声明客户端支持的 Catalog（A2A 则通过 `message.metadata.a2ui_client_capabilities` 传入）：
+
+```json
+{
+  "forwardedProps": {
+    "a2ui": {
+      "capabilities": {
+        "supportedCatalogIds": [
+          "https://saasagent.dev/a2ui/v1_0/universal_catalog.json"
+        ]
+      }
+    }
+  }
+}
+```
+
+服务端匹配生效 Catalog 后，会通过 AG-UI 事件流下发：
+
+```json
+{
+  "type": "ACTIVITY_SNAPSHOT",
+  "activityType": "a2ui-surface",
+  "content": {
+    "a2ui_operations": [
+      { "createSurface": { "surfaceId": "summary-card", "catalogId": "..." } },
+      { "updateComponents": { "surfaceId": "summary-card", "components": [] } },
+      { "updateDataModel": { "surfaceId": "summary-card", "value": {} } }
+    ]
+  }
+}
+```
+
+<Tip>
+  [TypeScript / Web SDK](/zh/guides/sdk-typescript) 与 [Android SDK](/zh/guides/sdk-android) 均内置 `A2uiSurfaceEngine` 与 `A2uiProtocolConstants.defaultV10ForwardedProps()`，会自动将 `a2ui-surface` 事件归约到 `uiState.parsedA2uiSurfaces` 并解析 `@path` 数据绑定。
+</Tip>
+
+## 相关指南
+
+<CardGroup cols={2}>
+  <Card title="TypeScript / Web SDK" icon="js" href="/zh/guides/sdk-typescript">
+    在浏览器中使用 `webSdk.openLiveVoiceSession()` 与 `parsedA2uiSurfaces`。
+  </Card>
+  <Card title="Android（Kotlin）SDK" icon="mobile" href="/zh/guides/sdk-android">
+    使用 `agentSdk.openLiveVoiceSession()` 获取硬件回声消除与蓝牙路由支持。
+  </Card>
+</CardGroup>

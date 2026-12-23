@@ -1,0 +1,240 @@
+---
+title: "Python SDK"
+description: "异步 Python 3.11+ 客户端（saas-agent-sdk），适用于后端自动化、知识库入库、计费分析与 Webhook 验签。"
+---
+
+`saas-agent-sdk` 是带类型标注的异步 Python 客户端，仅要求 **Python 3.11+** 与 `httpx>=0.27.0`，适合服务端自动化、CI / 管理脚本、评估流水线、知识库入库、计费查询与 Webhook 签名校验。
+
+<Note>
+  首次接入请先阅读 [SDK 总览与完整接入流程](/zh/guides/sdks)，了解双端凭据边界。
+</Note>
+
+## 安装
+
+直接从服务端仓库的 `sdk/python` 目录安装：
+
+<CodeGroup>
+  ```bash pip（可编辑安装）
+  pip install -e ./sdk/python
+  ```
+
+  ```bash uv
+  uv add --editable ./sdk/python
+  ```
+
+  ```bash 构建 Wheel 包
+  cd sdk/python
+  python -m build
+  ```
+</CodeGroup>
+
+## 初始化客户端
+
+`SaasAgentAsyncClient` 支持所有服务端凭据模式（平台 JWT、App API Key `sk-app-*`、终端用户 JWT 或 `X-Platform-Admin-Key`）：
+
+```python
+from saas_agent_sdk import SaasAgentAsyncClient
+
+# 使用 App API Key（服务端调用）
+async with SaasAgentAsyncClient(
+    "https://agent.bahew.com",
+    token="sk-app-xxxxxxxxxxxxxxxx",
+    timeout=30.0,
+) as client:
+    run = await client.start_run(
+        conversation_id=conv_id,
+        message="总结今天的工单重点。",
+        idempotency_key="digest-20261223-001",
+    )
+    async for evt in client.stream_run_events(run["id"]):
+        print(evt["id"], evt["data"]["type"])
+
+# 平台级超级管理员操作可传入 platform_admin_key
+admin_client = SaasAgentAsyncClient(
+    "https://agent.bahew.com",
+    platform_admin_key="your-platform-admin-key",
+)
+```
+
+登录平台开发者账号或切换 App 后，可调用 `client.set_token(access_token)` 动态更新凭据。
+
+## 端到端快速上手
+
+下面这段脚本完整演示了登录平台账号、创建 App、切换至 App API Key、注册并发布 Agent、发起 Run 并按 `after_seq` 订阅 AG-UI SSE 事件流：
+
+```python
+import asyncio
+from saas_agent_sdk import SaasAgentApiError, SaasAgentAsyncClient
+
+
+async def main() -> None:
+    async with SaasAgentAsyncClient("https://agent.bahew.com") as client:
+        # 1. 登录平台开发者账号
+        auth = await client.login_platform_user(
+            email="dev@example.com",
+            password="your-strong-password",
+        )
+        client.set_token(auth["access_token"])
+
+        # 2. 创建 App 并切换为 App API Key（请妥善保存该 Key，仅返回一次）
+        app = await client.create_app(
+            slug="support-bot",
+            name="客服助手",
+            rpm_limit=120,
+            tpm_limit=200_000,
+        )
+        client.set_token(app["api_key"])
+
+        # 3. 创建并发布 Agent
+        agent = await client.create_agent(
+            {
+                "slug": "helper",
+                "name": "Support Helper",
+                "system_instruction": "清晰、简洁地回答用户问题。",
+                "model_provider": "gemini",
+                "model_name": "gemini-2.5-flash",
+                "memory_enabled": True,
+            }
+        )
+        await client.publish_agent(agent["id"], changelog="首次发布")
+
+        # 4. 创建会话并启动解耦 Run
+        conv = await client.create_conversation(
+            agent_id=agent["id"],
+            title="接入验证",
+        )
+        run = await client.start_run(
+            conversation_id=conv["id"],
+            message="你好，请列出你能提供的三项帮助。",
+            idempotency_key="onboarding-001",
+        )
+
+        # 5. 流式接收 AG-UI SSE 事件（断线重连时传入最新 after_seq）
+        last_seq = 0
+        async for evt in client.stream_run_events(run["id"], after_seq=last_seq):
+            if evt["id"] is not None:
+                last_seq = evt["id"]
+            payload = evt["data"]
+            if payload.get("type") == "TEXT_MESSAGE_CONTENT":
+                print(payload.get("delta", ""), end="", flush=True)
+        print()
+
+        # 6. 查看最终状态与执行步骤
+        final_run = await client.get_run(run["id"])
+        steps = await client.get_run_steps(run["id"])
+        print("状态:", final_run["status"], "步骤数:", len(steps.get("steps", [])))
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except SaasAgentApiError as exc:
+        print(f"API 错误 {exc.status_code} ({exc.code}): {exc.message}")
+```
+
+## 文件上传与知识库 RAG
+
+```python
+async with SaasAgentAsyncClient("https://agent.bahew.com", token=app_api_key) as client:
+    # 1. 上传文件
+    uploaded = await client.upload_file(
+        filename="refund-policy.md",
+        content="# 退款政策\n购买 14 天内可申请全额退款。".encode("utf-8"),
+        content_type="text/markdown",
+        purpose="knowledge",
+    )
+
+    # 2. 创建知识库并将已上传文件入库
+    kb = await client.create_knowledge_base(
+        name="帮助中心",
+        description="面向客户的政策文档",
+    )
+    await client.ingest_knowledge_document(
+        kb_id=kb["id"],
+        title="退款政策",
+        source_file_id=uploaded["id"],
+        metadata={"category": "billing"},
+    )
+
+    # 3. 混合检索（支持结构化过滤）
+    hits = await client.search_knowledge_base(
+        kb_id=kb["id"],
+        query="几天内可以退款？",
+        top_k=5,
+        filters={"category": "billing"},
+    )
+    for hit in hits:
+        print(hit["score"], hit["content"])
+```
+
+## 计费、钱包与用量分析
+
+```python
+# 使用 App 凭据
+sub = await client.subscribe_plan(plan_slug="pro", enforce_balance=True)
+wallet = await client.get_wallet()
+await client.topup_wallet(amount_micros=10_000_000, description="充值 $10.00")
+analytics = await client.get_usage_analytics(days=30, group_by="model")
+
+# 使用平台 JWT
+overview = await client.get_dashboard_overview(days=30)
+```
+
+## Webhook 签名校验
+
+在你的后端使用 `verify_webhook_signature`，以常量时间 HMAC-SHA256 校验 `X-SaasAgent-Signature`（`t=<ts>,v1=<hex>`）与原始请求体：
+
+```python
+import os
+from fastapi import FastAPI, Header, HTTPException, Request
+from saas_agent_sdk import verify_webhook_signature
+
+app = FastAPI()
+
+@app.post("/webhooks/bahew")
+async def receive_webhook(
+    request: Request,
+    x_saasagent_signature: str = Header(...),
+    x_saasagent_timestamp: str = Header(...),
+    x_saasagent_event: str = Header(...),
+):
+    raw_body = await request.body()
+    is_valid = verify_webhook_signature(
+        secret=os.environ["BAHEW_WEBHOOK_SECRET"],
+        signature_header=x_saasagent_signature,
+        timestamp_header=x_saasagent_timestamp,
+        raw_body=raw_body,
+    )
+    if not is_valid:
+        raise HTTPException(status_code=401, detail="Webhook 签名校验失败")
+
+    payload = await request.json()
+    print("收到已验签事件:", x_saasagent_event, payload["id"])
+    return {"ok": True}
+```
+
+## 方法速查表
+
+| 方法 | 对应接口 | 用途 |
+| --- | --- | --- |
+| `register_platform_user(email, password, display_name)` | `POST /v1/platform/auth/register` | 注册平台开发者账号。 |
+| `login_platform_user(email, password)` | `POST /v1/platform/auth/login` | 登录并获取平台令牌。 |
+| `get_dashboard_overview(days=30)` | `GET /v1/platform/dashboard/overview` | 跨 App 用量与 Run 总览。 |
+| `create_app(slug, name, rpm_limit, tpm_limit)` | `POST /v1/apps` | 创建 App 并初始化 API Key。 |
+| `list_apps()` | `GET /v1/apps` | 列出名下 App。 |
+| `create_agent(payload)` | `POST /v1/agents` | 注册 Agent。 |
+| `publish_agent(agent_id, changelog=None)` | `POST /v1/agents/{agent_id}/publish` | 发布不可变 Agent 版本快照。 |
+| `create_conversation(agent_id, title=None)` | `POST /v1/conversations` | 创建 Conversation。 |
+| `start_run(conversation_id, message, idempotency_key=None)` | `POST /v1/conversations/{id}/runs` | 启动解耦后台 Run。 |
+| `get_run(run_id)` | `GET /v1/runs/{run_id}` | 获取 Run 当前状态。 |
+| `get_run_steps(run_id)` | `GET /v1/runs/{run_id}/steps` | 获取聚合步骤与工具耗时。 |
+| `stream_run_events(run_id, after_seq=0)` | `GET /v1/runs/{run_id}/events` | 异步迭代 `{"id", "data"}` AG-UI 事件帧。 |
+| `upload_file(filename, content, content_type, purpose)` | `POST /v1/files` | 通过 `multipart/form-data` 上传文件。 |
+| `create_knowledge_base(name, description=None)` | `POST /v1/knowledge-bases` | 创建知识库。 |
+| `ingest_knowledge_document(kb_id, ...)` | `POST /v1/knowledge-bases/{kb_id}/documents` | 内联文本或已上传 `source_file_id` 入库。 |
+| `search_knowledge_base(kb_id, query, top_k=5, filters=None)` | `POST /v1/knowledge-bases/{kb_id}/search` | 混合 RAG 检索。 |
+| `subscribe_plan(plan_slug, enforce_balance=True)` | `POST /v1/billing/subscription` | 订阅或切换套餐。 |
+| `get_wallet()` | `GET /v1/billing/wallet` | 查看 App 钱包余额。 |
+| `topup_wallet(amount_micros, description="Top-up")` | `POST /v1/billing/wallet/topup` | 为 App 钱包充值。 |
+| `get_usage_analytics(days=30, group_by="day")` | `GET /v1/usage/analytics` | 按 `day` / `agent` / `model` 聚合用量分析。 |
+| `verify_webhook_signature(...)` | 本地工具函数 | 常量时间 HMAC-SHA256 Webhook 验签。 |

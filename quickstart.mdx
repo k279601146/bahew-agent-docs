@@ -5,6 +5,10 @@ description: "Create an app, register an agent, and stream your first AG-UI run.
 
 This guide takes you from zero to a streaming agent response using REST calls. Every step maps to an endpoint in the API Reference.
 
+<Tip>
+  Building a Web, Android, or Python app? Skip raw HTTP/SSE and follow the [SDK overview & integration flow](/guides/sdks) for auto-refresh, reconnect, checkpoint recovery, A2UI surfaces, and Live voice out of the box.
+</Tip>
+
 ## Prerequisites
 
 - A running Bahew Agent server (local `http://localhost:8080` or `https://agent.bahew.com`).
@@ -147,10 +151,10 @@ Keep the returned conversation `id` as `CONVERSATION_ID`. The server binds an ap
   <Card title="Runs & streaming" icon="wave-square" href="/concepts/runs-and-streaming">
     Cancel, HITL pause and resume, event history, and the AG-UI endpoint.
   </Card>
-  <Card title="Memory & knowledge" icon="brain" href="/guides/memory-knowledge">
-    Long-term memory, Knowledge Bases, files, and webhooks.
+  <Card title="Real-time voice & A2UI" icon="microphone" href="/guides/realtime-and-a2ui">
+    WebSocket binary PCM Live BIDI voice and declarative A2UI surfaces.
   </Card>
-  <Card title="SDKs" icon="cube" href="/guides/sdks">
-    Use the TypeScript, Android, or Python SDK instead of raw HTTP.
+  <Card title="SDKs & integration" icon="cube" href="/guides/sdks">
+    End-to-end onboarding for TypeScript, Android, and Python SDKs.
   </Card>
 </CardGroup>

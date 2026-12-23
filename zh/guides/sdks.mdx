@@ -1,95 +1,196 @@
 ---
-title: "官方 SDK"
-description: "TypeScript/Web、Android（Kotlin）与 Python 客户端：自动刷新 Token、断线重连、HITL 恢复与实时语音。"
+title: "SDK 总览与完整接入流程"
+description: "面向 Web、Android 与 Python 客户端接入 Bahew Agent 的端到端标准对接流程。"
 ---
 
-所有接口都可以直接通过 HTTP 调用，但官方 SDK 已经帮你处理了最繁琐的部分：并发刷新 Token、SSE 按序号重连重放、进程被杀后的 Run 检查点恢复，以及 AG-UI 事件归约。
+Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 调用，但官方 SDK 已经帮你封装了生产环境最复杂的部分：并发刷新 Token 单飞锁、幂等创建 Run、`after_seq` 断线重连重放、刷新或杀进程检查点恢复、AG-UI 1.0 事件归约、A2UI 动态卡片解析以及二进制 PCM 实时语音。
 
-## TypeScript / Web（`@saas-agent/sdk`）
+<CardGroup cols={3}>
+  <Card title="TypeScript / Web SDK" icon="js" href="/zh/guides/sdk-typescript">
+    `@saas-agent/sdk`，适用于 React、Vue、Next.js、Electron 与 Node.js 20+。
+  </Card>
+  <Card title="Android（Kotlin）SDK" icon="mobile" href="/zh/guides/sdk-android">
+    `:saas-agent-core` 与 `:saas-agent-android`，适用于原生 Kotlin、Compose 与 ViewModel。
+  </Card>
+  <Card title="Python SDK" icon="python" href="/zh/guides/sdk-python">
+    `saas-agent-sdk` 异步客户端，适用于自有后端、定时任务、评估与 Webhook 验签。
+  </Card>
+</CardGroup>
 
-零运行时依赖的 ESM 包，适用于浏览器、Electron 与 Node.js 20+，仅依赖标准 Web API（`fetch`、`ReadableStream`、`WebSocket`、`crypto.subtle`、`AudioContext`）。
+## 双端安全接入架构
 
-```ts
-import { SaasAgentBrowser } from "@saas-agent/sdk";
+<Warning>
+  **安全红线：严禁将 `sk-app-*` App API Key 或 `X-Platform-Admin-Key` 写入浏览器代码包、移动端 APK/IPA 或桌面端二进制中。** 客户端 SDK 只能持有由自有业务后端换取的短期终端用户 JWT 与 Refresh Token。
+</Warning>
 
-export const webSdk = SaasAgentBrowser.create({
-  baseUrl: "https://agent.bahew.com",
-  authOptions: {
-    refreshLeewaySeconds: 60, // 过期前 60 秒主动刷新
-  },
-  resiliencePolicy: {
-    maxStreamReconnectAttempts: 12,
-    initialBackoffMs: 500,
-    maxBackoffMs: 15_000,
-    createRunRetriesOnNetworkError: 3,
-  },
-});
-
-export const sdk = webSdk.client;
-
-// 业务后端换取终端用户 Token 后写入 SDK
-await sdk.setTokenSession({
-  access_token: accessToken,
-  refresh_token: refreshToken,
-  expires_in: expiresInSeconds,
-  user_id: userId,
-  app_id: appId,
-});
-
-// 远端吊销 Refresh Token 并清理本地状态
-await sdk.auth.logout({ revokeAll: false });
+```text
++--------------------+     1. 业务自有登录流程      +-------------------------+
+| Web / Android App  | ---------------------------> | 自有业务后端             |
+| (客户端 SDK)        |                              | (安全保管 sk-app-* Key)  |
+|                    |  3. 下发 access_token        |                         |
+|                    |     + refresh_token          | 2. POST /v1/apps/users/ |
+|                    | <--------------------------- |    exchange-token       |
++--------------------+                              +-------------------------+
+          |                                                      |
+          | 4. Bearer <user_jwt> (REST / SSE / WS)               |
+          v                                                      v
++-----------------------------------------------------------------------------+
+|                    Bahew Agent (https://agent.bahew.com)                    |
++-----------------------------------------------------------------------------+
 ```
 
-- 入口：`@saas-agent/sdk`（核心 + 浏览器适配）与 `@saas-agent/sdk/browser`（SSR 安全的浏览器适配层）。
-- 默认 Token 存储为 `sessionStorage`；需要跨标签页登录态时传入 `tokenStorage: localStorage`。
-- 多个并发 `401` 只会触发一次刷新请求（`AuthCoordinator` 单飞锁），与服务端 Refresh Token 复用检测保持兼容。
+## 端到端完整接入流程
 
-## Android / Kotlin
+<Steps>
+  <Step title="创建 App 并发布 Agent">
+    登录 `https://agent.bahew.com/admin/` 控制台（或调用 `POST /v1/platform/auth/login` 与 `POST /v1/apps`）创建 App。将一次性返回的 `sk-app-*` API Key 存入**自有后端**环境变量或密钥管理服务。
 
-两个模块，`minSdk 26`、Java 17、Kotlin 2.0+、Coroutines：
+    随后注册并发布至少一个 Agent（`POST /v1/agents` → `POST /v1/agents/{agent_id}/publish`）。完整的 `curl` 步骤见 [快速开始](/zh/quickstart)。
+  </Step>
 
-- `:saas-agent-core` — 纯 Kotlin/JVM：认证刷新、AG-UI 1.0 模型、HTTP/SSE/WS 传输、`ResilientRunController`、`AguiEventReducer`。
-- `:saas-agent-android` — Android 适配：`AndroidKeystoreTokenStore`、`AndroidSQLiteRunCheckpointStore`、`AndroidNetworkMonitor`、`AndroidAttachmentProcessor`、`AndroidLiveAudioEngine`、`SaasAgentAndroid`。
+  <Step title="在业务后端实现换票接口">
+    用户在你的应用完成登录（手机号、邮箱、SSO 或 OAuth）后，由业务后端使用你系统内稳定的用户 ID（`external_sub`）向 Bahew Agent 换取短期终端用户 JWT 与 Refresh Token。
 
-```kotlin
-// settings.gradle.kts（源码 Composite Build）
-includeBuild("../path/to/saasagent/sdk/android") {
-    dependencySubstitution {
-        substitute(module("com.saasagent.sdk:saas-agent-core")).using(project(":saas-agent-core"))
-        substitute(module("com.saasagent.sdk:saas-agent-android")).using(project(":saas-agent-android"))
-    }
-}
+    <CodeGroup>
+      ```ts Node.js / TypeScript
+      // Express / Next.js Route Handler / Hono / Fastify
+      export async function exchangeAgentToken(user: { id: string; name: string; email?: string }) {
+        const resp = await fetch("https://agent.bahew.com/v1/apps/users/exchange-token", {
+          method: "POST",
+          headers: {
+            "X-API-Key": process.env.BAHEW_APP_API_KEY!,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            external_sub: user.id,
+            create_if_missing: true,
+            display_name: user.name,
+            email: user.email,
+            expires_in_minutes: 60,
+          }),
+        });
+        if (!resp.ok) {
+          throw new Error(`换票失败: ${resp.status} ${await resp.text()}`);
+        }
+        // 返回 { id, app_id, access_token, refresh_token, expires_in }
+        return resp.json();
+      }
+      ```
 
-// app/build.gradle.kts
-dependencies {
-    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
-}
-```
+      ```python Python (FastAPI + httpx)
+      import os
+      import httpx
+      from fastapi import APIRouter, Depends, HTTPException
 
-Manifest 已声明 `INTERNET`、`ACCESS_NETWORK_STATE` 与 `MODIFY_AUDIO_SETTINGS`。使用实时语音时需申请 `RECORD_AUDIO`（Android 12+ 展示蓝牙耳机可加 `BLUETOOTH_CONNECT`）。可通过 `.\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease` 构建 AAR。配合 `AndroidSQLiteRunCheckpointStore`，在断网或进程被杀后仍能无损续传 Run。
+      router = APIRouter()
 
-## Python（`saas-agent-sdk`）
+      @router.post("/api/agent/token")
+      async def mint_agent_token(current_user=Depends(get_your_logged_in_user)):
+          async with httpx.AsyncClient(timeout=10.0) as client:
+              resp = await client.post(
+                  "https://agent.bahew.com/v1/apps/users/exchange-token",
+                  headers={"X-API-Key": os.environ["BAHEW_APP_API_KEY"]},
+                  json={
+                      "external_sub": str(current_user.id),
+                      "create_if_missing": True,
+                      "display_name": current_user.display_name,
+                      "email": current_user.email,
+                      "expires_in_minutes": 60,
+                  },
+              )
+          if resp.status_code >= 400:
+              raise HTTPException(status_code=resp.status_code, detail=resp.text)
+          return resp.json()
+      ```
 
-基于 REST + AG-UI SSE 的异步客户端，要求 Python 3.11+，仅依赖 `httpx`。
+      ```bash cURL
+      curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
+        -H "X-API-Key: $BAHEW_APP_API_KEY" \
+        -H "Content-Type: application/json" \
+        -d '{
+          "external_sub": "user-10001",
+          "create_if_missing": true,
+          "display_name": "张三",
+          "expires_in_minutes": 60
+        }'
+      ```
+    </CodeGroup>
 
-```python
-from saas_agent_sdk import SaasAgentAsyncClient
+    <Note>
+      如果你接入了外部 OIDC 身份提供方（如 Auth0 或 Firebase），无需调用换票接口：直接将 OIDC JWT 写入 `setTokenSession`，并在 SDK 初始化时传入 `appId` 或 `appSlug`（请求自动携带 `X-App-Id` / `X-App-Slug`）。详见 [认证与鉴权](/zh/concepts/authentication#oidc-外部身份提供方)。
+    </Note>
+  </Step>
 
-async with SaasAgentAsyncClient("https://agent.bahew.com", token=api_key) as client:
-    run = await client.start_run(conversation_id=conv_id, message="Hello!")
-    async for evt in client.stream_run_events(run["id"]):
-        print(evt["id"], evt["data"]["type"])
-```
+  <Step title="引入并初始化目标平台 SDK">
+    按照对应平台指南引入依赖，创建指向 `https://agent.bahew.com` 的单例客户端：
 
-Python SDK 适合后端自动化、定时任务（Routines）、评估脚本以及需要安全持有 App API Key 的服务端集成。
+    - [TypeScript / Web SDK](/zh/guides/sdk-typescript#安装与引入) — `SaasAgentBrowser.create({ baseUrl: "https://agent.bahew.com" })`
+    - [Android（Kotlin）SDK](/zh/guides/sdk-android#gradle-引入) — `SaasAgentAndroid.create(context = this, baseUrl = "https://agent.bahew.com")`
+    - [Python SDK](/zh/guides/sdk-python#安装) — `SaasAgentAsyncClient("https://agent.bahew.com", token=api_key)`
+  </Step>
+
+  <Step title="写入 TokenSession 并接入退出登录">
+    前端或 App 调完业务后端的 `/api/agent/token` 后，将返回的 `access_token`、`refresh_token`、`expires_in` 通过 `setTokenSession(...)` 写入 SDK。
+
+    - 客户端 SDK 内部已通过 `AuthCoordinator` **单飞锁**串行化 `POST /v1/auth/refresh`，并发 `401` 只会发出一次刷新请求，不会触发服务端 Refresh Token 复用吊销。
+    - 用户退出登录时调用 `sdk.auth.logout(...)`，远端吊销 Refresh Token 并清理本地存储 / Android Keystore。
+  </Step>
+
+  <Step title="发现 Agent、创建 Conversation 并流式对话">
+    进入聊天页面时建议按以下顺序调用：
+
+    1. `sdk.apps.listBoundAgents()`（`GET /v1/apps/me/agents`）获取当前 App 可用的全部 Agent。
+    2. `sdk.apps.getAgentCapabilities(agentId)`（`GET /v1/agents/{agent_id}/agui/capabilities`）按能力动态渲染思考折叠框、附件按钮与 A2UI 容器。
+    3. 创建或复用 Conversation（`sdk.conversations.create(...)` / `list()`）。
+    4. 可选上传附件（`attachments.uploadFile` / `uploadUri`），随后调用 `sdk.runs.sendMessageAndStream(...)`。
+    5. 通过 `sdk.runs.observeUiState(frames)` 订阅归约后的不可变 UI 状态（`messages`、`reasoningMessages`、`toolCalls`、`parsedA2uiSurfaces`、`interrupts`）。
+  </Step>
+
+  <Step title="补齐生产级恢复与扩展能力">
+    上线前建议完成以下闭环：
+
+    - 在页面刷新（Web）或 `ON_START`（Android）时调用 `sdk.runs.reconcilePending(conversationId)`，并对未终结 Run 调用 `sdk.runs.followRunChain(runId, afterSeq)` 续传。
+    - 区分 `uiState.isAwaitingHumanApproval`（弹窗确认并调用 `resumeAndStream`）与 `uiState.isAwaitingBackgroundTool`（后台长任务由服务端自动恢复）。
+    - 按需接入实时语音（`openLiveVoiceSession(conversationId)`）、媒体生成（`sdk.media.*`）与积分余额（`sdk.users.getMyCredits()`）。
+    - 确认服务端 CORS 允许 `Authorization`、`Idempotency-Key`、`Last-Event-ID`、`Content-Type`，且客户端构建产物不含任何 `sk-app-*`。
+  </Step>
+</Steps>
+
+## SDK 能力对比矩阵
+
+| 能力 | TypeScript / Web（`@saas-agent/sdk`） | Android / Kotlin（`:saas-agent-android`） | Python（`saas-agent-sdk`） |
+| --- | --- | --- | --- |
+| 运行环境 | 浏览器、Electron、Node.js 20+、Deno、Bun | Android API 26+、Java 17、Kotlin 2.0+ | Python 3.11+（`httpx`） |
+| 运行时依赖 | 零依赖 | OkHttp、Coroutines、`kotlinx.serialization` | `httpx` |
+| 单飞 Token 自动刷新 | 支持（`AuthCoordinator`） | 支持（`AuthCoordinator` + `Mutex`） | 手动 / `set_token()` |
+| Token 安全存储 | `sessionStorage`（默认）/ `localStorage` | `AndroidKeystoreTokenStore`（AES-256-GCM） | 内存（服务端使用） |
+| Run 断点持久化 | `localStorage`（`BrowserStorageRunCheckpointStore`） | SQLite（`AndroidSQLiteRunCheckpointStore`） | `after_seq` SSE 流式重放 |
+| AG-UI 1.0 状态归约 | 支持（33ms 合帧） | 支持（33ms 合帧） | 原始 `{id, data}` SSE 帧 |
+| A2UI v1.0 / v0.9 引擎 | 支持（`A2uiSurfaceEngine`） | 支持（`A2uiSurfaceEngine`） | — |
+| Live BIDI 二进制实时语音 | 支持（`BrowserLiveAudioEngine`） | 支持（`AndroidLiveAudioEngine`） | — |
+| 附件压缩与上传前校验 | 支持（`BrowserAttachmentProcessor`） | 支持（`AndroidAttachmentProcessor`） | `upload_file()` |
+| Webhook HMAC 验签 | 支持（`verifyWebhookSignature`，Web Crypto） | — | 支持（`verify_webhook_signature`） |
+| 平台 / 计费 / 看板接口 | 部分旧版辅助方法 | 仅运行时接口 | 完整（`create_app`、`subscribe_plan`、`get_dashboard_overview` 等） |
 
 ## 各端凭据选择
 
 | 客户端 | 凭据 | 说明 |
 | --- | --- | --- |
-| 浏览器 / Web | 终端用户 JWT + Refresh Token | 由业务后端调用 `exchange-token` 换取，严禁内置 `sk-app-*`。 |
-| Android / iOS | 终端用户 JWT + Refresh Token | Token 存入 Keystore / Keychain，并使用较短有效期。 |
-| 自有后端 | App API Key（`X-API-Key`） | 可通过 `X-User-Sub` / `X-User-Id` 代理终端用户。 |
-| CI / 管理脚本 | 平台 JWT 或 `X-Platform-Admin-Key` | 仅用于管理与超级管理员接口。 |
+| 浏览器 / Web | 终端用户 JWT + Refresh Token | 由业务后端通过 `exchange-token` 换取，严禁内置 `sk-app-*`。 |
+| Android / iOS | 终端用户 JWT + Refresh Token | 存入 Keystore / Keychain，建议设置较短 Access Token 有效期（如 60 分钟）。 |
+| 自有业务后端 | App API Key（`X-API-Key: sk-app-*`） | 可在运行时接口通过 `X-User-Sub` / `X-User-Id` 代理终端用户。 |
+| CI / 运维脚本 | 平台 JWT 或 `X-Platform-Admin-Key` | 仅用于控制面管理与超级管理员操作。 |
 
-更完整的接入说明见服务端仓库的 `sdk/android/INTEGRATION.md` 与 `sdk/typescript/INTEGRATION.md`。
+## 平台详细指南
+
+<CardGroup cols={3}>
+  <Card title="TypeScript / Web 指南" icon="js" href="/zh/guides/sdk-typescript">
+    React、Vue、SSR、附件预处理、刷新恢复与浏览器实时语音。
+  </Card>
+  <Card title="Android（Kotlin）指南" icon="mobile" href="/zh/guides/sdk-android">
+    Gradle 引入、`ChatViewModel`、SQLite 断点恢复与蓝牙音频路由。
+  </Card>
+  <Card title="Python 指南" icon="python" href="/zh/guides/sdk-python">
+    后端自动化、知识库入库、计费查询与 FastAPI Webhook 验签。
+  </Card>
+</CardGroup>

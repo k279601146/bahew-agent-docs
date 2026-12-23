@@ -1,95 +1,196 @@
 ---
-title: "Official SDKs"
-description: "TypeScript/Web, Android (Kotlin), and Python clients with token refresh, reconnection, HITL resume, and live voice."
+title: "SDK overview & integration flow"
+description: "Complete end-to-end onboarding workflow for integrating Web, Android, and Python clients with Bahew Agent."
 ---
 
-You can call every endpoint directly with HTTP, but the official SDKs handle the hard parts: single-flight token refresh, SSE reconnection with sequence replay, run checkpoint restoration after process death, and AG-UI event reduction.
+Every endpoint in Bahew Agent works over standard HTTP, SSE, and WebSocket, but the official SDKs handle the production-hard parts for you: single-flight refresh-token rotation, idempotent run creation, `after_seq` reconnection and replay, process-death checkpoint recovery, AG-UI 1.0 event reduction, A2UI surface parsing, and binary PCM Live voice.
 
-## TypeScript / Web (`@saas-agent/sdk`)
+<CardGroup cols={3}>
+  <Card title="TypeScript / Web SDK" icon="js" href="/guides/sdk-typescript">
+    `@saas-agent/sdk` for React, Vue, Next.js, Electron, and Node.js 20+.
+  </Card>
+  <Card title="Android (Kotlin) SDK" icon="mobile" href="/guides/sdk-android">
+    `:saas-agent-core` and `:saas-agent-android` for Kotlin, Compose, and ViewModel.
+  </Card>
+  <Card title="Python SDK" icon="python" href="/guides/sdk-python">
+    `saas-agent-sdk` async client for backends, routines, evals, and webhooks.
+  </Card>
+</CardGroup>
 
-Zero-runtime-dependency ESM package for browsers, Electron, and Node.js 20+. Requires only standard Web APIs (`fetch`, `ReadableStream`, `WebSocket`, `crypto.subtle`, `AudioContext`).
+## Integration architecture
 
-```ts
-import { SaasAgentBrowser } from "@saas-agent/sdk";
+<Warning>
+  **Never embed an App API key (`sk-app-*`) or `X-Platform-Admin-Key` in browser bundles, mobile apps, or desktop binaries.** Client SDKs must only hold short-lived end-user JWTs and refresh tokens minted by your own backend.
+</Warning>
 
-export const webSdk = SaasAgentBrowser.create({
-  baseUrl: "https://agent.bahew.com",
-  authOptions: {
-    refreshLeewaySeconds: 60, // refresh proactively 60s before expiry
-  },
-  resiliencePolicy: {
-    maxStreamReconnectAttempts: 12,
-    initialBackoffMs: 500,
-    maxBackoffMs: 15_000,
-    createRunRetriesOnNetworkError: 3,
-  },
-});
-
-export const sdk = webSdk.client;
-
-// After your backend exchanges a token for the end user:
-await sdk.setTokenSession({
-  access_token: accessToken,
-  refresh_token: refreshToken,
-  expires_in: expiresInSeconds,
-  user_id: userId,
-  app_id: appId,
-});
-
-// Revoke refresh token remotely and clear local state
-await sdk.auth.logout({ revokeAll: false });
+```text
++--------------------+     1. Your app's login      +-------------------------+
+| Web / Android App  | ---------------------------> | Your Business Backend   |
+| (Client SDK)       |                              | (Holds sk-app-* safely) |
+|                    |  3. Return access_token      |                         |
+|                    |     + refresh_token          | 2. POST /v1/apps/users/ |
+|                    | <--------------------------- |    exchange-token       |
++--------------------+                              +-------------------------+
+          |                                                      |
+          | 4. Bearer <user_jwt> (REST / SSE / WS)               |
+          v                                                      v
++-----------------------------------------------------------------------------+
+|                    Bahew Agent (https://agent.bahew.com)                    |
++-----------------------------------------------------------------------------+
 ```
 
-- Entry points: `@saas-agent/sdk` (core + browser adapters) and `@saas-agent/sdk/browser` (SSR-safe browser adapters).
-- Default token storage is `sessionStorage`; pass `tokenStorage: localStorage` if you need cross-tab sessions.
-- Concurrent `401`s trigger a single refresh request (`AuthCoordinator` single-flight lock); the server's refresh-token reuse detection stays satisfied.
+## End-to-end integration flow
 
-## Android / Kotlin
+<Steps>
+  <Step title="Create an App and publish an Agent">
+    Sign in to the **Dashboard** at `https://agent.bahew.com/admin/` (or call `POST /v1/platform/auth/login` and `POST /v1/apps`) to create an App. Copy its `sk-app-*` API key into your **backend** secrets manager — it is only displayed once.
 
-Two artifacts, `minSdk 26`, Java 17, Kotlin 2.0+, Coroutines:
+    Register and publish at least one Agent (`POST /v1/agents` followed by `POST /v1/agents/{agent_id}/publish`). See the [Quickstart](/quickstart) for copy-pasteable `curl` commands.
+  </Step>
 
-- `:saas-agent-core` — pure Kotlin/JVM: auth refresh, AG-UI 1.0 models, HTTP/SSE/WS transports, `ResilientRunController`, `AguiEventReducer`.
-- `:saas-agent-android` — Android adapters: `AndroidKeystoreTokenStore`, `AndroidSQLiteRunCheckpointStore`, `AndroidNetworkMonitor`, `AndroidAttachmentProcessor`, `AndroidLiveAudioEngine`, `SaasAgentAndroid`.
+  <Step title="Add a token-exchange endpoint on your backend">
+    After a user signs in to your app (email, phone, SSO, or OAuth), your backend exchanges your own stable user identifier (`external_sub`) for a short-lived Bahew runtime JWT and refresh token.
 
-```kotlin
-// settings.gradle.kts (composite build from source)
-includeBuild("../path/to/saasagent/sdk/android") {
-    dependencySubstitution {
-        substitute(module("com.saasagent.sdk:saas-agent-core")).using(project(":saas-agent-core"))
-        substitute(module("com.saasagent.sdk:saas-agent-android")).using(project(":saas-agent-android"))
-    }
-}
+    <CodeGroup>
+      ```ts Node.js / TypeScript
+      // Express / Next.js Route Handler / Hono / Fastify
+      export async function exchangeAgentToken(user: { id: string; name: string; email?: string }) {
+        const resp = await fetch("https://agent.bahew.com/v1/apps/users/exchange-token", {
+          method: "POST",
+          headers: {
+            "X-API-Key": process.env.BAHEW_APP_API_KEY!,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            external_sub: user.id,
+            create_if_missing: true,
+            display_name: user.name,
+            email: user.email,
+            expires_in_minutes: 60,
+          }),
+        });
+        if (!resp.ok) {
+          throw new Error(`Token exchange failed: ${resp.status} ${await resp.text()}`);
+        }
+        // Returns { id, app_id, access_token, refresh_token, expires_in }
+        return resp.json();
+      }
+      ```
 
-// app/build.gradle.kts
-dependencies {
-    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
-}
-```
+      ```python Python (FastAPI + httpx)
+      import os
+      import httpx
+      from fastapi import APIRouter, Depends, HTTPException
 
-The manifest already declares `INTERNET`, `ACCESS_NETWORK_STATE`, and `MODIFY_AUDIO_SETTINGS`. Add `RECORD_AUDIO` (and optionally `BLUETOOTH_CONNECT` on Android 12+) for live voice. Build an AAR with `.\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease`. Pair with `AndroidSQLiteRunCheckpointStore` so runs continue seamlessly after network loss or process death.
+      router = APIRouter()
 
-## Python (`saas-agent-sdk`)
+      @router.post("/api/agent/token")
+      async def mint_agent_token(current_user=Depends(get_your_logged_in_user)):
+          async with httpx.AsyncClient(timeout=10.0) as client:
+              resp = await client.post(
+                  "https://agent.bahew.com/v1/apps/users/exchange-token",
+                  headers={"X-API-Key": os.environ["BAHEW_APP_API_KEY"]},
+                  json={
+                      "external_sub": str(current_user.id),
+                      "create_if_missing": True,
+                      "display_name": current_user.display_name,
+                      "email": current_user.email,
+                      "expires_in_minutes": 60,
+                  },
+              )
+          if resp.status_code >= 400:
+              raise HTTPException(status_code=resp.status_code, detail=resp.text)
+          return resp.json()
+      ```
 
-Async client over REST + AG-UI SSE, Python 3.11+, depends only on `httpx`.
+      ```bash cURL
+      curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
+        -H "X-API-Key: $BAHEW_APP_API_KEY" \
+        -H "Content-Type: application/json" \
+        -d '{
+          "external_sub": "user-10001",
+          "create_if_missing": true,
+          "display_name": "Zhang San",
+          "expires_in_minutes": 60
+        }'
+      ```
+    </CodeGroup>
 
-```python
-from saas_agent_sdk import SaasAgentAsyncClient
+    <Note>
+      Using an external OIDC provider (such as Auth0 or Firebase)? Skip token exchange: pass the OIDC JWT into `setTokenSession` and configure `appId` / `appSlug` on the SDK so it sends `X-App-Id` or `X-App-Slug`. See [Authentication](/concepts/authentication#oidc-external-identity-provider).
+    </Note>
+  </Step>
 
-async with SaasAgentAsyncClient("https://agent.bahew.com", token=api_key) as client:
-    run = await client.start_run(conversation_id=conv_id, message="Hello!")
-    async for evt in client.stream_run_events(run["id"]):
-        print(evt["id"], evt["data"]["type"])
-```
+  <Step title="Install and initialize the SDK">
+    Follow the platform guide to add the SDK to your project and create a singleton client pointing at `https://agent.bahew.com`:
 
-Use the Python SDK for backend automations, routines, evaluation scripts, and server-to-server integrations where the App API key lives safely.
+    - [TypeScript / Web SDK](/guides/sdk-typescript#installation-and-setup) — `SaasAgentBrowser.create({ baseUrl: "https://agent.bahew.com" })`
+    - [Android (Kotlin) SDK](/guides/sdk-android#gradle-setup) — `SaasAgentAndroid.create(context = this, baseUrl = "https://agent.bahew.com")`
+    - [Python SDK](/guides/sdk-python#installation) — `SaasAgentAsyncClient("https://agent.bahew.com", token=api_key)`
+  </Step>
+
+  <Step title="Inject the TokenSession and wire logout">
+    After calling your `/api/agent/token` backend endpoint, write the returned `access_token`, `refresh_token`, and `expires_in` into the client SDK via `setTokenSession(...)`.
+
+    - Both client SDKs serialize `POST /v1/auth/refresh` behind a **single-flight lock** (`AuthCoordinator`), so concurrent `401` responses never trigger server-side refresh-token reuse revocation.
+    - On sign-out, call `sdk.auth.logout(...)` to revoke the refresh token server-side and wipe local storage / Android Keystore.
+  </Step>
+
+  <Step title="Discover Agents, create Conversations, and stream Runs">
+    On chat-screen initialization:
+
+    1. Call `sdk.apps.listBoundAgents()` (`GET /v1/apps/me/agents`) to list Agents enabled for your App.
+    2. Call `sdk.apps.getAgentCapabilities(agentId)` (`GET /v1/agents/{agent_id}/agui/capabilities`) to toggle thinking panels, attachment uploads, and A2UI support.
+    3. Create or reuse a Conversation (`sdk.conversations.create(...)` / `list()`).
+    4. Upload optional attachments (`attachments.uploadFile` / `uploadUri`) and call `sdk.runs.sendMessageAndStream(...)`.
+    5. Pipe the frames into `sdk.runs.observeUiState(frames)` to receive immutable UI state updates (`messages`, `reasoningMessages`, `toolCalls`, `parsedA2uiSurfaces`, `interrupts`).
+  </Step>
+
+  <Step title="Enable production resilience and rich features">
+    Before shipping to production:
+
+    - Call `sdk.runs.reconcilePending(conversationId)` on page reload (Web) or `ON_START` (Android), then resume active runs with `sdk.runs.followRunChain(runId, afterSeq)`.
+    - Handle `uiState.isAwaitingHumanApproval` (show confirmation UI and call `resumeAndStream`) separately from `uiState.isAwaitingBackgroundTool` (long-running media tools auto-resumed by the server).
+    - Add Live BIDI voice with `openLiveVoiceSession(conversationId)`, media generation with `sdk.media.*`, and credit checks with `sdk.users.getMyCredits()`.
+    - Verify CORS origins (including `Authorization`, `Idempotency-Key`, `Last-Event-ID`, `Content-Type`) and confirm zero `sk-app-*` strings exist in client bundles.
+  </Step>
+</Steps>
+
+## SDK capability matrix
+
+| Capability | TypeScript / Web (`@saas-agent/sdk`) | Android / Kotlin (`:saas-agent-android`) | Python (`saas-agent-sdk`) |
+| --- | --- | --- | --- |
+| Runtime | Browser, Electron, Node.js 20+, Deno, Bun | Android API 26+, Java 17, Kotlin 2.0+ | Python 3.11+ (`httpx`) |
+| Runtime dependencies | Zero | OkHttp, Coroutines, `kotlinx.serialization` | `httpx` |
+| Single-flight token refresh | Yes (`AuthCoordinator`) | Yes (`AuthCoordinator` + `Mutex`) | Manual / `set_token()` |
+| Token storage | `sessionStorage` (default) / `localStorage` | `AndroidKeystoreTokenStore` (AES-256-GCM) | In-memory (backend use) |
+| Resilient Run checkpoints | `localStorage` (`BrowserStorageRunCheckpointStore`) | SQLite (`AndroidSQLiteRunCheckpointStore`) | `after_seq` SSE streaming |
+| AG-UI 1.0 reducer (`RunUiState`) | Yes (33ms coalescing) | Yes (33ms coalescing) | Raw `{id, data}` SSE frames |
+| A2UI v1.0 / v0.9 engine | Yes (`A2uiSurfaceEngine`) | Yes (`A2uiSurfaceEngine`) | — |
+| Live BIDI binary PCM voice | Yes (`BrowserLiveAudioEngine`) | Yes (`AndroidLiveAudioEngine`) | — |
+| Attachment resize & pre-flight | Yes (`BrowserAttachmentProcessor`) | Yes (`AndroidAttachmentProcessor`) | `upload_file()` |
+| Webhook HMAC verification | Yes (`verifyWebhookSignature`, Web Crypto) | — | Yes (`verify_webhook_signature`) |
+| Platform / Billing / Dashboard APIs | Partial legacy helpers | Runtime only | Full (`create_app`, `subscribe_plan`, `get_dashboard_overview`, etc.) |
 
 ## Choosing a credential per client
 
 | Client | Credential | Notes |
 | --- | --- | --- |
 | Browser / Web | End-user JWT + refresh token | Obtained from your backend via `exchange-token`; never ship `sk-app-*`. |
-| Android / iOS | End-user JWT + refresh token | Store tokens in Keystore/Keychain; use short expirations. |
-| Your backend | App API key (`X-API-Key`) | Can delegate to users with `X-User-Sub` / `X-User-Id`. |
-| CI / admin scripts | Platform JWT or `X-Platform-Admin-Key` | Only for management and superadmin endpoints. |
+| Android / iOS | End-user JWT + refresh token | Stored in Keystore / Keychain; use short access-token TTLs (e.g. 60 min). |
+| Your backend | App API key (`X-API-Key: sk-app-*`) | May act on behalf of a user with `X-User-Sub` or `X-User-Id` on runtime endpoints. |
+| CI / admin scripts | Platform JWT or `X-Platform-Admin-Key` | Only for control-plane management and superadmin operations. |
 
-For integration details see `sdk/android/INTEGRATION.md` and `sdk/typescript/INTEGRATION.md` in the server repository.
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="TypeScript / Web guide" icon="js" href="/guides/sdk-typescript">
+    React, Vue, SSR, attachments, reload recovery, and Live voice.
+  </Card>
+  <Card title="Android (Kotlin) guide" icon="mobile" href="/guides/sdk-android">
+    Gradle setup, `ChatViewModel`, SQLite recovery, and Bluetooth audio.
+  </Card>
+  <Card title="Python guide" icon="python" href="/guides/sdk-python">
+    Backend automation, RAG ingestion, billing, and FastAPI webhook verification.
+  </Card>
+</CardGroup>

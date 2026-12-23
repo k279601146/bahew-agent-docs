@@ -46,7 +46,7 @@ All repository queries filter by `app_id`, and ownership is derived from the aut
 
 ### PostgreSQL row-level security
 
-Core business tables (14 tables including apps, users, agents, conversations, runs, run_events, memories, files, webhooks, knowledge bases and documents) have `FORCE ROW LEVEL SECURITY` enabled. Under the non-privileged runtime role `saas_app_rls`, queries without a bound app context are **fail-closed**: they return zero rows and reject writes.
+Core business tables (35 business tables: `apps`, 30 app-scoped tables, 3 hybrid media tables, and `platform_gateway_settings`) have `FORCE ROW LEVEL SECURITY` enabled. Under the non-privileged runtime role `saas_app_rls`, queries without a bound app context are **fail-closed**: they return zero rows and reject writes.
 
 ### ADK session namespacing
 

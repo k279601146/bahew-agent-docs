@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bahew Agent API",
-    "description": "Bahew Agent 是基于 Google ADK 与 AG-UI 1.0 协议构建、可独立部署的多应用 AI Agent 后端，提供 REST、SSE 与 WebSocket 接口，覆盖会话、Agent 编排、工具调用、长期记忆、知识库、文件、Webhook、媒体生成、积分与计费等能力。\n\n### 基础地址\n\n`https://agent.bahew.com`（生产）或 `http://localhost:8080`（本地）。\n\n### 认证方式\n\n- **平台 JWT**（`Authorization: Bearer <platform_jwt>`）：平台开发者管理 App。\n- **App API Key**（`X-API-Key: sk-app-...`）：服务端集成使用，严禁嵌入客户端。\n- **终端用户 JWT**（`Authorization: Bearer <runtime_jwt>`）：终端用户调用运行时接口。\n- **平台管理员 Key**（`X-Platform-Admin-Key`）：超级管理员操作。\n\n使用 App API Key 时可附加 `X-User-Id` 或 `X-User-Sub` 代表终端用户执行；两者同时传入返回 `400`，在终端用户 JWT 请求中传入任一请求头返回 `403`。\n\n### 流式事件与 Run\n\nRun 持久化在 PostgreSQL 中并与连接解耦。SSE 帧以 `id: <seq>` 标识官方 AG-UI JSON 事件，重连可使用 `Last-Event-ID` 或 `?after_seq=`；断开连接不会取消 Run。\n\n### 错误格式\n\n领域错误统一返回 `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`；超出配额返回 `429`，`code = QUOTA_EXCEEDED`。\n\n更多认证流程、Run 生命周期、记忆、媒体、计费与 SDK 说明请查看「指南」标签页。",
+    "description": "Bahew Agent 是基于 Google ADK 与 AG-UI 1.0 协议构建、可独立部署的多应用 AI Agent 后端，提供 REST、SSE 与 WebSocket 接口，覆盖会话、Agent 编排、工具调用、长期记忆、知识库、文件、Webhook、媒体生成、积分与计费等能力。\n\n### 基础地址\n\n`https://agent.bahew.com`（生产）或 `http://localhost:8080`（本地）。\n\n### 认证方式\n\n- **平台 JWT**（`Authorization: Bearer <platform_jwt>`）：平台开发者管理 App。\n- **App API Key**（`X-API-Key: sk-app-...`）：服务端集成使用，严禁嵌入客户端。\n- **终端用户 JWT**（`Authorization: Bearer <runtime_jwt>`）：终端用户调用运行时接口。\n- **平台管理员 Key**（`X-Platform-Admin-Key`）：超级管理员操作。\n\n使用 App API Key 时可附加 `X-User-Id` 或 `X-User-Sub` 代表终端用户执行；两者同时传入返回 `400`，在终端用户 JWT 请求中传入任一请求头返回 `403`。\n\n### 流式事件与 Run\n\nRun 持久化在 PostgreSQL 中并与连接解耦。SSE 帧以 `id: <seq>` 标识官方 AG-UI JSON 事件，重连可使用 `Last-Event-ID` 或 `?after_seq=`；断开连接不会取消 Run。\n\n### WebSocket 与实时语音\n\n通过 `WS /v1/ws/conversations/{conversation_id}` 建立双向通道以承载 Run 与 Live BIDI 实时语音。调用 `POST /v1/auth/ws-ticket` 签发一次性票据，并通过 `Sec-WebSocket-Protocol: ticket.<ticket>`（推荐）或 `?ticket=` 传递。二进制 PCM 帧格式、A2UI 动态界面与官方 SDK 说明见「指南」标签页。\n\n### 错误格式\n\n领域错误统一返回 `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`；超出配额返回 `429`，`code = QUOTA_EXCEEDED`。\n\n更多认证流程、Run 生命周期、记忆、媒体、计费与 SDK 说明请查看「指南」标签页。",
     "version": "0.1.0"
   },
   "paths": {
@@ -67,6 +67,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlatformRegisterRequest"
+              },
+              "example": {
+                "email": "dev@example.com",
+                "password": "your-strong-password",
+                "display_name": "Dev Team"
               }
             }
           },
@@ -110,6 +115,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlatformLoginRequest"
+              },
+              "example": {
+                "email": "dev@example.com",
+                "password": "your-strong-password"
               }
             }
           },
@@ -854,6 +863,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateAppRequest"
+              },
+              "example": {
+                "slug": "my-diary-app",
+                "name": "My Diary App",
+                "rpm_limit": 120,
+                "tpm_limit": 200000,
+                "max_concurrent_runs": 10
               }
             }
           }
@@ -914,7 +930,8 @@
               "type": "boolean",
               "default": true,
               "title": "Include Suspended"
-            }
+            },
+            "description": "是否在结果中包含已停用的 App（默认 `true`）。"
           }
         ],
         "responses": {
@@ -1184,6 +1201,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateUserRequest"
+              },
+              "example": {
+                "external_sub": "user-10001",
+                "display_name": "Zhang San",
+                "email": "zhangsan@example.com"
               }
             }
           }
@@ -1267,7 +1289,8 @@
                 }
               ],
               "title": "External Sub"
-            }
+            },
+            "description": "按外部用户标识（`external_sub`）精确过滤。"
           },
           {
             "name": "q",
@@ -1442,6 +1465,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ExchangeUserTokenRequest"
+              },
+              "example": {
+                "external_sub": "user-10001",
+                "create_if_missing": true,
+                "display_name": "Zhang San",
+                "expires_in_minutes": 60
               }
             }
           }
@@ -1936,6 +1965,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateApiKeyRequest"
+              },
+              "example": {
+                "name": "backend-prod-key",
+                "scopes": [
+                  "agents:read",
+                  "agents:write",
+                  "app:manage"
+                ]
               }
             }
           }
@@ -2568,6 +2605,15 @@
                   }
                 ],
                 "title": "Payload"
+              },
+              "example": {
+                "is_enabled": true,
+                "allowed_tools_override": [
+                  "search_knowledge_base"
+                ],
+                "config_override": {
+                  "temperature": 0.4
+                }
               }
             }
           }
@@ -3214,6 +3260,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RuntimeRefreshRequest"
+              },
+              "example": {
+                "refresh_token": "rt_user_xxxxxxxxxxxxxxxx",
+                "expires_in_minutes": 60
               }
             }
           },
@@ -3301,6 +3351,10 @@
                   }
                 ],
                 "title": "Payload"
+              },
+              "example": {
+                "refresh_token": "rt_user_xxxxxxxxxxxxxxxx",
+                "revoke_all": false
               }
             }
           }
@@ -3473,6 +3527,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateAgentRequest"
+              },
+              "example": {
+                "slug": "diary-coach",
+                "name": "Diary Coach",
+                "template_type": "llm_assistant",
+                "system_instruction": "You are a warm, concise journaling coach.",
+                "model_provider": "gemini",
+                "model_name": "gemini-2.5-flash",
+                "memory_enabled": true,
+                "publish_status": "published"
               }
             }
           }
@@ -4735,6 +4799,24 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EvaluateAgentRequest"
+              },
+              "example": {
+                "eval_set_id": "smoke-v1",
+                "cases": [
+                  {
+                    "eval_id": "case-1",
+                    "user_query": "What is our refund policy?",
+                    "expected_response": "Refunds are processed within 7 business days."
+                  }
+                ],
+                "metrics": [
+                  {
+                    "metric_name": "response_match_score",
+                    "threshold": 0.7
+                  }
+                ],
+                "num_runs": 1,
+                "parallelism": 2
               }
             }
           }
@@ -4939,6 +5021,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateToolRequest"
+              },
+              "example": {
+                "slug": "company-mcp",
+                "name": "Company MCP Server",
+                "kind": "mcp_server",
+                "description": "Internal ticket lookup via MCP",
+                "config": {
+                  "url": "https://mcp.internal.example/sse"
+                },
+                "is_enabled": true
               }
             }
           }
@@ -5028,7 +5120,8 @@
                 }
               ],
               "title": "Is Enabled"
-            }
+            },
+            "description": "按启用状态过滤（`true` 或 `false`）。"
           },
           {
             "name": "X-User-Id",
@@ -6040,6 +6133,21 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RunAgentInput"
+              },
+              "example": {
+                "threadId": "thread-001",
+                "runId": "run-001",
+                "messages": [
+                  {
+                    "id": "msg-1",
+                    "role": "user",
+                    "content": "Summarize my highlights from this week."
+                  }
+                ],
+                "state": {},
+                "tools": [],
+                "context": [],
+                "forwardedProps": {}
               }
             }
           }
@@ -6071,6 +6179,9 @@
           },
           "429": {
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          },
+          "402": {
+            "description": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。"
           }
         },
         "security": [
@@ -6276,7 +6387,8 @@
             "schema": {
               "type": "string",
               "title": "Catalog Kind"
-            }
+            },
+            "description": "内置 A2UI Catalog 类型：`universal` 或 `basic`。"
           },
           {
             "name": "version",
@@ -6286,7 +6398,8 @@
               "type": "string",
               "default": "1.0",
               "title": "Version"
-            }
+            },
+            "description": "A2UI 协议版本：`1.0`（默认）或 `0.9`。"
           },
           {
             "name": "X-User-Id",
@@ -6454,6 +6567,9 @@
           },
           "429": {
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          },
+          "402": {
+            "description": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。"
           }
         },
         "security": [
@@ -6516,6 +6632,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateConversationRequest"
+              },
+              "example": {
+                "agent_id": "00000000-0000-0000-0000-000000000001",
+                "title": "Morning pages",
+                "metadata": {}
               }
             }
           }
@@ -7495,6 +7616,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SaveArtifactRequest"
+              },
+              "example": {
+                "filename": "notes.md",
+                "mime_type": "text/markdown",
+                "content_text": "# Session Notes\n\nKey action items...",
+                "scope": "conversation",
+                "custom_metadata": {
+                  "source": "user"
+                }
               }
             }
           }
@@ -7792,7 +7922,8 @@
                 }
               ],
               "title": "Version"
-            }
+            },
+            "description": "要读取的 Artifact 版本号，省略时返回最新版本。"
           },
           {
             "name": "X-User-Id",
@@ -8017,6 +8148,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateRoutineRequest"
+              },
+              "example": {
+                "agent_id": "00000000-0000-0000-0000-000000000001",
+                "name": "Daily Digest",
+                "prompt": "Summarize today's highlights and open tasks.",
+                "cron_expression": "0 21 * * *",
+                "timezone": "Asia/Shanghai",
+                "status": "active"
               }
             }
           }
@@ -8661,6 +8800,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TriggerAgentRequest"
+              },
+              "example": {
+                "event_type": "expense.submitted",
+                "event_id": "exp-20261223-001",
+                "source": "finance-app",
+                "message": "Review the newly submitted expense report.",
+                "payload": {
+                  "amount": 250,
+                  "currency": "USD"
+                }
               }
             }
           }
@@ -8810,6 +8959,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateRunRequest"
+              },
+              "example": {
+                "message": "Help me reflect on today in three sentences.",
+                "file_ids": [],
+                "auto_resume_on_crash": true
               }
             }
           }
@@ -8841,6 +8995,9 @@
           },
           "429": {
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          },
+          "402": {
+            "description": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。"
           }
         },
         "security": [
@@ -9752,6 +9909,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ResumeRunRequest"
+              },
+              "example": {
+                "confirmed": true,
+                "payload": {
+                  "approved": true
+                },
+                "interrupt_id": "int-001",
+                "tool_call_id": "call-001"
               }
             }
           }
@@ -9785,6 +9950,9 @@
           },
           "429": {
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          },
+          "402": {
+            "description": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。"
           }
         },
         "security": [
@@ -9846,6 +10014,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpsertMemoryRequest"
+              },
+              "example": {
+                "content": "Prefers concise bullet-point summaries in the morning.",
+                "category": "preference",
+                "importance": 7,
+                "metadata": {}
               }
             }
           }
@@ -10058,6 +10232,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SearchMemoryRequest"
+              },
+              "example": {
+                "query": "summary format preference",
+                "top_k": 5,
+                "category": "preference"
               }
             }
           }
@@ -10445,6 +10624,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateKnowledgeBaseRequest"
+              },
+              "example": {
+                "name": "Product FAQ",
+                "description": "Help center articles and policies",
+                "chunk_size": 800,
+                "chunk_overlap": 120
               }
             }
           }
@@ -10652,6 +10837,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/KnowledgeMultiSearchRequest"
+              },
+              "example": {
+                "kb_ids": [
+                  "*"
+                ],
+                "query": "Refund policy and SLA",
+                "top_k": 8,
+                "fusion_mode": "rrf",
+                "synthesize_answer": true
               }
             }
           }
@@ -11012,7 +11206,8 @@
               "type": "boolean",
               "default": true,
               "title": "Async Ingest"
-            }
+            },
+            "description": "是否在后台异步执行重建索引。"
           },
           {
             "name": "contextual_enrichment",
@@ -11028,7 +11223,8 @@
                 }
               ],
               "title": "Contextual Enrichment"
-            }
+            },
+            "description": "覆盖重建索引时是否启用分块上下文增强。"
           },
           {
             "name": "X-User-Id",
@@ -11167,6 +11363,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/IngestDocumentRequest"
+              },
+              "example": {
+                "title": "Refund Policy",
+                "source_type": "text",
+                "content": "Customers may request a full refund within 14 days of purchase.",
+                "visibility": "app",
+                "deduplicate": true,
+                "async_ingest": false,
+                "reject_unsafe": true
               }
             }
           }
@@ -11694,7 +11899,8 @@
               "type": "boolean",
               "default": false,
               "title": "Async Ingest"
-            }
+            },
+            "description": "是否在后台异步执行重建索引。"
           },
           {
             "name": "contextual_enrichment",
@@ -11710,7 +11916,8 @@
                 }
               ],
               "title": "Contextual Enrichment"
-            }
+            },
+            "description": "覆盖重建索引时是否启用分块上下文增强。"
           },
           {
             "name": "X-User-Id",
@@ -11985,6 +12192,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/KnowledgeSearchRequest"
+              },
+              "example": {
+                "query": "How long is the refund window?",
+                "top_k": 5,
+                "fusion_mode": "rrf",
+                "rrf_k": 60,
+                "expand_neighbors": true,
+                "score_threshold": 0.1,
+                "rerank": false
               }
             }
           }
@@ -12152,7 +12368,8 @@
                 }
               ],
               "title": "Purpose"
-            }
+            },
+            "description": "按上传用途过滤文件（例如 `attachment` 或 `knowledge`）。"
           },
           {
             "name": "user_id",
@@ -12580,7 +12797,8 @@
                 }
               ],
               "title": "Modality"
-            }
+            },
+            "description": "按媒体模态过滤：`image` 或 `video`。"
           },
           {
             "name": "include_inactive",
@@ -12590,7 +12808,8 @@
               "type": "boolean",
               "default": true,
               "title": "Include Inactive"
-            }
+            },
+            "description": "是否包含未启用的模型（默认 `true`）。"
           }
         ],
         "responses": {
@@ -13271,7 +13490,8 @@
                 }
               ],
               "title": "Modality"
-            }
+            },
+            "description": "按媒体模态过滤：`image` 或 `video`。"
           },
           {
             "name": "include_inactive",
@@ -13281,7 +13501,8 @@
               "type": "boolean",
               "default": true,
               "title": "Include Inactive"
-            }
+            },
+            "description": "是否包含未启用的模型（默认 `true`）。"
           },
           {
             "name": "scope",
@@ -13296,7 +13517,8 @@
               "type": "string",
               "default": "all",
               "title": "Scope"
-            }
+            },
+            "description": "返回范围：`all`（合并结果）、`app`（仅应用私有）或 `platform`（仅平台内置）。"
           },
           {
             "name": "X-User-Id",
@@ -13706,7 +13928,8 @@
               "type": "string",
               "default": "all",
               "title": "Scope"
-            }
+            },
+            "description": "返回范围：`all`（合并结果）、`app`（仅应用私有）或 `platform`（仅平台内置）。"
           },
           {
             "name": "X-User-Id",
@@ -14118,7 +14341,8 @@
               "type": "string",
               "default": "all",
               "title": "Scope"
-            }
+            },
+            "description": "返回范围：`all`（合并结果）、`app`（仅应用私有）或 `platform`（仅平台内置）。"
           },
           {
             "name": "X-User-Id",
@@ -14746,6 +14970,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TopupUserCreditsRequest"
+              },
+              "example": {
+                "amount_credits": 500,
+                "idempotency_key": "order-20261223-001",
+                "description": "Monthly credit bundle",
+                "deduct_from_app_wallet": false
               }
             }
           }
@@ -15222,7 +15452,8 @@
                 }
               ],
               "title": "Modality"
-            }
+            },
+            "description": "按媒体模态过滤：`image` 或 `video`。"
           },
           {
             "name": "X-User-Id",
@@ -15355,6 +15586,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RestGenerateImageRequest"
+              },
+              "example": {
+                "prompt": "A minimal journaling app icon with a soft green gradient",
+                "model": "gpt-image-2",
+                "size": "1024x1024",
+                "quality": "high",
+                "n": 1
               }
             }
           }
@@ -15390,6 +15628,9 @@
           },
           "429": {
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          },
+          "402": {
+            "description": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。"
           }
         },
         "description": "根据提示词生成图片，支持 `model`、`size`、`quality`、数量 `n`、会话 Artifact 参考图与 `conversation_id`。积分预扣并在完成后结算。",
@@ -15452,6 +15693,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RestGenerateVideoRequest"
+              },
+              "example": {
+                "prompt": "Slow pan over a misty mountain lake at sunrise",
+                "model": "MiniMax-H3-Lite",
+                "duration": 5,
+                "resolution": "768P",
+                "aspect_ratio": "16:9"
               }
             }
           }
@@ -15487,6 +15735,9 @@
           },
           "429": {
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          },
+          "402": {
+            "description": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。"
           }
         },
         "description": "创建视频生成任务，支持提示词、可选首/尾帧 URL 或会话 Artifact、时长、分辨率与宽高比。",
@@ -15527,7 +15778,8 @@
               "type": "boolean",
               "default": true,
               "title": "Sync"
-            }
+            },
+            "description": "为 `true`（默认）时先向上游媒体供应商同步最新任务状态再返回。"
           },
           {
             "name": "X-User-Id",
@@ -15732,7 +15984,8 @@
               "type": "integer",
               "default": 0,
               "title": "Download"
-            }
+            },
+            "description": "设为 `1` 时返回附件下载头（`Content-Disposition: attachment`），而非内联流式播放。"
           },
           {
             "name": "Range",
@@ -15964,6 +16217,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpsertCredentialRequest"
+              },
+              "example": {
+                "provider": "openai",
+                "api_key": "sk-xxxxxxxxxxxxxxxx",
+                "allowed_models": [
+                  "gpt-4.1",
+                  "gpt-4.1-mini"
+                ],
+                "is_active": true
               }
             }
           }
@@ -16428,6 +16690,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpsertUserCredentialRequest"
+              },
+              "example": {
+                "auth_type": "oauth2",
+                "access_token": "ya29.xxxxxxxxxxxxxxxx",
+                "refresh_token": "1//0xxxxxxxxxxxxxxxx",
+                "expires_at": 1800000000
               }
             }
           }
@@ -16609,6 +16877,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateWebhookRequest"
+              },
+              "example": {
+                "url": "https://hooks.my-app.example/bahew",
+                "description": "Run lifecycle callbacks",
+                "events": [
+                  "run.completed",
+                  "run.failed",
+                  "run.paused"
+                ]
               }
             }
           }
@@ -17446,7 +17723,8 @@
               "minimum": 1,
               "default": 30,
               "title": "Days"
-            }
+            },
+            "description": "回溯统计时间窗口（天数，范围 1–365，默认 30）。"
           },
           {
             "name": "group_by",
@@ -17461,7 +17739,8 @@
               "type": "string",
               "default": "day",
               "title": "Group By"
-            }
+            },
+            "description": "聚合维度：`day`、`agent` 或 `model`（默认 `day`）。"
           },
           {
             "name": "X-User-Id",
@@ -17696,7 +17975,7 @@
           "计量与可观测性"
         ],
         "summary": "Prometheus 指标",
-        "description": "以文本格式暴露 Prometheus 指标；配置 `SAAS_AGENT_METRICS_BEARER_TOKEN` 后需携带 Bearer Token 访问。",
+        "description": "以文本格式暴露 Prometheus 指标；配置 `SAAS_AGENT_METRICS_AUTH_TOKEN` 后需携带 Bearer Token 访问。",
         "operationId": "prometheus_metrics_metrics_get",
         "responses": {
           "200": {
@@ -17719,20 +17998,12 @@
           },
           "401": {
             "description": "凭据缺失、过期、已吊销或无效。"
-          },
-          "403": {
-            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
-          },
-          "429": {
-            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
           }
         },
         "security": [
+          {},
           {
             "bearerAuth": []
-          },
-          {
-            "appApiKey": []
           }
         ]
       }
@@ -17956,6 +18227,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SubscribeRequest"
+              },
+              "example": {
+                "plan_slug": "pro",
+                "enforce_balance": true
               }
             }
           }
@@ -18229,6 +18504,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TopupWalletRequest"
+              },
+              "example": {
+                "amount_micros": 10000000,
+                "description": "Top-up $10.00"
               }
             }
           }
@@ -18540,6 +18819,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CheckoutSessionRequest"
+              },
+              "example": {
+                "kind": "plan",
+                "plan_slug": "pro",
+                "success_url": "https://agent.bahew.com/billing/success",
+                "cancel_url": "https://agent.bahew.com/billing/cancel"
               }
             }
           }
@@ -18772,7 +19057,8 @@
               "minimum": 1,
               "default": 30,
               "title": "Days"
-            }
+            },
+            "description": "回溯统计时间窗口（天数，范围 1–365，默认 30）。"
           }
         ],
         "responses": {
@@ -18810,9 +19096,6 @@
         },
         "security": [
           {
-            "platformAdminKey": []
-          },
-          {
             "bearerAuth": []
           }
         ]
@@ -18848,7 +19131,8 @@
               "minimum": 1,
               "default": 30,
               "title": "Days"
-            }
+            },
+            "description": "回溯统计时间窗口（天数，范围 1–365，默认 30）。"
           }
         ],
         "responses": {
@@ -18885,9 +19169,6 @@
           }
         },
         "security": [
-          {
-            "platformAdminKey": []
-          },
           {
             "bearerAuth": []
           }
@@ -18990,9 +19271,6 @@
         },
         "security": [
           {
-            "platformAdminKey": []
-          },
-          {
             "bearerAuth": []
           }
         ]
@@ -19006,7 +19284,8 @@
           "jsonrpc": {
             "type": "string",
             "title": "Jsonrpc",
-            "default": "2.0"
+            "default": "2.0",
+            "description": "JSON-RPC 协议版本（固定为 `2.0`）。"
           },
           "id": {
             "title": "Id",
@@ -19014,19 +19293,22 @@
           },
           "method": {
             "type": "string",
-            "title": "Method"
+            "title": "Method",
+            "description": "A2A JSON-RPC 方法（`message/send`、`message/stream`、`tasks/get` 或 `tasks/cancel`）。"
           },
           "params": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Params"
+            "title": "Params",
+            "description": "JSON-RPC 方法参数对象。"
           }
         },
         "type": "object",
         "required": [
           "method"
         ],
-        "title": "A2AJsonRpcRequest"
+        "title": "A2AJsonRpcRequest",
+        "description": "Agent-to-Agent（A2A）端点的 JSON-RPC 2.0 请求信封。"
       },
       "ActivityMessage": {
         "properties": {
@@ -19039,7 +19321,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -19055,7 +19338,8 @@
           },
           "activityType": {
             "type": "string",
-            "title": "Activitytype"
+            "title": "Activitytype",
+            "description": "AG-UI 活动消息类型（如 `a2ui-surface` 或 `PROGRESS`）。"
           },
           "content": {
             "additionalProperties": true,
@@ -19121,11 +19405,13 @@
           },
           "adk_app_name": {
             "type": "string",
-            "title": "Adk App Name"
+            "title": "Adk App Name",
+            "description": "带命名空间隔离的 ADK 应用标识（`app_<app>_a_<agent>`）。"
           },
           "adk_user_id": {
             "type": "string",
-            "title": "Adk User Id"
+            "title": "Adk User Id",
+            "description": "带命名空间隔离的 ADK 用户标识（`app_<app>_u_<user>`）。"
           },
           "adk_session_id": {
             "type": "string",
@@ -19134,7 +19420,8 @@
           },
           "generation": {
             "type": "integer",
-            "title": "Generation"
+            "title": "Generation",
+            "description": "会话内单调递增的 ADK Session 代数计数器。"
           },
           "status": {
             "type": "string",
@@ -19162,7 +19449,8 @@
           "status",
           "created_at"
         ],
-        "title": "AdkSessionBindingResponse"
+        "title": "AdkSessionBindingResponse",
+        "description": "将业务 Conversation 与应用隔离 ADK Session 关联的绑定记录。"
       },
       "AdminCreatePlatformUserRequest": {
         "properties": {
@@ -19205,7 +19493,8 @@
           "password",
           "display_name"
         ],
-        "title": "AdminCreatePlatformUserRequest"
+        "title": "AdminCreatePlatformUserRequest",
+        "description": "超级管理员创建平台开发者或超级管理员账号的请求体。"
       },
       "AdminUpdatePlatformUserRequest": {
         "properties": {
@@ -19247,7 +19536,8 @@
           }
         },
         "type": "object",
-        "title": "AdminUpdatePlatformUserRequest"
+        "title": "AdminUpdatePlatformUserRequest",
+        "description": "超级管理员更新平台用户显示名、角色或状态的请求体。"
       },
       "AgentBindingResponse": {
         "properties": {
@@ -19282,7 +19572,8 @@
           "agent_owner_app_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Agent Owner App Id"
+            "title": "Agent Owner App Id",
+            "description": "原始 Agent 定义所属的 App 标识。"
           },
           "is_enabled": {
             "type": "boolean",
@@ -19301,12 +19592,14 @@
                 "type": "null"
               }
             ],
-            "title": "Allowed Tools Override"
+            "title": "Allowed Tools Override",
+            "description": "可选工具白名单，用于在此绑定中覆盖 Agent 默认启用的工具。"
           },
           "config_override": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Config Override"
+            "title": "Config Override",
+            "description": "用于在此绑定中覆盖 Agent 基础配置的可选配置对象。"
           },
           "created_at": {
             "type": "string",
@@ -19333,7 +19626,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "AgentBindingResponse"
+        "title": "AgentBindingResponse",
+        "description": "跨 App 的 Agent 绑定记录及可选的工具与配置覆盖。"
       },
       "AgentPresetSummaryResponse": {
         "properties": {
@@ -19365,7 +19659,8 @@
           "parameters_schema": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Parameters Schema"
+            "title": "Parameters Schema",
+            "description": "描述预设所接受可配置参数的 JSON Schema。"
           }
         },
         "type": "object",
@@ -19377,7 +19672,8 @@
           "template_type",
           "parameters_schema"
         ],
-        "title": "AgentPresetSummaryResponse"
+        "title": "AgentPresetSummaryResponse",
+        "description": "内置多 Agent 蓝图预设摘要。"
       },
       "AgentResponse": {
         "properties": {
@@ -19577,7 +19873,8 @@
           "snapshot": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Snapshot"
+            "title": "Snapshot",
+            "description": "发布时保存的不可变完整 Agent 配置 JSON 快照。"
           },
           "published_by_user_id": {
             "anyOf": [
@@ -19589,7 +19886,8 @@
                 "type": "null"
               }
             ],
-            "title": "Published By User Id"
+            "title": "Published By User Id",
+            "description": "发布该 Agent 版本的用户标识。"
           },
           "created_at": {
             "type": "string",
@@ -19607,7 +19905,8 @@
           "snapshot",
           "created_at"
         ],
-        "title": "AgentVersionResponse"
+        "title": "AgentVersionResponse",
+        "description": "Agent 定义的不可变已发布版本快照。"
       },
       "ApiKeyResponse": {
         "properties": {
@@ -19835,7 +20134,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner User Id"
+            "title": "Owner User Id",
+            "description": "拥有新创建 App 的平台开发者用户 ID。"
           },
           "default_user_id": {
             "type": "string",
@@ -19879,7 +20179,8 @@
           "suspended",
           "deleted"
         ],
-        "title": "AppStatus"
+        "title": "AppStatus",
+        "description": "App 生命周期状态：`active`、`suspended` 或 `deleted`。"
       },
       "AppSummaryResponse": {
         "properties": {
@@ -19914,7 +20215,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner User Id"
+            "title": "Owner User Id",
+            "description": "拥有该 App 的平台开发者用户 ID。"
           },
           "owner_email": {
             "anyOf": [
@@ -19925,7 +20227,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner Email"
+            "title": "Owner Email",
+            "description": "拥有该 App 的平台开发者邮箱。"
           },
           "rpm_limit": {
             "type": "integer",
@@ -19945,7 +20248,8 @@
           "settings": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Settings"
+            "title": "Settings",
+            "description": "App 级设置对象（如 OIDC、媒体策略或 Live 配额覆盖）。"
           },
           "created_at": {
             "type": "string",
@@ -19972,7 +20276,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "AppSummaryResponse"
+        "title": "AppSummaryResponse",
+        "description": "App 元数据、拥有者信息、生效配额与设置。"
       },
       "AppSyncOpenAIModelsRequest": {
         "properties": {
@@ -19981,7 +20286,8 @@
             "maxLength": 64,
             "minLength": 2,
             "title": "Credential Provider",
-            "default": "openai_images"
+            "default": "openai_images",
+            "description": "用于认证网关请求的 BYOK 凭据供应商键。"
           },
           "api_base": {
             "anyOf": [
@@ -20010,13 +20316,15 @@
           "register_missing": {
             "type": "boolean",
             "title": "Register Missing",
-            "default": true
+            "default": true,
+            "description": "为 `true` 时自动为新发现的模型创建目录项。"
           },
           "default_credits_per_image": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Default Credits Per Image",
-            "default": 10
+            "default": 10,
+            "description": "自动注册新发现模型时的默认每张图片积分单价。"
           },
           "model_ids": {
             "anyOf": [
@@ -20030,11 +20338,13 @@
                 "type": "null"
               }
             ],
-            "title": "Model Ids"
+            "title": "Model Ids",
+            "description": "可选的待注册模型 ID 子集。"
           }
         },
         "type": "object",
-        "title": "AppSyncOpenAIModelsRequest"
+        "title": "AppSyncOpenAIModelsRequest",
+        "description": "从 App 自有 OpenAI 兼容网关发现并同步图片模型的请求体。"
       },
       "ArtifactDetailResponse": {
         "properties": {
@@ -20072,12 +20382,14 @@
           },
           "canonical_uri": {
             "type": "string",
-            "title": "Canonical Uri"
+            "title": "Canonical Uri",
+            "description": "Artifact 的规范存储 URI。"
           },
           "custom_metadata": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Custom Metadata"
+            "title": "Custom Metadata",
+            "description": "附加到 Artifact 的自定义 JSON 元数据。"
           }
         },
         "type": "object",
@@ -20089,7 +20401,8 @@
           "canonical_uri",
           "custom_metadata"
         ],
-        "title": "ArtifactDetailResponse"
+        "title": "ArtifactDetailResponse",
+        "description": "会话 Artifact 的完整元数据与内联内容（文本或 base64）。"
       },
       "ArtifactVersionInfoResponse": {
         "properties": {
@@ -20110,12 +20423,14 @@
           },
           "canonical_uri": {
             "type": "string",
-            "title": "Canonical Uri"
+            "title": "Canonical Uri",
+            "description": "Artifact 的规范存储 URI。"
           },
           "custom_metadata": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Custom Metadata"
+            "title": "Custom Metadata",
+            "description": "附加到 Artifact 的自定义 JSON 元数据。"
           }
         },
         "type": "object",
@@ -20126,7 +20441,8 @@
           "canonical_uri",
           "custom_metadata"
         ],
-        "title": "ArtifactVersionInfoResponse"
+        "title": "ArtifactVersionInfoResponse",
+        "description": "会话 Artifact 的版本元数据（不含内联内容）。"
       },
       "AssistantMessage": {
         "properties": {
@@ -20139,7 +20455,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -20174,7 +20491,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -20213,7 +20531,8 @@
                 "type": "null"
               }
             ],
-            "title": "Toolcalls"
+            "title": "Toolcalls",
+            "description": "助手在该消息中发起的工具调用列表。"
           }
         },
         "additionalProperties": true,
@@ -20265,7 +20584,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "音频内容来源（URL、文件 ID 或内联 base64 数据）。"
           },
           "metadata": {
             "anyOf": [
@@ -20306,7 +20626,8 @@
                 "type": "null"
               }
             ],
-            "title": "Allowed Tools Override"
+            "title": "Allowed Tools Override",
+            "description": "可选工具白名单，用于在此绑定中覆盖 Agent 默认启用的工具。"
           },
           "config_override": {
             "anyOf": [
@@ -20318,23 +20639,27 @@
                 "type": "null"
               }
             ],
-            "title": "Config Override"
+            "title": "Config Override",
+            "description": "用于在此绑定中覆盖 Agent 基础配置的可选配置对象。"
           }
         },
         "type": "object",
-        "title": "BindAgentToAppRequest"
+        "title": "BindAgentToAppRequest",
+        "description": "将可复用 Agent 绑定到目标 App 并可选覆盖配置。"
       },
       "Body_upload_file_v1_files_post": {
         "properties": {
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "通过 `multipart/form-data` 上传的二进制文件。"
           },
           "purpose": {
             "type": "string",
             "title": "Purpose",
-            "default": "attachment"
+            "default": "attachment",
+            "description": "上传用途标签（如 `attachment` 或 `knowledge`）。"
           },
           "metadata_json": {
             "anyOf": [
@@ -20345,14 +20670,16 @@
                 "type": "null"
               }
             ],
-            "title": "Metadata Json"
+            "title": "Metadata Json",
+            "description": "随 `multipart` 上传附带的可选 JSON 字符串元数据。"
           }
         },
         "type": "object",
         "required": [
           "file"
         ],
-        "title": "Body_upload_file_v1_files_post"
+        "title": "Body_upload_file_v1_files_post",
+        "description": "向 `/v1/files` 上传文件的 `multipart/form-data` 表单。"
       },
       "CheckoutSessionRequest": {
         "properties": {
@@ -20422,7 +20749,8 @@
                 "type": "null"
               }
             ],
-            "title": "Success Url"
+            "title": "Success Url",
+            "description": "用户完成结账后跳转的 URL。"
           },
           "cancel_url": {
             "anyOf": [
@@ -20433,28 +20761,33 @@
                 "type": "null"
               }
             ],
-            "title": "Cancel Url"
+            "title": "Cancel Url",
+            "description": "用户取消结账时跳转的 URL。"
           }
         },
         "type": "object",
         "required": [
           "kind"
         ],
-        "title": "CheckoutSessionRequest"
+        "title": "CheckoutSessionRequest",
+        "description": "为套餐订阅或钱包充值创建 Stripe Checkout（或开发模式）会话的请求体。"
       },
       "CheckoutSessionResponse": {
         "properties": {
           "session_id": {
             "type": "string",
-            "title": "Session Id"
+            "title": "Session Id",
+            "description": "结账会话标识。"
           },
           "checkout_url": {
             "type": "string",
-            "title": "Checkout Url"
+            "title": "Checkout Url",
+            "description": "引导用户跳转的托管结账页面 URL。"
           },
           "mode": {
             "type": "string",
-            "title": "Mode"
+            "title": "Mode",
+            "description": "结账会话模式（如 `stripe` 或 `dev`）。"
           },
           "kind": {
             "type": "string",
@@ -20491,7 +20824,8 @@
           "amount_cents",
           "metadata"
         ],
-        "title": "CheckoutSessionResponse"
+        "title": "CheckoutSessionResponse",
+        "description": "已创建的结账会话详情，包含跳转 URL 与模式。"
       },
       "CompactionSummaryInfo": {
         "properties": {
@@ -20504,7 +20838,8 @@
                 "type": "null"
               }
             ],
-            "title": "Event Id"
+            "title": "Event Id",
+            "description": "表示该上下文压缩摘要的 ADK 事件 ID。"
           },
           "start_timestamp": {
             "anyOf": [
@@ -20515,7 +20850,8 @@
                 "type": "null"
               }
             ],
-            "title": "Start Timestamp"
+            "title": "Start Timestamp",
+            "description": "被压缩事件范围开始的 Unix 时间戳。"
           },
           "end_timestamp": {
             "anyOf": [
@@ -20526,7 +20862,8 @@
                 "type": "null"
               }
             ],
-            "title": "End Timestamp"
+            "title": "End Timestamp",
+            "description": "被压缩事件范围结束的 Unix 时间戳。"
           },
           "timestamp": {
             "anyOf": [
@@ -20537,11 +20874,13 @@
                 "type": "null"
               }
             ],
-            "title": "Timestamp"
+            "title": "Timestamp",
+            "description": "事件时间戳（Unix 秒）。"
           }
         },
         "type": "object",
-        "title": "CompactionSummaryInfo"
+        "title": "CompactionSummaryInfo",
+        "description": "描述单次 ADK 上下文压缩事件的元数据。"
       },
       "Context": {
         "properties": {
@@ -20690,19 +21029,22 @@
           },
           "event_count": {
             "type": "integer",
-            "title": "Event Count"
+            "title": "Event Count",
+            "description": "当前活跃 ADK Session 已存储的事件总数。"
           },
           "compaction_count": {
             "type": "integer",
             "title": "Compaction Count",
-            "default": 0
+            "default": 0,
+            "description": "该会话已记录的上下文压缩事件总数。"
           },
           "compactions": {
             "items": {
               "$ref": "#/components/schemas/CompactionSummaryInfo"
             },
             "type": "array",
-            "title": "Compactions"
+            "title": "Compactions",
+            "description": "该会话的上下文压缩摘要列表。"
           }
         },
         "type": "object",
@@ -20714,7 +21056,8 @@
           "messages",
           "event_count"
         ],
-        "title": "ConversationStateResponse"
+        "title": "ConversationStateResponse",
+        "description": "会话的公开 ADK 状态、用户级状态、消息历史与上下文压缩摘要。"
       },
       "CreateAgentRequest": {
         "properties": {
@@ -20919,7 +21262,8 @@
         "required": [
           "name"
         ],
-        "title": "CreateApiKeyRequest"
+        "title": "CreateApiKeyRequest",
+        "description": "签发带 Scope 与可选过期时间的新 `sk-app-*` App API Key 的请求体。"
       },
       "CreateAppRequest": {
         "properties": {
@@ -20940,12 +21284,14 @@
           "service_external_sub": {
             "type": "string",
             "title": "Service External Sub",
-            "default": "app-service"
+            "default": "app-service",
+            "description": "App 默认服务用户的外部标识（默认 `app-service`）。"
           },
           "service_display_name": {
             "type": "string",
             "title": "Service Display Name",
-            "default": "App Service"
+            "default": "App Service",
+            "description": "App 默认服务用户的显示名称。"
           },
           "service_email": {
             "anyOf": [
@@ -20956,7 +21302,8 @@
                 "type": "null"
               }
             ],
-            "title": "Service Email"
+            "title": "Service Email",
+            "description": "App 默认服务用户的可选邮箱。"
           },
           "rpm_limit": {
             "type": "integer",
@@ -21152,7 +21499,8 @@
           "slug",
           "name"
         ],
-        "title": "CreatePlanRequest"
+        "title": "CreatePlanRequest",
+        "description": "超级管理员创建自定义 SaaS 计费套餐的请求体。"
       },
       "CreateRoutineRequest": {
         "properties": {
@@ -21311,7 +21659,8 @@
                 "type": "null"
               }
             ],
-            "title": "Forwarded Props"
+            "title": "Forwarded Props",
+            "description": "透传给工具、A2UI 协商及客户端 UI 的任意属性。"
           },
           "file_ids": {
             "items": {
@@ -21430,7 +21779,8 @@
           "external_sub",
           "display_name"
         ],
-        "title": "CreateUserRequest"
+        "title": "CreateUserRequest",
+        "description": "在当前 App 内显式创建终端用户的请求体。"
       },
       "CreateWebhookRequest": {
         "properties": {
@@ -21557,7 +21907,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "CredentialResponse"
+        "title": "CredentialResponse",
+        "description": "已存储的 App BYOK 凭据摘要，API Key 已脱敏。"
       },
       "DataSource": {
         "properties": {
@@ -21575,7 +21926,8 @@
           },
           "mimeType": {
             "type": "string",
-            "title": "Mimetype"
+            "title": "Mimetype",
+            "description": "多模态内容分片的 MIME 类型。"
           }
         },
         "additionalProperties": true,
@@ -21598,7 +21950,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -21633,7 +21986,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -21704,7 +22058,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "文档内容来源（URL、文件 ID 或内联 base64 数据）。"
           },
           "metadata": {
             "anyOf": [
@@ -21730,7 +22085,8 @@
           "eval_id": {
             "type": "string",
             "title": "Eval Id",
-            "default": "case_1"
+            "default": "case_1",
+            "description": "评估用例唯一标识。"
           },
           "user_query": {
             "anyOf": [
@@ -21741,7 +22097,8 @@
                 "type": "null"
               }
             ],
-            "title": "User Query"
+            "title": "User Query",
+            "description": "评估用例中的模拟用户提问。"
           },
           "expected_response": {
             "anyOf": [
@@ -21752,19 +22109,22 @@
                 "type": "null"
               }
             ],
-            "title": "Expected Response"
+            "title": "Expected Response",
+            "description": "用于参考比对评分的期望回复文本。"
           },
           "expected_tool_calls": {
             "items": {
               "$ref": "#/components/schemas/ExpectedToolCallSpec"
             },
             "type": "array",
-            "title": "Expected Tool Calls"
+            "title": "Expected Tool Calls",
+            "description": "用于轨迹评分的期望工具调用序列。"
           },
           "initial_state": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Initial State"
+            "title": "Initial State",
+            "description": "评估用例的可选初始会话状态字典。"
           },
           "initial_events": {
             "anyOf": [
@@ -21779,7 +22139,8 @@
                 "type": "null"
               }
             ],
-            "title": "Initial Events"
+            "title": "Initial Events",
+            "description": "运行评估用例前预加载的可选初始事件列表。"
           },
           "rubrics": {
             "items": {
@@ -21787,7 +22148,8 @@
               "type": "object"
             },
             "type": "array",
-            "title": "Rubrics"
+            "title": "Rubrics",
+            "description": "用于 LLM 评分器的可选评分细则列表。"
           },
           "conversation_scenario": {
             "anyOf": [
@@ -21799,17 +22161,20 @@
                 "type": "null"
               }
             ],
-            "title": "Conversation Scenario"
+            "title": "Conversation Scenario",
+            "description": "用于 ADK 评估的可选多轮模拟用户场景。"
           }
         },
         "type": "object",
-        "title": "EvalCaseInputSpec"
+        "title": "EvalCaseInputSpec",
+        "description": "单条评估测试用例，含用户输入、可选期望回复、工具调用与评分细则。"
       },
       "EvalMetricInputSpec": {
         "properties": {
           "metric_name": {
             "type": "string",
-            "title": "Metric Name"
+            "title": "Metric Name",
+            "description": "ADK 评估指标名称。"
           },
           "threshold": {
             "anyOf": [
@@ -21822,7 +22187,8 @@
                 "type": "null"
               }
             ],
-            "title": "Threshold"
+            "title": "Threshold",
+            "description": "指标判定通过所需的最低分值。"
           },
           "criterion": {
             "anyOf": [
@@ -21834,21 +22200,24 @@
                 "type": "null"
               }
             ],
-            "title": "Criterion"
+            "title": "Criterion",
+            "description": "可选的自定义评估标准定义。"
           }
         },
         "type": "object",
         "required": [
           "metric_name"
         ],
-        "title": "EvalMetricInputSpec"
+        "title": "EvalMetricInputSpec",
+        "description": "评估指标配置与可选通过阈值。"
       },
       "EvaluateAgentRequest": {
         "properties": {
           "eval_set_id": {
             "type": "string",
             "title": "Eval Set Id",
-            "default": "inline_eval_set"
+            "default": "inline_eval_set",
+            "description": "对相关评估用例分组的集合标识。"
           },
           "cases": {
             "items": {
@@ -21871,28 +22240,32 @@
                 "type": "null"
               }
             ],
-            "title": "Metrics"
+            "title": "Metrics",
+            "description": "需要计算的评估指标列表。"
           },
           "tool_trajectory_threshold": {
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Tool Trajectory Threshold",
-            "default": 1.0
+            "default": 1.0,
+            "description": "评估所需的最低工具轨迹匹配阈值。"
           },
           "num_runs": {
             "type": "integer",
             "maximum": 10.0,
             "minimum": 1.0,
             "title": "Num Runs",
-            "default": 1
+            "default": 1,
+            "description": "每条评估用例重复执行的推理次数。"
           },
           "parallelism": {
             "type": "integer",
             "maximum": 16.0,
             "minimum": 1.0,
             "title": "Parallelism",
-            "default": 4
+            "default": 4,
+            "description": "评估任务的最大并发度。"
           },
           "live_model_config": {
             "anyOf": [
@@ -21904,7 +22277,8 @@
                 "type": "null"
               }
             ],
-            "title": "Live Model Config"
+            "title": "Live Model Config",
+            "description": "用于语音评估运行的可选 Live BIDI 模型配置。"
           },
           "user_simulator_config": {
             "anyOf": [
@@ -21916,7 +22290,8 @@
                 "type": "null"
               }
             ],
-            "title": "User Simulator Config"
+            "title": "User Simulator Config",
+            "description": "用于多轮评估的可选 ADK 用户模拟器配置。"
           }
         },
         "type": "object",
@@ -21938,7 +22313,8 @@
           "create_if_missing": {
             "type": "boolean",
             "title": "Create If Missing",
-            "default": true
+            "default": true,
+            "description": "为 `true` 时，若 `external_sub` 不存在则自动创建终端用户。"
           },
           "display_name": {
             "anyOf": [
@@ -22114,14 +22490,16 @@
           "args": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Args"
+            "title": "Args",
+            "description": "期望的工具调用参数对象。"
           }
         },
         "type": "object",
         "required": [
           "name"
         ],
-        "title": "ExpectedToolCallSpec"
+        "title": "ExpectedToolCallSpec",
+        "description": "工具轨迹评估中期望的工具名称与参数。"
       },
       "FileMetadataResponse": {
         "properties": {
@@ -22160,7 +22538,8 @@
           },
           "sha256": {
             "type": "string",
-            "title": "Sha256"
+            "title": "Sha256",
+            "description": "已存储文件内容的十六进制 SHA-256 校验和。"
           },
           "storage_backend": {
             "type": "string",
@@ -22169,7 +22548,8 @@
           },
           "purpose": {
             "type": "string",
-            "title": "Purpose"
+            "title": "Purpose",
+            "description": "上传用途标签（如 `attachment` 或 `knowledge`）。"
           },
           "metadata": {
             "additionalProperties": true,
@@ -22198,7 +22578,8 @@
           "metadata",
           "created_at"
         ],
-        "title": "FileMetadataResponse"
+        "title": "FileMetadataResponse",
+        "description": "已存储文件的元数据，含大小、MIME 类型、SHA-256 校验和与存储后端。"
       },
       "FileSource": {
         "properties": {
@@ -22235,7 +22616,8 @@
                 "type": "null"
               }
             ],
-            "title": "Mimetype"
+            "title": "Mimetype",
+            "description": "多模态内容分片的 MIME 类型。"
           }
         },
         "additionalProperties": true,
@@ -22255,7 +22637,8 @@
           },
           "arguments": {
             "type": "string",
-            "title": "Arguments"
+            "title": "Arguments",
+            "description": "工具函数调用的 JSON 字符串参数。"
           }
         },
         "additionalProperties": true,
@@ -22271,11 +22654,13 @@
         "properties": {
           "key": {
             "type": "string",
-            "title": "Key"
+            "title": "Key",
+            "description": "配置项或分类的唯一键名。"
           },
           "label": {
             "type": "string",
-            "title": "Label"
+            "title": "Label",
+            "description": "可读显示标签。"
           },
           "description": {
             "type": "string",
@@ -22289,13 +22674,15 @@
           "label",
           "description"
         ],
-        "title": "GatewayCategoryInfo"
+        "title": "GatewayCategoryInfo",
+        "description": "用于对平台网关配置分组的分类描述。"
       },
       "GatewaySettingItemResponse": {
         "properties": {
           "key": {
             "type": "string",
-            "title": "Key"
+            "title": "Key",
+            "description": "配置项或分类的唯一键名。"
           },
           "category": {
             "type": "string",
@@ -22304,19 +22691,23 @@
           },
           "value_type": {
             "type": "string",
-            "title": "Value Type"
+            "title": "Value Type",
+            "description": "配置项期望的值类型（`string`、`int`、`float`、`bool` 或 `list`）。"
           },
           "is_secret": {
             "type": "boolean",
-            "title": "Is Secret"
+            "title": "Is Secret",
+            "description": "该配置项是否加密存储并在响应中脱敏。"
           },
           "env_var": {
             "type": "string",
-            "title": "Env Var"
+            "title": "Env Var",
+            "description": "对应的服务端环境变量名称。"
           },
           "label": {
             "type": "string",
-            "title": "Label"
+            "title": "Label",
+            "description": "可读显示标签。"
           },
           "description": {
             "type": "string",
@@ -22326,7 +22717,8 @@
           "required": {
             "type": "boolean",
             "title": "Required",
-            "default": false
+            "default": false,
+            "description": "网关正常运行是否必须配置该项。"
           },
           "value": {
             "title": "Value",
@@ -22334,7 +22726,8 @@
           },
           "is_configured": {
             "type": "boolean",
-            "title": "Is Configured"
+            "title": "Is Configured",
+            "description": "该配置项当前是否已设置非空值。"
           },
           "masked_value": {
             "anyOf": [
@@ -22345,7 +22738,8 @@
                 "type": "null"
               }
             ],
-            "title": "Masked Value"
+            "title": "Masked Value",
+            "description": "密钥类配置项的脱敏显示值。"
           },
           "secret_count": {
             "anyOf": [
@@ -22356,7 +22750,8 @@
                 "type": "null"
               }
             ],
-            "title": "Secret Count"
+            "title": "Secret Count",
+            "description": "已配置的密钥数量（用于多密钥配置项）。"
           },
           "source": {
             "type": "string",
@@ -22365,7 +22760,8 @@
               "env",
               "default"
             ],
-            "title": "Source"
+            "title": "Source",
+            "description": "当前生效值的来源（`db`、`env` 或 `default`）。"
           },
           "updated_at": {
             "anyOf": [
@@ -22391,7 +22787,8 @@
                 "type": "null"
               }
             ],
-            "title": "Allowed Values"
+            "title": "Allowed Values",
+            "description": "配置项受限时的可选枚举值列表。"
           },
           "min_value": {
             "anyOf": [
@@ -22402,7 +22799,8 @@
                 "type": "null"
               }
             ],
-            "title": "Min Value"
+            "title": "Min Value",
+            "description": "该配置项允许的最小数值。"
           },
           "max_value": {
             "anyOf": [
@@ -22413,7 +22811,8 @@
                 "type": "null"
               }
             ],
-            "title": "Max Value"
+            "title": "Max Value",
+            "description": "该配置项允许的最大数值。"
           }
         },
         "type": "object",
@@ -22428,7 +22827,8 @@
           "is_configured",
           "source"
         ],
-        "title": "GatewaySettingItemResponse"
+        "title": "GatewaySettingItemResponse",
+        "description": "单条平台网关配置项，含脱敏值与来源元数据。"
       },
       "HTTPValidationError": {
         "properties": {
@@ -22442,7 +22842,8 @@
           }
         },
         "type": "object",
-        "title": "HTTPValidationError"
+        "title": "HTTPValidationError",
+        "description": "FastAPI 在 `422 Unprocessable Entity` 时返回的标准参数校验错误信封。"
       },
       "ImagePart": {
         "properties": {
@@ -22485,7 +22886,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "图片内容来源（URL、文件 ID 或内联 base64 数据）。"
           },
           "metadata": {
             "anyOf": [
@@ -22511,11 +22913,13 @@
           "overwrite": {
             "type": "boolean",
             "title": "Overwrite",
-            "default": false
+            "default": false,
+            "description": "为 `true` 时使用环境变量值覆盖数据库中已有的网关配置。"
           }
         },
         "type": "object",
-        "title": "ImportEnvGatewaysRequest"
+        "title": "ImportEnvGatewaysRequest",
+        "description": "从服务器环境变量导入平台网关配置的选项。"
       },
       "ImportEnvGatewaysResponse": {
         "properties": {
@@ -22524,17 +22928,20 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Imported Keys"
+            "title": "Imported Keys",
+            "description": "从环境变量成功导入的网关配置键列表。"
           },
           "skipped_keys": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Skipped Keys"
+            "title": "Skipped Keys",
+            "description": "环境变量导入过程中跳过的网关配置键列表。"
           },
           "snapshot": {
-            "$ref": "#/components/schemas/PlatformGatewaySettingsResponse"
+            "$ref": "#/components/schemas/PlatformGatewaySettingsResponse",
+            "description": "导入完成后更新的平台网关配置快照。"
           }
         },
         "type": "object",
@@ -22543,7 +22950,8 @@
           "skipped_keys",
           "snapshot"
         ],
-        "title": "ImportEnvGatewaysResponse"
+        "title": "ImportEnvGatewaysResponse",
+        "description": "列出已导入与已跳过网关配置键的结果摘要。"
       },
       "IngestDocumentRequest": {
         "properties": {
@@ -22656,7 +23064,8 @@
           }
         },
         "type": "object",
-        "title": "IssueTokenRequest"
+        "title": "IssueTokenRequest",
+        "description": "签发运行时 JWT 时的可选有效期覆盖参数。"
       },
       "KnowledgeBaseResponse": {
         "properties": {
@@ -22759,7 +23168,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "KnowledgeBaseResponse"
+        "title": "KnowledgeBaseResponse",
+        "description": "知识库元数据、默认分块配置与向量化设置。"
       },
       "KnowledgeChunkResponse": {
         "properties": {
@@ -22778,12 +23188,14 @@
           "knowledge_base_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Knowledge Base Id"
+            "title": "Knowledge Base Id",
+            "description": "所属知识库标识。"
           },
           "document_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Document Id"
+            "title": "Document Id",
+            "description": "所属知识文档标识。"
           },
           "chunk_index": {
             "type": "integer",
@@ -22797,7 +23209,8 @@
           },
           "token_estimate": {
             "type": "integer",
-            "title": "Token Estimate"
+            "title": "Token Estimate",
+            "description": "分块文本的估算 Token 数。"
           },
           "metadata": {
             "additionalProperties": true,
@@ -22824,7 +23237,8 @@
           "metadata",
           "created_at"
         ],
-        "title": "KnowledgeChunkResponse"
+        "title": "KnowledgeChunkResponse",
+        "description": "单条知识库分块记录，含文本、序号、Token 估算与元数据。"
       },
       "KnowledgeDocumentResponse": {
         "properties": {
@@ -22843,7 +23257,8 @@
           "knowledge_base_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Knowledge Base Id"
+            "title": "Knowledge Base Id",
+            "description": "所属知识库标识。"
           },
           "title": {
             "type": "string",
@@ -22878,7 +23293,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner User Id"
+            "title": "Owner User Id",
+            "description": "上传该文档的终端用户 ID（用于 `user_private` 可见性控制）。"
           },
           "visibility": {
             "type": "string",
@@ -22945,7 +23361,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Kb Ids"
+            "title": "Kb Ids",
+            "description": "要检索的知识库 ID 列表；传 `[\"*\"]` 表示检索全部可访问知识库。"
           },
           "query": {
             "type": "string",
@@ -23022,7 +23439,8 @@
           "synthesize_answer": {
             "type": "boolean",
             "title": "Synthesize Answer",
-            "default": false
+            "default": false,
+            "description": "为 `true` 时基于检索分块生成带引用的综合回答。"
           },
           "rerank": {
             "type": "boolean",
@@ -23035,7 +23453,8 @@
         "required": [
           "query"
         ],
-        "title": "KnowledgeMultiSearchRequest"
+        "title": "KnowledgeMultiSearchRequest",
+        "description": "跨多个知识库的混合检索请求，可选生成带引用回答。"
       },
       "KnowledgeMultiSearchResponse": {
         "properties": {
@@ -23050,7 +23469,8 @@
           },
           "count": {
             "type": "integer",
-            "title": "Count"
+            "title": "Count",
+            "description": "返回的条目总数。"
           },
           "answer": {
             "anyOf": [
@@ -23061,7 +23481,8 @@
                 "type": "null"
               }
             ],
-            "title": "Answer"
+            "title": "Answer",
+            "description": "启用综合回答时基于检索分块生成的答案文本。"
           },
           "citations": {
             "items": {
@@ -23069,12 +23490,14 @@
               "type": "object"
             },
             "type": "array",
-            "title": "Citations"
+            "title": "Citations",
+            "description": "支撑综合回答的来源分块引用列表。"
           },
           "synthesized": {
             "type": "boolean",
             "title": "Synthesized",
-            "default": false
+            "default": false,
+            "description": "响应中包含 LLM 生成的综合回答时为 true。"
           }
         },
         "type": "object",
@@ -23082,13 +23505,15 @@
           "results",
           "count"
         ],
-        "title": "KnowledgeMultiSearchResponse"
+        "title": "KnowledgeMultiSearchResponse",
+        "description": "跨知识库合并后的检索结果，可选包含综合回答与引用。"
       },
       "KnowledgeReindexResponse": {
         "properties": {
           "knowledge_base_id": {
             "type": "string",
-            "title": "Knowledge Base Id"
+            "title": "Knowledge Base Id",
+            "description": "所属知识库标识。"
           },
           "queued_documents": {
             "type": "integer",
@@ -23100,7 +23525,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Document Ids"
+            "title": "Document Ids",
+            "description": "本次操作涉及的文档标识列表。"
           },
           "async_ingest": {
             "type": "boolean",
@@ -23115,7 +23541,8 @@
           "document_ids",
           "async_ingest"
         ],
-        "title": "KnowledgeReindexResponse"
+        "title": "KnowledgeReindexResponse",
+        "description": "重建索引操作中已入队或已处理的文档摘要。"
       },
       "KnowledgeSearchRequest": {
         "properties": {
@@ -23215,7 +23642,8 @@
           },
           "entry_type": {
             "type": "string",
-            "title": "Entry Type"
+            "title": "Entry Type",
+            "description": "流水类型（如 `topup`、`charge`、`refund` 或 `adjustment`）。"
           },
           "amount_micros": {
             "type": "integer",
@@ -23224,7 +23652,8 @@
           },
           "balance_after_micros": {
             "type": "integer",
-            "title": "Balance After Micros"
+            "title": "Balance After Micros",
+            "description": "本条流水记账后的钱包余额（微单位）。"
           },
           "reference_type": {
             "anyOf": [
@@ -23235,7 +23664,8 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Type"
+            "title": "Reference Type",
+            "description": "本条流水所关联业务实体的类型。"
           },
           "reference_id": {
             "anyOf": [
@@ -23246,7 +23676,8 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Id"
+            "title": "Reference Id",
+            "description": "用于对账的可选外部业务关联 ID。"
           },
           "description": {
             "anyOf": [
@@ -23278,7 +23709,8 @@
           "description",
           "created_at"
         ],
-        "title": "LedgerEntryResponse"
+        "title": "LedgerEntryResponse",
+        "description": "单条 App 钱包流水记录（充值、调整或 Run 扣费）。"
       },
       "MemoryItemResponse": {
         "properties": {
@@ -23397,7 +23829,8 @@
             "type": "array",
             "maxItems": 50,
             "minItems": 2,
-            "title": "Memory Ids"
+            "title": "Memory Ids",
+            "description": "要合并的已有记忆标识列表。"
           },
           "merged_content": {
             "anyOf": [
@@ -23410,7 +23843,8 @@
                 "type": "null"
               }
             ],
-            "title": "Merged Content"
+            "title": "Merged Content",
+            "description": "可选的合并后正文，用于覆盖自动合并文本。"
           },
           "category": {
             "anyOf": [
@@ -23444,24 +23878,28 @@
         "required": [
           "memory_ids"
         ],
-        "title": "MergeMemoriesRequest"
+        "title": "MergeMemoriesRequest",
+        "description": "将多条用户记忆合并为一条去重记录的请求体。"
       },
       "ModelCatalogResponse": {
         "properties": {
           "default_provider": {
             "type": "string",
-            "title": "Default Provider"
+            "title": "Default Provider",
+            "description": "未显式指定时使用的默认模型供应商。"
           },
           "default_model": {
             "type": "string",
-            "title": "Default Model"
+            "title": "Default Model",
+            "description": "未显式指定时使用的默认模型名称。"
           },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/ModelProviderInfo"
             },
             "type": "array",
-            "title": "Providers"
+            "title": "Providers",
+            "description": "可用模型供应商及其能力列表。"
           }
         },
         "type": "object",
@@ -23470,7 +23908,8 @@
           "default_model",
           "providers"
         ],
-        "title": "ModelCatalogResponse"
+        "title": "ModelCatalogResponse",
+        "description": "可用模型供应商列表以及当前 App 的默认供应商与模型。"
       },
       "ModelProviderInfo": {
         "properties": {
@@ -23489,30 +23928,36 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Models"
+            "title": "Models",
+            "description": "该供应商提供的模型列表。"
           },
           "platform_configured": {
             "type": "boolean",
-            "title": "Platform Configured"
+            "title": "Platform Configured",
+            "description": "平台是否已为该供应商配置默认凭据。"
           },
           "byok_configured": {
             "type": "boolean",
-            "title": "Byok Configured"
+            "title": "Byok Configured",
+            "description": "App 是否已为该供应商配置自有 BYOK 凭据。"
           },
           "byok_allowed_models": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Byok Allowed Models"
+            "title": "Byok Allowed Models",
+            "description": "App 在该供应商 BYOK 凭据上配置的模型白名单。"
           },
           "supports_byok": {
             "type": "boolean",
-            "title": "Supports Byok"
+            "title": "Supports Byok",
+            "description": "该供应商是否支持 App 自带 BYOK 凭据。"
           },
           "supports_live_bidi": {
             "type": "boolean",
-            "title": "Supports Live Bidi"
+            "title": "Supports Live Bidi",
+            "description": "该供应商是否支持 Live BIDI 实时双工语音流。"
           }
         },
         "type": "object",
@@ -23526,7 +23971,8 @@
           "supports_byok",
           "supports_live_bidi"
         ],
-        "title": "ModelProviderInfo"
+        "title": "ModelProviderInfo",
+        "description": "模型供应商可用性、支持模型列表、BYOK 状态与 Live BIDI 支持情况。"
       },
       "OptimizeAgentRequest": {
         "properties": {
@@ -23539,7 +23985,8 @@
           "eval_set_id": {
             "type": "string",
             "title": "Eval Set Id",
-            "default": "opt_eval_set"
+            "default": "opt_eval_set",
+            "description": "对相关评估用例分组的集合标识。"
           },
           "cases": {
             "items": {
@@ -23547,7 +23994,8 @@
             },
             "type": "array",
             "minItems": 1,
-            "title": "Cases"
+            "title": "Cases",
+            "description": "评估或优化测试用例列表。"
           },
           "metrics": {
             "anyOf": [
@@ -23561,7 +24009,8 @@
                 "type": "null"
               }
             ],
-            "title": "Metrics"
+            "title": "Metrics",
+            "description": "需要计算的评估指标列表。"
           },
           "param_grid": {
             "anyOf": [
@@ -23576,7 +24025,8 @@
                 "type": "null"
               }
             ],
-            "title": "Param Grid"
+            "title": "Param Grid",
+            "description": "`GridSearchAgentOptimizer` 的参数搜索空间。"
           },
           "optimizer_model": {
             "anyOf": [
@@ -23587,28 +24037,32 @@
                 "type": "null"
               }
             ],
-            "title": "Optimizer Model"
+            "title": "Optimizer Model",
+            "description": "提示词优化器使用的模型标识。"
           },
           "num_iterations": {
             "type": "integer",
             "maximum": 20.0,
             "minimum": 1.0,
             "title": "Num Iterations",
-            "default": 3
+            "default": 3,
+            "description": "执行的优化迭代轮数。"
           },
           "batch_size": {
             "type": "integer",
             "maximum": 50.0,
             "minimum": 1.0,
             "title": "Batch Size",
-            "default": 5
+            "default": 5,
+            "description": "优化器每批次评估的用例数量。"
           },
           "max_concurrent_candidates": {
             "type": "integer",
             "maximum": 16.0,
             "minimum": 1.0,
             "title": "Max Concurrent Candidates",
-            "default": 4
+            "default": 4,
+            "description": "优化器允许并发评估的最大候选数。"
           },
           "scheduler": {
             "anyOf": [
@@ -23623,7 +24077,8 @@
                 "type": "null"
               }
             ],
-            "title": "Scheduler"
+            "title": "Scheduler",
+            "description": "优化任务调度策略。"
           },
           "seed": {
             "anyOf": [
@@ -23634,7 +24089,8 @@
                 "type": "null"
               }
             ],
-            "title": "Seed"
+            "title": "Seed",
+            "description": "用于可复现优化的可选随机种子。"
           }
         },
         "type": "object",
@@ -23666,7 +24122,8 @@
           "token",
           "new_password"
         ],
-        "title": "PasswordResetConfirmRequest"
+        "title": "PasswordResetConfirmRequest",
+        "description": "使用有效重置令牌完成平台密码重置的请求体。"
       },
       "PasswordResetRequestBody": {
         "properties": {
@@ -23682,7 +24139,8 @@
         "required": [
           "email"
         ],
-        "title": "PasswordResetRequestBody"
+        "title": "PasswordResetRequestBody",
+        "description": "通过邮箱发起平台密码重置流程的请求体。"
       },
       "PasswordResetRequestResponse": {
         "properties": {
@@ -23706,7 +24164,8 @@
           }
         },
         "type": "object",
-        "title": "PasswordResetRequestResponse"
+        "title": "PasswordResetRequestResponse",
+        "description": "密码重置发起响应（非生产环境可能直接返回 `reset_token`）。"
       },
       "PlanResponse": {
         "properties": {
@@ -23801,7 +24260,8 @@
           "features",
           "is_active"
         ],
-        "title": "PlanResponse"
+        "title": "PlanResponse",
+        "description": "SaaS 计费套餐定义，含价格、月度积分、配额与功能开关。"
       },
       "PlatformAdminUserItemResponse": {
         "properties": {
@@ -23852,7 +24312,8 @@
           "apps_count": {
             "type": "integer",
             "title": "Apps Count",
-            "default": 0
+            "default": 0,
+            "description": "该平台用户拥有的未删除 App 数量。"
           }
         },
         "type": "object",
@@ -23865,7 +24326,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "PlatformAdminUserItemResponse"
+        "title": "PlatformAdminUserItemResponse",
+        "description": "向超级管理员返回的平台用户摘要，包含名下 App 数量。"
       },
       "PlatformAuthTokenResponse": {
         "properties": {
@@ -23891,7 +24353,8 @@
             "description": "签发令牌的有效期（秒）。"
           },
           "user": {
-            "$ref": "#/components/schemas/PlatformUserResponse"
+            "$ref": "#/components/schemas/PlatformUserResponse",
+            "description": "当前登录的平台开发者资料。"
           },
           "verification_token": {
             "anyOf": [
@@ -23928,14 +24391,16 @@
               "$ref": "#/components/schemas/GatewayCategoryInfo"
             },
             "type": "array",
-            "title": "Categories"
+            "title": "Categories",
+            "description": "网关配置分类描述列表。"
           },
           "items": {
             "items": {
               "$ref": "#/components/schemas/GatewaySettingItemResponse"
             },
             "type": "array",
-            "title": "Items"
+            "title": "Items",
+            "description": "配置项列表。"
           },
           "synced_media_bindings": {
             "anyOf": [
@@ -23946,7 +24411,8 @@
                 "type": "null"
               }
             ],
-            "title": "Synced Media Bindings"
+            "title": "Synced Media Bindings",
+            "description": "网关重载期间更新的全局媒体绑定数量。"
           }
         },
         "type": "object",
@@ -23955,7 +24421,8 @@
           "categories",
           "items"
         ],
-        "title": "PlatformGatewaySettingsResponse"
+        "title": "PlatformGatewaySettingsResponse",
+        "description": "按分类汇总的平台内置网关配置快照。"
       },
       "PlatformLoginRequest": {
         "properties": {
@@ -23979,7 +24446,8 @@
           "email",
           "password"
         ],
-        "title": "PlatformLoginRequest"
+        "title": "PlatformLoginRequest",
+        "description": "平台开发者登录凭据。"
       },
       "PlatformLogoutRequest": {
         "properties": {
@@ -24004,7 +24472,8 @@
           }
         },
         "type": "object",
-        "title": "PlatformLogoutRequest"
+        "title": "PlatformLogoutRequest",
+        "description": "平台开发者退出时的可选 Refresh Token 与全量吊销标记。"
       },
       "PlatformRefreshRequest": {
         "properties": {
@@ -24020,7 +24489,8 @@
         "required": [
           "refresh_token"
         ],
-        "title": "PlatformRefreshRequest"
+        "title": "PlatformRefreshRequest",
+        "description": "用于轮换平台令牌对的 Refresh Token 请求体。"
       },
       "PlatformRegisterRequest": {
         "properties": {
@@ -24052,7 +24522,8 @@
           "password",
           "display_name"
         ],
-        "title": "PlatformRegisterRequest"
+        "title": "PlatformRegisterRequest",
+        "description": "注册新平台开发者账号的请求体。"
       },
       "PlatformUserResponse": {
         "properties": {
@@ -24111,7 +24582,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "PlatformUserResponse"
+        "title": "PlatformUserResponse",
+        "description": "平台开发者账号资料，含角色与邮箱验证状态。"
       },
       "PlatformUserRole": {
         "type": "string",
@@ -24119,7 +24591,8 @@
           "developer",
           "superadmin"
         ],
-        "title": "PlatformUserRole"
+        "title": "PlatformUserRole",
+        "description": "平台账号角色：`developer` 或 `superadmin`。"
       },
       "PlatformUserStatus": {
         "type": "string",
@@ -24127,7 +24600,8 @@
           "active",
           "disabled"
         ],
-        "title": "PlatformUserStatus"
+        "title": "PlatformUserStatus",
+        "description": "平台账号状态：`active` 或 `disabled`。"
       },
       "ProbeCredentialRequest": {
         "properties": {
@@ -24175,7 +24649,8 @@
         "required": [
           "provider"
         ],
-        "title": "ProbeCredentialRequest"
+        "title": "ProbeCredentialRequest",
+        "description": "测试自定义模型网关凭据连通性的请求体。"
       },
       "ProbeCredentialResponse": {
         "properties": {
@@ -24203,7 +24678,8 @@
           },
           "probe_url": {
             "type": "string",
-            "title": "Probe Url"
+            "title": "Probe Url",
+            "description": "执行连通性探测的上游接口 URL。"
           },
           "status_code": {
             "anyOf": [
@@ -24214,7 +24690,8 @@
                 "type": "null"
               }
             ],
-            "title": "Status Code"
+            "title": "Status Code",
+            "description": "被探测上游端点返回的 HTTP 状态码。"
           },
           "latency_ms": {
             "type": "integer",
@@ -24226,7 +24703,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Discovered Models"
+            "title": "Discovered Models",
+            "description": "网关探测过程中发现的模型 ID 列表。"
           },
           "error_type": {
             "anyOf": [
@@ -24237,7 +24715,8 @@
                 "type": "null"
               }
             ],
-            "title": "Error Type"
+            "title": "Error Type",
+            "description": "探测返回的机器可读错误分类。"
           },
           "error": {
             "anyOf": [
@@ -24259,7 +24738,8 @@
           "probe_url",
           "latency_ms"
         ],
-        "title": "ProbeCredentialResponse"
+        "title": "ProbeCredentialResponse",
+        "description": "模型网关连通性探测结果与发现的模型 ID 列表。"
       },
       "ProbeMediaGatewayRequest": {
         "properties": {
@@ -24273,7 +24753,8 @@
                 "type": "null"
               }
             ],
-            "title": "Credential Provider"
+            "title": "Credential Provider",
+            "description": "用于认证网关请求的 BYOK 凭据供应商键。"
           },
           "api_base": {
             "anyOf": [
@@ -24312,7 +24793,8 @@
           }
         },
         "type": "object",
-        "title": "ProbeMediaGatewayRequest"
+        "title": "ProbeMediaGatewayRequest",
+        "description": "媒体网关零成本连通性与协议族探测请求体。"
       },
       "ProbePlatformGatewayRequest": {
         "properties": {
@@ -24382,7 +24864,8 @@
         "required": [
           "target"
         ],
-        "title": "ProbePlatformGatewayRequest"
+        "title": "ProbePlatformGatewayRequest",
+        "description": "探测平台内置网关目标连通性的请求体。"
       },
       "ProbePlatformGatewayResponse": {
         "properties": {
@@ -24410,7 +24893,8 @@
           },
           "probe_url": {
             "type": "string",
-            "title": "Probe Url"
+            "title": "Probe Url",
+            "description": "执行连通性探测的上游接口 URL。"
           },
           "status_code": {
             "anyOf": [
@@ -24421,7 +24905,8 @@
                 "type": "null"
               }
             ],
-            "title": "Status Code"
+            "title": "Status Code",
+            "description": "被探测上游端点返回的 HTTP 状态码。"
           },
           "latency_ms": {
             "type": "integer",
@@ -24433,7 +24918,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Discovered Models"
+            "title": "Discovered Models",
+            "description": "网关探测过程中发现的模型 ID 列表。"
           },
           "error_type": {
             "anyOf": [
@@ -24444,7 +24930,8 @@
                 "type": "null"
               }
             ],
-            "title": "Error Type"
+            "title": "Error Type",
+            "description": "探测返回的机器可读错误分类。"
           },
           "error": {
             "anyOf": [
@@ -24466,7 +24953,8 @@
           "probe_url",
           "latency_ms"
         ],
-        "title": "ProbePlatformGatewayResponse"
+        "title": "ProbePlatformGatewayResponse",
+        "description": "平台网关连通性探测结果与发现的模型列表。"
       },
       "ReasoningMessage": {
         "properties": {
@@ -24479,7 +24967,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -24507,7 +24996,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -24550,7 +25040,8 @@
           }
         },
         "type": "object",
-        "title": "RenewSandboxRequest"
+        "title": "RenewSandboxRequest",
+        "description": "续期沙箱时指定新 TTL（秒）的请求体。"
       },
       "RestGenerateImageRequest": {
         "properties": {
@@ -24721,7 +25212,8 @@
                 "type": "null"
               }
             ],
-            "title": "First Frame Version"
+            "title": "First Frame Version",
+            "description": "`first_frame_artifact` 的可选版本号。"
           },
           "last_frame_artifact": {
             "anyOf": [
@@ -24732,7 +25224,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Frame Artifact"
+            "title": "Last Frame Artifact",
+            "description": "用作视频尾帧的会话 Artifact 文件名。"
           },
           "last_frame_version": {
             "anyOf": [
@@ -24743,7 +25236,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Frame Version"
+            "title": "Last Frame Version",
+            "description": "`last_frame_artifact` 的可选版本号。"
           },
           "conversation_id": {
             "anyOf": [
@@ -24770,7 +25264,8 @@
         "properties": {
           "interruptId": {
             "type": "string",
-            "title": "Interruptid"
+            "title": "Interruptid",
+            "description": "要恢复的 AG-UI 中断标识。"
           },
           "status": {
             "type": "string",
@@ -24874,14 +25369,16 @@
           "rewind_before_invocation_id": {
             "type": "string",
             "minLength": 1,
-            "title": "Rewind Before Invocation Id"
+            "title": "Rewind Before Invocation Id",
+            "description": "会话状态与 Artifact 将恢复到该 ADK 调用标识之前。"
           }
         },
         "type": "object",
         "required": [
           "rewind_before_invocation_id"
         ],
-        "title": "RewindConversationRequest"
+        "title": "RewindConversationRequest",
+        "description": "回滚会话 ADK Session 状态与 Artifact 的目标调用标识。"
       },
       "RotateApiKeyRequest": {
         "properties": {
@@ -24900,7 +25397,8 @@
           }
         },
         "type": "object",
-        "title": "RotateApiKeyRequest"
+        "title": "RotateApiKeyRequest",
+        "description": "轮换 App API Key 时的可选过期时间参数。"
       },
       "RoutineResponse": {
         "properties": {
@@ -25028,7 +25526,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Run Id"
+            "title": "Last Run Id",
+            "description": "该定时任务最近一次触发的 Run 标识。"
           },
           "last_status": {
             "anyOf": [
@@ -25039,7 +25538,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status"
+            "title": "Last Status",
+            "description": "最近一次定时任务执行的状态。"
           },
           "last_error": {
             "anyOf": [
@@ -25095,7 +25595,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "RoutineResponse"
+        "title": "RoutineResponse",
+        "description": "Cron 定时任务定义、调度计划与最近执行状态。"
       },
       "RunAgentInput": {
         "properties": {
@@ -25118,7 +25619,8 @@
                 "type": "null"
               }
             ],
-            "title": "Protocolversion"
+            "title": "Protocolversion",
+            "description": "客户端声明的 AG-UI 协议版本。"
           },
           "parentRunId": {
             "anyOf": [
@@ -25129,7 +25631,8 @@
                 "type": "null"
               }
             ],
-            "title": "Parentrunid"
+            "title": "Parentrunid",
+            "description": "可选的客户端父 AG-UI Run 标识。"
           },
           "state": {
             "anyOf": [
@@ -25321,7 +25824,8 @@
                 "type": "null"
               }
             ],
-            "title": "Adk Invocation Id"
+            "title": "Adk Invocation Id",
+            "description": "用于会话回滚与崩溃恢复检查点的 ADK 调用标识。"
           },
           "idempotency_key": {
             "anyOf": [
@@ -25471,7 +25975,8 @@
           "completed",
           "failed"
         ],
-        "title": "RunStatus"
+        "title": "RunStatus",
+        "description": "Run 生命周期状态枚举：`queued`、`running`、`paused`、`cancelling`、`cancelled`、`completed` 或 `failed`。"
       },
       "RuntimeLogoutRequest": {
         "properties": {
@@ -25496,7 +26001,8 @@
           }
         },
         "type": "object",
-        "title": "RuntimeLogoutRequest"
+        "title": "RuntimeLogoutRequest",
+        "description": "终端用户退出时的可选 Refresh Token 与全量吊销标记。"
       },
       "RuntimeRefreshRequest": {
         "properties": {
@@ -25526,7 +26032,8 @@
         "required": [
           "refresh_token"
         ],
-        "title": "RuntimeRefreshRequest"
+        "title": "RuntimeRefreshRequest",
+        "description": "用于轮换终端用户运行时令牌对的 Refresh Token 请求体。"
       },
       "SandboxAuditLogResponse": {
         "properties": {
@@ -25552,24 +26059,29 @@
                 "type": "null"
               }
             ],
-            "title": "Actor User Id"
+            "title": "Actor User Id",
+            "description": "发起该操作的用户标识。"
           },
           "action": {
             "type": "string",
-            "title": "Action"
+            "title": "Action",
+            "description": "沙箱审计操作名称（如 `exec` 或 `close`）。"
           },
           "resource_type": {
             "type": "string",
-            "title": "Resource Type"
+            "title": "Resource Type",
+            "description": "受影响资源的类型。"
           },
           "resource_id": {
             "type": "string",
-            "title": "Resource Id"
+            "title": "Resource Id",
+            "description": "受影响资源的标识。"
           },
           "details": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Details"
+            "title": "Details",
+            "description": "结构化审计事件详情（敏感信息已脱敏）。"
           },
           "created_at": {
             "type": "string",
@@ -25589,7 +26101,8 @@
           "details",
           "created_at"
         ],
-        "title": "SandboxAuditLogResponse"
+        "title": "SandboxAuditLogResponse",
+        "description": "托管沙箱内记录的脱敏命令审计条目。"
       },
       "SandboxResponse": {
         "properties": {
@@ -25649,7 +26162,8 @@
           },
           "env_key": {
             "type": "string",
-            "title": "Env Key"
+            "title": "Env Key",
+            "description": "与沙箱关联的环境配置键。"
           },
           "backend_type": {
             "type": "string",
@@ -25665,7 +26179,8 @@
                 "type": "null"
               }
             ],
-            "title": "External Sandbox Id"
+            "title": "External Sandbox Id",
+            "description": "上游供应商侧的沙箱实例标识。"
           },
           "image": {
             "anyOf": [
@@ -25676,7 +26191,8 @@
                 "type": "null"
               }
             ],
-            "title": "Image"
+            "title": "Image",
+            "description": "容器或沙箱镜像标识。"
           },
           "working_dir": {
             "type": "string",
@@ -25719,7 +26235,8 @@
           },
           "recovery_count": {
             "type": "integer",
-            "title": "Recovery Count"
+            "title": "Recovery Count",
+            "description": "该沙箱被自动恢复的次数。"
           },
           "last_error": {
             "anyOf": [
@@ -25743,7 +26260,8 @@
                 "type": "null"
               }
             ],
-            "title": "Closed At"
+            "title": "Closed At",
+            "description": "沙箱关闭时间（ISO 8601）。"
           },
           "created_at": {
             "type": "string",
@@ -25844,14 +26362,16 @@
                 "type": "null"
               }
             ],
-            "title": "Custom Metadata"
+            "title": "Custom Metadata",
+            "description": "附加到 Artifact 的自定义 JSON 元数据。"
           }
         },
         "type": "object",
         "required": [
           "filename"
         ],
-        "title": "SaveArtifactRequest"
+        "title": "SaveArtifactRequest",
+        "description": "在会话或用户作用域保存带版本文本或二进制 Artifact 的请求体。"
       },
       "SearchMemoryRequest": {
         "properties": {
@@ -25923,7 +26443,8 @@
         "required": [
           "plan_slug"
         ],
-        "title": "SubscribeRequest"
+        "title": "SubscribeRequest",
+        "description": "为 App 订阅或切换计费套餐的请求体。"
       },
       "SubscriptionResponse": {
         "properties": {
@@ -25940,7 +26461,8 @@
             "description": "所属 App 的标识。"
           },
           "plan": {
-            "$ref": "#/components/schemas/PlanResponse"
+            "$ref": "#/components/schemas/PlanResponse",
+            "description": "已订阅计费套餐的详情。"
           },
           "status": {
             "type": "string",
@@ -25950,12 +26472,14 @@
           "current_period_start": {
             "type": "string",
             "format": "date-time",
-            "title": "Current Period Start"
+            "title": "Current Period Start",
+            "description": "当前计费周期开始时间（ISO 8601）。"
           },
           "current_period_end": {
             "type": "string",
             "format": "date-time",
-            "title": "Current Period End"
+            "title": "Current Period End",
+            "description": "当前计费周期结束时间（ISO 8601）。"
           }
         },
         "type": "object",
@@ -25967,7 +26491,8 @@
           "current_period_start",
           "current_period_end"
         ],
-        "title": "SubscriptionResponse"
+        "title": "SubscriptionResponse",
+        "description": "当前 App 订阅记录，含生效套餐与计费周期。"
       },
       "SyncOpenAIModelsRequest": {
         "properties": {
@@ -25998,17 +26523,20 @@
           "register_missing": {
             "type": "boolean",
             "title": "Register Missing",
-            "default": false
+            "default": false,
+            "description": "为 `true` 时自动为新发现的模型创建目录项。"
           },
           "default_credits_per_image": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Default Credits Per Image",
-            "default": 10
+            "default": 10,
+            "description": "自动注册新发现模型时的默认每张图片积分单价。"
           }
         },
         "type": "object",
-        "title": "SyncOpenAIModelsRequest"
+        "title": "SyncOpenAIModelsRequest",
+        "description": "从 OpenAI 兼容网关同步图片模型到平台目录的请求体。"
       },
       "SystemMessage": {
         "properties": {
@@ -26021,7 +26549,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -26056,7 +26585,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -26109,7 +26639,8 @@
           },
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "description": "消息分片的纯文本内容。"
           },
           "metadata": {
             "anyOf": [
@@ -26149,7 +26680,8 @@
                 "type": "null"
               }
             ],
-            "title": "Parameters"
+            "title": "Parameters",
+            "description": "描述客户端工具参数的 JSON Schema。"
           },
           "metadata": {
             "anyOf": [
@@ -26189,7 +26721,8 @@
             "description": "资源或事件类型。"
           },
           "function": {
-            "$ref": "#/components/schemas/FunctionCall"
+            "$ref": "#/components/schemas/FunctionCall",
+            "description": "函数调用描述符（含 `name` 与 JSON `arguments`）。"
           },
           "encryptedValue": {
             "anyOf": [
@@ -26200,7 +26733,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -26236,7 +26770,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -26293,7 +26828,8 @@
           },
           "toolCallId": {
             "type": "string",
-            "title": "Toolcallid"
+            "title": "Toolcallid",
+            "description": "产生该工具结果消息的工具调用标识。"
           },
           "error": {
             "anyOf": [
@@ -26316,7 +26852,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -26420,7 +26957,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "ToolResponse"
+        "title": "ToolResponse",
+        "description": "已注册的 App 工具定义（内置、MCP Server、OpenAPI 或 Skill）。"
       },
       "TopupUserCreditsRequest": {
         "properties": {
@@ -26466,7 +27004,8 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Id"
+            "title": "Reference Id",
+            "description": "用于对账的可选外部业务关联 ID。"
           },
           "deduct_from_app_wallet": {
             "anyOf": [
@@ -26485,7 +27024,8 @@
         "required": [
           "amount_credits"
         ],
-        "title": "TopupUserCreditsRequest"
+        "title": "TopupUserCreditsRequest",
+        "description": "为终端用户积分钱包充值的请求体，支持幂等键与可选扣除 App 钱包。"
       },
       "TopupWalletRequest": {
         "properties": {
@@ -26508,7 +27048,8 @@
         "required": [
           "amount_micros"
         ],
-        "title": "TopupWalletRequest"
+        "title": "TopupWalletRequest",
+        "description": "以微单位为 App 钱包充值的请求体。"
       },
       "TriggerAgentRequest": {
         "properties": {
@@ -26517,7 +27058,8 @@
             "maxLength": 128,
             "minLength": 1,
             "title": "Event Type",
-            "default": "event"
+            "default": "event",
+            "description": "事件类型名称（如 `run.completed` 或 `expense.submitted`）。"
           },
           "event_id": {
             "anyOf": [
@@ -26529,7 +27071,8 @@
                 "type": "null"
               }
             ],
-            "title": "Event Id"
+            "title": "Event Id",
+            "description": "可选的调用方事件 ID，用于在创建会话前执行幂等去重。"
           },
           "source": {
             "anyOf": [
@@ -26541,7 +27084,8 @@
                 "type": "null"
               }
             ],
-            "title": "Source"
+            "title": "Source",
+            "description": "产生该环境事件的来源系统或应用（如 `finance-app`）。"
           },
           "message": {
             "anyOf": [
@@ -26613,7 +27157,8 @@
                 "type": "null"
               }
             ],
-            "title": "File Ids"
+            "title": "File Ids",
+            "description": "作为多模态上下文附加的已上传文件 ID 列表。"
           },
           "headless": {
             "type": "boolean",
@@ -26880,11 +27425,13 @@
                 "type": "null"
               }
             ],
-            "title": "Settings"
+            "title": "Settings",
+            "description": "App 级设置对象（如 OIDC、媒体策略或 Live 配额覆盖）。"
           }
         },
         "type": "object",
-        "title": "UpdateAppRequest"
+        "title": "UpdateAppRequest",
+        "description": "局部更新 App 名称、状态、配额或设置。"
       },
       "UpdateConversationRequest": {
         "properties": {
@@ -26933,7 +27480,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateConversationRequest"
+        "title": "UpdateConversationRequest",
+        "description": "局部更新会话标题、归档状态或元数据。"
       },
       "UpdateDocumentRequest": {
         "properties": {
@@ -26980,7 +27528,8 @@
           "reindex": {
             "type": "boolean",
             "title": "Reindex",
-            "default": false
+            "default": false,
+            "description": "更新后是否重新分块并向量化文档。"
           },
           "async_ingest": {
             "type": "boolean",
@@ -27018,7 +27567,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateDocumentRequest"
+        "title": "UpdateDocumentRequest",
+        "description": "局部更新知识库文档；正文变更会触发重新向量化。"
       },
       "UpdateGatewayBindingRequest": {
         "properties": {
@@ -27046,7 +27596,8 @@
                 "type": "null"
               }
             ],
-            "title": "Upstream Model Name"
+            "title": "Upstream Model Name",
+            "description": "发送给上游媒体网关的实际模型标识。"
           },
           "credential_provider": {
             "anyOf": [
@@ -27058,7 +27609,8 @@
                 "type": "null"
               }
             ],
-            "title": "Credential Provider"
+            "title": "Credential Provider",
+            "description": "用于认证网关请求的 BYOK 凭据供应商键。"
           },
           "priority": {
             "anyOf": [
@@ -27070,7 +27622,8 @@
                 "type": "null"
               }
             ],
-            "title": "Priority"
+            "title": "Priority",
+            "description": "路由优先级（数值越小越先尝试）。"
           },
           "weight": {
             "anyOf": [
@@ -27082,7 +27635,8 @@
                 "type": "null"
               }
             ],
-            "title": "Weight"
+            "title": "Weight",
+            "description": "同优先级绑定之间的相对负载均衡权重。"
           },
           "upstream_cost_spec": {
             "anyOf": [
@@ -27094,7 +27648,8 @@
                 "type": "null"
               }
             ],
-            "title": "Upstream Cost Spec"
+            "title": "Upstream Cost Spec",
+            "description": "用于成本核算的可选上游计价元数据。"
           },
           "adapter_config": {
             "anyOf": [
@@ -27106,7 +27661,8 @@
                 "type": "null"
               }
             ],
-            "title": "Adapter Config"
+            "title": "Adapter Config",
+            "description": "特定供应商适配器的附加配置项。"
           },
           "is_active": {
             "anyOf": [
@@ -27122,7 +27678,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateGatewayBindingRequest"
+        "title": "UpdateGatewayBindingRequest",
+        "description": "局部更新媒体网关绑定配置。"
       },
       "UpdateKnowledgeBaseRequest": {
         "properties": {
@@ -27194,7 +27751,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateKnowledgeBaseRequest"
+        "title": "UpdateKnowledgeBaseRequest",
+        "description": "局部更新知识库元数据或默认分块配置。"
       },
       "UpdateMediaModelRequest": {
         "properties": {
@@ -27234,7 +27792,8 @@
                 "type": "null"
               }
             ],
-            "title": "Capabilities"
+            "title": "Capabilities",
+            "description": "模型能力标记与支持的参数约束。"
           },
           "is_active": {
             "anyOf": [
@@ -27257,11 +27816,13 @@
                 "type": "null"
               }
             ],
-            "title": "Sort Order"
+            "title": "Sort Order",
+            "description": "模型目录中的升序展示权重。"
           }
         },
         "type": "object",
-        "title": "UpdateMediaModelRequest"
+        "title": "UpdateMediaModelRequest",
+        "description": "局部更新媒体模型目录项。"
       },
       "UpdateMemoryRequest": {
         "properties": {
@@ -27316,7 +27877,8 @@
         "required": [
           "content"
         ],
-        "title": "UpdateMemoryRequest"
+        "title": "UpdateMemoryRequest",
+        "description": "局部更新用户记忆；内容变更会重新计算向量。"
       },
       "UpdateMyProfileRequest": {
         "properties": {
@@ -27349,14 +27911,16 @@
           }
         },
         "type": "object",
-        "title": "UpdateMyProfileRequest"
+        "title": "UpdateMyProfileRequest",
+        "description": "终端用户自助更新个人资料的请求体（仅显示名与邮箱）。"
       },
       "UpdatePlatformGatewaysRequest": {
         "properties": {
           "values": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Values"
+            "title": "Values",
+            "description": "网关配置键到新值的映射对象。"
           },
           "reset_keys": {
             "items": {
@@ -27369,11 +27933,13 @@
           "sync_global_media_bindings": {
             "type": "boolean",
             "title": "Sync Global Media Bindings",
-            "default": true
+            "default": true,
+            "description": "为 `true` 时将更新后的平台网关密钥同步到全局媒体绑定。"
           }
         },
         "type": "object",
-        "title": "UpdatePlatformGatewaysRequest"
+        "title": "UpdatePlatformGatewaysRequest",
+        "description": "批量更新或重置平台内置网关配置的请求体。"
       },
       "UpdatePricingRuleRequest": {
         "properties": {
@@ -27400,7 +27966,8 @@
                 "type": "null"
               }
             ],
-            "title": "Extra Rules"
+            "title": "Extra Rules",
+            "description": "附加阶梯定价规则参数（JSON）。"
           },
           "is_active": {
             "anyOf": [
@@ -27416,7 +27983,8 @@
           }
         },
         "type": "object",
-        "title": "UpdatePricingRuleRequest"
+        "title": "UpdatePricingRuleRequest",
+        "description": "局部更新媒体模型积分定价规则。"
       },
       "UpdateRoutineRequest": {
         "properties": {
@@ -27521,7 +28089,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateRoutineRequest"
+        "title": "UpdateRoutineRequest",
+        "description": "局部更新 Cron 定时任务。"
       },
       "UpdateToolRequest": {
         "properties": {
@@ -27578,7 +28147,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateToolRequest"
+        "title": "UpdateToolRequest",
+        "description": "局部更新已注册的 App 工具。"
       },
       "UpdateUserRequest": {
         "properties": {
@@ -27622,7 +28192,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateUserRequest"
+        "title": "UpdateUserRequest",
+        "description": "App 管理端更新终端用户资料或启用/禁用状态的请求体。"
       },
       "UpdateWalletRequest": {
         "properties": {
@@ -27636,7 +28207,8 @@
         "required": [
           "enforce_balance"
         ],
-        "title": "UpdateWalletRequest"
+        "title": "UpdateWalletRequest",
+        "description": "更新钱包余额校验控制项（`enforce_balance`）。"
       },
       "UpdateWebhookRequest": {
         "properties": {
@@ -27695,7 +28267,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateWebhookRequest"
+        "title": "UpdateWebhookRequest",
+        "description": "局部更新 Webhook 端点的 URL、订阅事件、描述或启用状态。"
       },
       "UpsertCredentialRequest": {
         "properties": {
@@ -27766,7 +28339,8 @@
             "type": "string",
             "maxLength": 64,
             "minLength": 2,
-            "title": "Gateway Provider"
+            "title": "Gateway Provider",
+            "description": "媒体网关适配器供应商（如 `openai_images` 或 `apimart`）。"
           },
           "api_base": {
             "anyOf": [
@@ -27785,7 +28359,8 @@
             "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Upstream Model Name"
+            "title": "Upstream Model Name",
+            "description": "发送给上游媒体网关的实际模型标识。"
           },
           "credential_provider": {
             "anyOf": [
@@ -27797,29 +28372,34 @@
                 "type": "null"
               }
             ],
-            "title": "Credential Provider"
+            "title": "Credential Provider",
+            "description": "用于认证网关请求的 BYOK 凭据供应商键。"
           },
           "priority": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Priority",
-            "default": 100
+            "default": 100,
+            "description": "路由优先级（数值越小越先尝试）。"
           },
           "weight": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Weight",
-            "default": 100
+            "default": 100,
+            "description": "同优先级绑定之间的相对负载均衡权重。"
           },
           "upstream_cost_spec": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Upstream Cost Spec"
+            "title": "Upstream Cost Spec",
+            "description": "用于成本核算的可选上游计价元数据。"
           },
           "adapter_config": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Adapter Config"
+            "title": "Adapter Config",
+            "description": "特定供应商适配器的附加配置项。"
           },
           "is_active": {
             "type": "boolean",
@@ -27834,7 +28414,8 @@
           "gateway_provider",
           "upstream_model_name"
         ],
-        "title": "UpsertGatewayBindingRequest"
+        "title": "UpsertGatewayBindingRequest",
+        "description": "创建或更新媒体网关路由绑定。"
       },
       "UpsertMediaModelRequest": {
         "properties": {
@@ -27876,7 +28457,8 @@
           "capabilities": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Capabilities"
+            "title": "Capabilities",
+            "description": "模型能力标记与支持的参数约束。"
           },
           "is_active": {
             "type": "boolean",
@@ -27887,7 +28469,8 @@
           "sort_order": {
             "type": "integer",
             "title": "Sort Order",
-            "default": 100
+            "default": 100,
+            "description": "模型目录中的升序展示权重。"
           }
         },
         "type": "object",
@@ -27896,7 +28479,8 @@
           "modality",
           "display_name"
         ],
-        "title": "UpsertMediaModelRequest"
+        "title": "UpsertMediaModelRequest",
+        "description": "创建或更新媒体生成模型规格。"
       },
       "UpsertMemoryRequest": {
         "properties": {
@@ -28004,7 +28588,8 @@
           "extra_rules": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Extra Rules"
+            "title": "Extra Rules",
+            "description": "附加阶梯定价规则参数（JSON）。"
           },
           "is_active": {
             "type": "boolean",
@@ -28019,7 +28604,8 @@
           "billing_mode",
           "credits_per_unit"
         ],
-        "title": "UpsertPricingRuleRequest"
+        "title": "UpsertPricingRuleRequest",
+        "description": "创建或更新媒体模型积分定价规则。"
       },
       "UpsertUserCredentialRequest": {
         "properties": {
@@ -28126,7 +28712,8 @@
                 "type": "null"
               }
             ],
-            "title": "Mimetype"
+            "title": "Mimetype",
+            "description": "多模态内容分片的 MIME 类型。"
           }
         },
         "additionalProperties": true,
@@ -28187,7 +28774,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "UserCredentialSummaryResponse"
+        "title": "UserCredentialSummaryResponse",
+        "description": "用户第三方工具凭据的元数据摘要（绝不包含明文令牌）。"
       },
       "UserMessage": {
         "properties": {
@@ -28200,7 +28788,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "发出该消息的子 Agent Run 标识。"
           },
           "id": {
             "type": "string",
@@ -28235,7 +28824,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "供应商支持且启用时的可选加密推理载荷。"
           },
           "metadata": {
             "anyOf": [
@@ -28349,7 +28939,8 @@
           },
           "is_app_client": {
             "type": "boolean",
-            "title": "Is App Client"
+            "title": "Is App Client",
+            "description": "以持有 `app:manage` 或 `*` 的 App 服务身份认证时为 true。"
           },
           "delegated": {
             "type": "boolean",
@@ -28391,7 +28982,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "UserProfileResponse"
+        "title": "UserProfileResponse",
+        "description": "当前终端用户资料以及生效的认证方式、Scope 与代理标记。"
       },
       "UserResponse": {
         "properties": {
@@ -28481,7 +29073,8 @@
           "display_name",
           "status"
         ],
-        "title": "UserResponse"
+        "title": "UserResponse",
+        "description": "App 管理的终端用户记录（创建时可能附带初始 `access_token`）。"
       },
       "UserStatus": {
         "type": "string",
@@ -28489,7 +29082,8 @@
           "active",
           "disabled"
         ],
-        "title": "UserStatus"
+        "title": "UserStatus",
+        "description": "终端用户生命周期状态：`active` 或 `disabled`。"
       },
       "UserTokenResponse": {
         "properties": {
@@ -28630,7 +29224,8 @@
           "cost_usd_micros",
           "created_at"
         ],
-        "title": "UserUsageRecordItem"
+        "title": "UserUsageRecordItem",
+        "description": "严格限定于当前终端用户的单条 Token 用量与费用记录。"
       },
       "UserUsageSummaryResponse": {
         "properties": {
@@ -28648,7 +29243,8 @@
           },
           "total_billed_runs": {
             "type": "integer",
-            "title": "Total Billed Runs"
+            "title": "Total Billed Runs",
+            "description": "用量汇总中包含的计费 Run 总数。"
           },
           "prompt_tokens": {
             "type": "integer",
@@ -28681,7 +29277,8 @@
           "total_tokens",
           "cost_usd_micros"
         ],
-        "title": "UserUsageSummaryResponse"
+        "title": "UserUsageSummaryResponse",
+        "description": "当前终端用户的聚合 Token 用量与费用汇总。"
       },
       "ValidationError": {
         "properties": {
@@ -28697,11 +29294,13 @@
               ]
             },
             "type": "array",
-            "title": "Location"
+            "title": "Location",
+            "description": "定位校验错误的字段路径数组。"
           },
           "msg": {
             "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "description": "可读的参数校验错误信息。"
           },
           "type": {
             "type": "string",
@@ -28709,11 +29308,13 @@
             "description": "资源或事件类型。"
           },
           "input": {
-            "title": "Input"
+            "title": "Input",
+            "description": "未通过校验的输入值。"
           },
           "ctx": {
             "type": "object",
-            "title": "Context"
+            "title": "Context",
+            "description": "描述校验失败详情的可选附加上下文对象。"
           }
         },
         "type": "object",
@@ -28722,7 +29323,8 @@
           "msg",
           "type"
         ],
-        "title": "ValidationError"
+        "title": "ValidationError",
+        "description": "单条请求校验错误项，描述出错位置、提示与错误类型。"
       },
       "VerifyEmailRequest": {
         "properties": {
@@ -28738,7 +29340,8 @@
         "required": [
           "token"
         ],
-        "title": "VerifyEmailRequest"
+        "title": "VerifyEmailRequest",
+        "description": "用于完成平台账号邮箱验证的令牌请求体。"
       },
       "VideoPart": {
         "properties": {
@@ -28781,7 +29384,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "视频内容来源（URL、文件 ID 或内联 base64 数据）。"
           },
           "metadata": {
             "anyOf": [
@@ -28840,12 +29444,14 @@
           "verified_payment_required": {
             "type": "boolean",
             "title": "Verified Payment Required",
-            "default": false
+            "default": false,
+            "description": "直接充值或切换套餐是否要求已验证的 Stripe 支付。"
           },
           "stripe_checkout_enabled": {
             "type": "boolean",
             "title": "Stripe Checkout Enabled",
-            "default": false
+            "default": false,
+            "description": "服务端是否已启用真实 Stripe Checkout。"
           },
           "credit_usd_micros_rate": {
             "type": "integer",
@@ -28877,11 +29483,13 @@
           "webhook_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Webhook Id"
+            "title": "Webhook Id",
+            "description": "目标 Webhook 端点标识。"
           },
           "event_type": {
             "type": "string",
-            "title": "Event Type"
+            "title": "Event Type",
+            "description": "事件类型名称（如 `run.completed` 或 `expense.submitted`）。"
           },
           "payload": {
             "additionalProperties": true,
@@ -28896,11 +29504,13 @@
           },
           "attempt_count": {
             "type": "integer",
-            "title": "Attempt Count"
+            "title": "Attempt Count",
+            "description": "已执行的投递尝试次数。"
           },
           "max_attempts": {
             "type": "integer",
-            "title": "Max Attempts"
+            "title": "Max Attempts",
+            "description": "标记为失败前的最大 Webhook 投递次数。"
           },
           "last_status_code": {
             "anyOf": [
@@ -28911,7 +29521,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status Code"
+            "title": "Last Status Code",
+            "description": "最近一次 Webhook 投递尝试收到的 HTTP 状态码。"
           },
           "last_error": {
             "anyOf": [
@@ -28935,7 +29546,8 @@
                 "type": "null"
               }
             ],
-            "title": "Delivered At"
+            "title": "Delivered At",
+            "description": "Webhook 投递成功时间（ISO 8601）。"
           },
           "created_at": {
             "type": "string",
@@ -28958,7 +29570,8 @@
           "delivered_at",
           "created_at"
         ],
-        "title": "WebhookDeliveryResponse"
+        "title": "WebhookDeliveryResponse",
+        "description": "单次 Webhook 投递记录，含响应状态码、重试次数与错误信息。"
       },
       "WebhookResponse": {
         "properties": {
@@ -29013,7 +29626,8 @@
                 "type": "null"
               }
             ],
-            "title": "Signing Secret"
+            "title": "Signing Secret",
+            "description": "Webhook 的 HMAC-SHA256 签名密钥，仅创建时返回一次。"
           },
           "created_at": {
             "type": "string",
@@ -29060,7 +29674,8 @@
           "ticket",
           "expires_in"
         ],
-        "title": "WsTicketResponse"
+        "title": "WsTicketResponse",
+        "description": "短期一次性 WebSocket 票据及其有效期（秒）。"
       }
     },
     "securitySchemes": {

@@ -1,0 +1,413 @@
+---
+title: "Android（Kotlin）SDK"
+description: "在原生 Kotlin、Jetpack Compose 与 ViewModel 应用中接入 :saas-agent-core 与 :saas-agent-android，内置 Keystore 加密、SQLite 断点恢复与实时语音。"
+---
+
+原生 Kotlin SDK 面向 Android API 26+（`minSdk = 26`、`compileSdk = 36`）、Java 17、Kotlin 2.0+ 与 Coroutines 1.8+，包含两个模块：
+
+- `:saas-agent-core` — 纯 Kotlin/JVM 核心库：单飞 Token 刷新、AG-UI 1.0 协议模型、HTTP/SSE/WebSocket 传输、`ResilientRunController`、`A2uiSurfaceEngine` 与 `AguiEventReducer`。
+- `:saas-agent-android` — Android 适配库：`AndroidKeystoreTokenStore`（AES-256-GCM）、`AndroidSQLiteRunCheckpointStore`、`AndroidNetworkMonitor`、`AndroidAttachmentProcessor`、`AndroidLiveAudioEngine` 与 `SaasAgentAndroid`。
+
+<Note>
+  首次接入请先阅读 [SDK 总览与完整接入流程](/zh/guides/sdks)，完成 App API Key 配置与后端 `POST /v1/apps/users/exchange-token` 换票接口。
+</Note>
+
+## Gradle 引入
+
+<CodeGroup>
+  ```kotlin Composite Build（推荐联调）
+  // settings.gradle.kts
+  includeBuild("../path/to/saasagent/sdk/android") {
+      dependencySubstitution {
+          substitute(module("com.saasagent.sdk:saas-agent-core"))
+              .using(project(":saas-agent-core"))
+          substitute(module("com.saasagent.sdk:saas-agent-android"))
+              .using(project(":saas-agent-android"))
+      }
+  }
+
+  // app/build.gradle.kts
+  dependencies {
+      implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+  }
+  ```
+
+  ```powershell 打包本地 AAR / JAR
+  cd sdk/android
+  .\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease --no-daemon
+
+  # 产物位置：
+  # saas-agent-core/build/libs/saas-agent-core-0.1.0.jar
+  # saas-agent-android/build/outputs/aar/saas-agent-android-release.aar
+  ```
+</CodeGroup>
+
+### 权限声明
+
+`:saas-agent-android` 的 `AndroidManifest.xml` 已默认声明 `INTERNET`、`ACCESS_NETWORK_STATE` 与 `MODIFY_AUDIO_SETTINGS`。启用实时语音（`AndroidLiveAudioEngine`）时，需额外声明并在运行时申请 `RECORD_AUDIO`（Android 12+ 切换蓝牙耳机建议一并声明 `BLUETOOTH_CONNECT`）：
+
+```xml
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<!-- 可选：Android 12+ 蓝牙耳机通信路由 -->
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+```
+
+## 初始化客户端
+
+建议在 `Application` 单例或 Hilt / Koin `@Singleton` 模块中初始化 `SaasAgentAndroidClient`：
+
+```kotlin
+import android.app.Application
+import com.saasagent.sdk.android.SaasAgentAndroid
+import com.saasagent.sdk.android.SaasAgentAndroidClient
+import com.saasagent.sdk.auth.RuntimeAuthOptions
+import com.saasagent.sdk.auth.TokenSession
+import com.saasagent.sdk.runtime.ResiliencePolicy
+
+class MyApplication : Application() {
+    lateinit var agentSdk: SaasAgentAndroidClient
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        agentSdk = SaasAgentAndroid.create(
+            context = this,
+            baseUrl = "https://agent.bahew.com",
+            authOptions = RuntimeAuthOptions(
+                refreshLeewaySeconds = 60L, // 过期前 60 秒主动预刷新
+            ),
+            resiliencePolicy = ResiliencePolicy(
+                maxStreamReconnectAttempts = 12,
+                initialBackoffMs = 500L,
+                maxBackoffMs = 15_000L,
+                createRunRetriesOnNetworkError = 3,
+            ),
+        )
+    }
+
+    override fun onTerminate() {
+        super.onTerminate()
+        agentSdk.close() // 释放 ConnectivityManager 回调与 SQLite 连接
+    }
+}
+```
+
+## 认证与 TokenSession 管理
+
+<Warning>
+  严禁在 APK / AAB 中内置 `sk-app-*` App API Key。请始终通过自有业务后端调用 `POST /v1/apps/users/exchange-token` 换取短期终端用户 JWT 与 Refresh Token。
+</Warning>
+
+SDK 默认使用 `AndroidKeystoreTokenStore`（AndroidKeyStore AES-256-GCM 硬件加密）落盘：
+
+```kotlin
+// 注意：exchange-token 返回的用户 ID 字段名为 `id`
+suspend fun onLoginSuccess(
+    accessToken: String,
+    refreshToken: String,
+    expiresInSeconds: Long,
+    userId: String,
+    appId: String,
+) {
+    agentSdk.client.setTokenSession(
+        TokenSession(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            expiresInSeconds = expiresInSeconds,
+            userId = userId,
+            appId = appId,
+        )
+    )
+}
+
+// 退出登录：远端吊销 JWT jti 与 Refresh Token 并清空本地 Keystore
+suspend fun logout() {
+    agentSdk.client.auth.logout(revokeAll = false)
+}
+```
+
+若接入外部 **OIDC IdP**，初始化时设置 `RuntimeAuthOptions(appId = "...", appSlug = "...")`，并传入 `TokenSession(accessToken = oidcJwt)`。
+
+`AuthCoordinator` 内部使用 Kotlin `Mutex` 实现**单飞刷新**，并发请求同时遇到 `401` 时只会发出一次 `POST /v1/auth/refresh`，避免触发服务端 Refresh Token 复用吊销。
+
+## 发现 Agent、会话与记忆管理
+
+```kotlin
+val sdk = agentSdk.client
+
+// 1. 拉取当前 App 可用的 Agent 列表（GET /v1/apps/me/agents）
+val agents = sdk.apps.listBoundAgents()
+val targetAgentId = agents.first().agentId
+
+// 2. 获取 AG-UI 能力声明（GET /v1/agents/{agentId}/agui/capabilities）
+val capabilities = sdk.apps.getAgentCapabilities(targetAgentId)
+
+// 3. 创建或复用 Conversation
+val conversation = sdk.conversations.create(
+    agentId = targetAgentId,
+    title = "新对话",
+)
+val conversationId = conversation.id
+```
+
+常用方法：
+
+- `sdk.conversations.list()` / `getMessages(conversationId)` / `getState(conversationId)`
+- `sdk.conversations.rotateSession(conversationId)` — 轮换底层 ADK Session（保持 `conversation_id` 不变）
+- `sdk.conversations.rewind(conversationId, rewindBeforeInvocationId)` — 回退状态与 Artifact
+- `sdk.memories.list(category, limit)` / `search(...)` / `update(memoryId, UpdateMemoryRequest(...))` / `delete(memoryId)`
+
+## 完整 `ChatViewModel` 示例
+
+`sdk.runs.sendMessageAndStream(...)` 自动生成 `Idempotency-Key`、将断点写入 SQLite、创建解耦 Run（`?stream=false`），并订阅 `GET /v1/runs/{runId}/events?after_seq={lastSeq}` 自动去重续传。
+
+```kotlin
+class ChatViewModel(
+    private val agentSdk: SaasAgentAndroidClient,
+    private val conversationId: String,
+) : ViewModel() {
+
+    private val sdk = agentSdk.client
+    private val _uiState = MutableStateFlow(RunUiState())
+    val uiState: StateFlow<RunUiState> = _uiState.asStateFlow()
+
+    private var activeRunJob: Job? = null
+
+    fun sendMessage(text: String, attachmentUris: List<Uri> = emptyList()) {
+        activeRunJob?.cancel()
+        activeRunJob = viewModelScope.launch {
+            try {
+                // 1. 端侧压缩图片并校验 10 MiB 上限后上传至 /v1/files
+                val fileIds = attachmentUris.map { uri ->
+                    agentSdk.attachments.uploadUri(
+                        uri = uri,
+                        options = AttachmentOptions(
+                            purpose = "attachment",
+                            maxImageDimensionPx = 2048,
+                            jpegQuality = 85,
+                        ),
+                    ).id
+                }
+
+                // 2. 启动解耦 Run 并获取自动断线重连的事件流
+                val frames = sdk.runs.sendMessageAndStream(
+                    conversationId = conversationId,
+                    message = text,
+                    fileIds = fileIds,
+                    forwardedProps = A2uiProtocolConstants.defaultV10ForwardedProps(),
+                    autoResumeOnCrash = true,
+                )
+
+                // 3. 33ms 窗口合帧归约，保障 Compose 60/120fps 流畅渲染
+                sdk.runs.observeUiState(frames, coalesceWindowMs = 33L)
+                    .collect { state -> _uiState.value = state }
+            } catch (e: SaasAgentApiException) {
+                handleApiError(e)
+            }
+        }
+    }
+
+    fun cancelCurrentRun() {
+        val runId = _uiState.value.runId ?: return
+        viewModelScope.launch {
+            runCatching { sdk.runs.cancel(runId) }
+        }
+    }
+}
+```
+
+### `RunUiState` 核心字段
+
+| 字段 | 说明 |
+| --- | --- |
+| `phase: RunPhase` | `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`。 |
+| `messages: List<StreamingTextMessage>` | 流式文本气泡（含 `isComplete` 与 `subagentRunId`）。 |
+| `reasoningMessages` | `capabilities.reasoning.supported == true` 时输出思考流；否则可通过 `activeSteps.contains("thinking")` 显示加载占位。 |
+| `progressActivities` | 首字前与工具等待期 `ACTIVITY_SNAPSHOT(PROGRESS)` 心跳快照。 |
+| `toolCalls: List<ToolCallState>` | 工具名称、流式参数 JSON 与结果。 |
+| `subagents` | 多 Agent 并行分支状态。 |
+| `a2uiSurfaces` / `parsedA2uiSurfaces` | 原始 `a2ui-surface` 事件与经 `A2uiSurfaceEngine` 解析后的 `@path` 绑定模型。 |
+| `sharedState: JsonElement` | 经 RFC 6902 `STATE_DELTA` 更新的 `user:` 状态。 |
+| `interrupts` | 通过 `isAwaitingHumanApproval` 与 `isAwaitingBackgroundTool` 区分中断类型。 |
+
+## 切后台与进程被杀恢复
+
+在 `Lifecycle.Event.ON_START` 或 `ViewModel` 初始化时执行一次断点对账：
+
+```kotlin
+fun recoverInFlightRuns() {
+    viewModelScope.launch {
+        val pendingRuns = sdk.runs.reconcilePending(conversationId)
+        for (run in pendingRuns) {
+            val cp = agentSdk.checkpointStore.getByRunId(run.id)
+            val afterSeq = cp?.lastSeq ?: 0L
+            // 若服务端 LRO 已自动恢复子 Run，followRunChain 会自动跟进 resumedByRunId
+            val tailFrames = sdk.runs.followRunChain(runId = run.id, afterSeq = afterSeq)
+            sdk.runs.observeUiState(tailFrames).collect { state ->
+                _uiState.value = state
+            }
+        }
+    }
+}
+```
+
+## HITL 人工审批与后台 LRO 区分
+
+```kotlin
+// 仅当 uiState.value.isAwaitingHumanApproval == true 时弹出审批对话框
+fun submitApproval(pausedRunId: String, interrupt: AguiInterrupt, approved: Boolean) {
+    viewModelScope.launch {
+        val frames = sdk.runs.resumeAndStream(
+            pausedRunId = pausedRunId,
+            confirmed = approved,
+            payload = buildJsonObject { put("approved", approved) },
+            interruptId = interrupt.id,
+            toolCallId = interrupt.toolCallId,
+        )
+        sdk.runs.observeUiState(frames).collect { state ->
+            _uiState.value = state
+        }
+    }
+}
+// 若 uiState.value.isAwaitingBackgroundTool == true（如 generate_video），
+// 无需弹窗，使用 followRunChain 或轮询 sdk.media.getTask() 即可。
+```
+
+## 媒体生成与终端用户积分
+
+```kotlin
+// 积分余额与流水
+val wallet = sdk.users.getMyCredits()          // GET /v1/users/me/credits
+val ledger = sdk.users.getMyCreditLedger(20)   // GET /v1/users/me/credits/ledger
+
+// 获取媒体目录并同步生图
+val imageModels = sdk.media.listModels(modality = "image")
+val imgRes = sdk.media.generateImages(
+    GenerateImageRequest(
+        prompt = "简洁的日记应用图标，绿色渐变扁平风格",
+        size = "1024x1024",
+        conversationId = conversationId,
+    )
+)
+val fullImageUrl = sdk.resolveMediaUrl(imgRes.mediaUrl) // 喂给 Coil / Glide
+
+// 异步生成视频（支持 HTTP 206 Range 边下边播，喂给 ExoPlayer / Media3）
+val vidTask = sdk.media.generateVideo(
+    GenerateVideoRequest(
+        prompt = "镜头缓缓推进",
+        firstFrameArtifact = imgRes.filename,
+        firstFrameVersion = imgRes.version,
+        duration = 5,
+        resolution = "768P",
+        conversationId = conversationId,
+    )
+)
+val taskStatus = sdk.media.getTask(vidTask.taskId, sync = true)
+if (taskStatus.status == "completed" && taskStatus.mediaUrl != null) {
+    val videoPlayUrl = sdk.resolveMediaUrl(taskStatus.mediaUrl)
+}
+```
+
+## Live BIDI 实时语音
+
+使用 `LiveVoiceSessionController` 可开箱获得二进制裸 PCM 帧传输、硬件 `AEC`/`NS`/`AGC`、软静音、蓝牙/有线/外放/听筒路由、`AudioFocus` 管理、统一字幕合并与独立 RMS 音量流：
+
+```kotlin
+val voiceSession = agentSdk.openLiveVoiceSession(
+    conversationId = conversationId,
+    audioConfig = LiveAudioConfig(defaultAudioRoute = LiveAudioRoute.AUTO),
+    preferBinaryAudio = true,
+)
+
+val uiJob = viewModelScope.launch {
+    voiceSession.state.collect { state ->
+        // state.phase: IDLE / CONNECTING / LISTENING / TOOL_RUNNING / SPEAKING / STOPPED / ERROR
+        // state.captions: 自动按 append/replace 合并后的字幕列表
+    }
+}
+
+val meterJob = viewModelScope.launch {
+    launch { voiceSession.inputAudioLevel.collect { level -> /* 麦克风波形 0f..1f */ } }
+    launch { voiceSession.outputAudioLevel.collect { level -> /* 播报波形 0f..1f */ } }
+}
+
+// 确保已动态申请 Manifest.permission.RECORD_AUDIO
+voiceSession.start()
+
+// 常用控制
+voiceSession.toggleMute()
+voiceSession.setAudioRoute(LiveAudioRoute.SPEAKER) // AUTO / SPEAKER / EARPIECE / BLUETOOTH / WIRED_HEADSET
+voiceSession.bargeIn()
+voiceSession.sendText("帮我总结一下刚才的内容")
+voiceSession.sendImageFrame(jpegBytes)
+voiceSession.resume() // 自动携带最新 resumptionHandle
+
+// 挂断释放资源
+voiceSession.close()
+meterJob.cancel()
+uiJob.cancel()
+```
+
+如需自定义帧处理，也可直接使用 `sdk.openWebSocket(conversationId)` 搭配 `AndroidLiveAudioEngine`；下行二进制音频已分流到 `ws.audioFrames`。帧格式详见 [实时语音与 A2UI 动态界面](/zh/guides/realtime-and-a2ui)。
+
+## 定时任务、事件触发、工具凭据与知识库检索
+
+```kotlin
+// 1. 定时任务 & 入站事件触发
+val routine = sdk.routines.create(
+    CreateRoutineRequest(
+        agentId = agentId,
+        name = "每日摘要",
+        prompt = "总结今天的重点事项",
+        cronExpression = "0 21 * * *",
+        timezone = "Asia/Shanghai",
+    )
+)
+val manualRun = sdk.routines.triggerNow(routine.id)
+val triggered = sdk.apps.triggerAgent(
+    agentId = agentId,
+    request = TriggerAgentRequest(
+        eventType = "expense.submitted",
+        eventId = "exp-20261223-001",
+        source = "finance-app",
+    ),
+    idempotencyKey = "exp-20261223-001",
+)
+
+// 2. 终端用户工具凭据（仅返回元数据，绝不回显明文 Token）
+sdk.userCredentials.upsert(
+    credentialKey = "gdrive-auth",
+    request = UpsertUserCredentialRequest(
+        authType = "oauth2",
+        accessToken = accessToken,
+        refreshToken = refreshToken,
+        expiresAt = expiresAtEpochSec,
+    ),
+)
+
+// 3. 知识库混合检索与切片分页
+val hits = sdk.knowledge.search(kbId = kbId, query = "退款政策", topK = 5, fusionMode = "rrf")
+val multi = sdk.knowledge.searchMulti(
+    KnowledgeMultiSearchRequest(kbIds = listOf("*"), query = "SLA", fusionMode = "rrf", synthesizeAnswer = true)
+)
+val chunks = sdk.knowledge.listDocumentChunks(kbId = kbId, documentId = docId, limit = 50, offset = 0)
+```
+
+## 错误分诊
+
+| `error.kind` | HTTP | 含义 | 推荐动作 |
+| --- | --- | --- | --- |
+| `UNAUTHENTICATED` | `401` | JWT 失效且 Refresh 失败 | 清空 Keystore 并引导重新登录 / 向业务后端重新换票。 |
+| `PAYMENT_REQUIRED` | `402` | App 钱包余额不足或用户积分不足 | 提示余额不足 / 引导订阅或充值。 |
+| `PERMISSION_DENIED` | `403` | App 已停用、用户被禁用或模型受限 | 展示权限提示，不重试。 |
+| `QUOTA_EXCEEDED` | `429` | 触发 RPM / TPM / 并发限流 | 提示稍后重试并退避。 |
+| `CONFLICT` | `409` | 同一 `Idempotency-Key` 载荷不一致或状态冲突 | 重新生成 `Idempotency-Key` 或刷新状态。 |
+| `DOMAIN_ERROR` | `400` | 参数错误或文件超出 `max_upload_bytes` | 提示具体 `e.message`。 |
+
+## 上线前检查清单
+
+- 确认 APK / AAB 中不含任何 `sk-app-*` 或 `X-Platform-Admin-Key`。
+- 所有聊天请求均走 `sdk.runs.sendMessageAndStream`，并在页面 `ON_START` 接入 `reconcilePending`。
+- 发送图片前经 `AndroidAttachmentProcessor` 完成端侧缩放与 10 MiB 上限校验。
+- 组件销毁或应用退出时调用 `agentSdk.close()` 与 `voiceSession.close()`。
+- 启用 R8 / ProGuard 混淆时，确认 `:saas-agent-android` 内置的 `consumer-rules.pro` 已生效。

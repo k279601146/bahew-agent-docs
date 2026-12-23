@@ -18,7 +18,7 @@ Bahew Agent 内置媒体生成管线与完整的 C 端商业化计费闭环：�
 ```json
 {
   "prompt": "简洁的日记应用图标，绿色渐变扁平风格",
-  "model": "gpt-image-1",
+  "model": "gpt-image-2",
   "size": "1024x1024",
   "quality": "high",
   "n": 1,
@@ -40,8 +40,8 @@ Bahew Agent 内置媒体生成管线与完整的 C 端商业化计费闭环：�
 {
   "prompt": "清晨薄雾中的山间湖泊，镜头缓慢平移",
   "model": "MiniMax-H3-Lite",
-  "duration": 6,
-  "resolution": "1080p",
+  "duration": 5,
+  "resolution": "768P",
   "aspect_ratio": "16:9",
   "first_frame_url": "https://example.com/frame.png"
 }
@@ -108,7 +108,7 @@ Bahew Agent 内置媒体生成管线与完整的 C 端商业化计费闭环：�
 | `GET /v1/platform/dashboard/overview` | 平台 JWT | 跨 App 用量、错误率、活跃 Run 与存储总览。 |
 | `GET /v1/platform/dashboard/apps/{app_id}/analytics` | 平台 JWT | 单 App 延迟、错误率与每日趋势。 |
 | `GET /v1/platform/dashboard/runs` | 平台 JWT | 名下各 App 最近及运行中的 Run。 |
-| `GET /metrics` | 可选 Bearer | Prometheus 指标端点（生产建议配置 `SAAS_AGENT_METRICS_BEARER_TOKEN`）。 |
+| `GET /metrics` | 可选 Bearer | Prometheus 指标端点（生产建议配置 `SAAS_AGENT_METRICS_AUTH_TOKEN`）。 |
 
 ### 应用级媒体路由（BYOK）
 

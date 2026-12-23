@@ -81,12 +81,14 @@ PLATFORM_ONLY_OPS = {
     "POST /v1/apps/{app_id}/agents/{agent_id}/bind",
     "DELETE /v1/apps/{app_id}/agents/{agent_id}/bind",
     "GET /v1/apps/{app_id}/agents",
+    "GET /v1/platform/dashboard/overview",
+    "GET /v1/platform/dashboard/apps/{app_id}/analytics",
+    "GET /v1/platform/dashboard/runs",
 }
 
 ADMIN_OR_PLATFORM_PREFIXES = (
     "/v1/platform/admin/",
     "/v1/platform/media/",
-    "/v1/platform/dashboard/",
 )
 ADMIN_OR_PLATFORM_EXACT = {
     "POST /v1/platform/plans",
@@ -94,6 +96,15 @@ ADMIN_OR_PLATFORM_EXACT = {
     "PATCH /v1/platform/apps/{app_id}/wallet",
     "POST /v1/platform/apps/{app_id}/subscription",
     "POST /v1/apps",
+}
+
+BILLABLE_OPS = {
+    "POST /v1/conversations/{conversation_id}/runs",
+    "POST /v1/runs/{run_id}/resume",
+    "POST /v1/agents/{agent_id}/agui",
+    "POST /v1/conversations/{conversation_id}/agui",
+    "POST /v1/media/images/generate",
+    "POST /v1/media/videos/generate",
 }
 
 # Headers represented by security schemes (removed from parameter lists).
@@ -120,6 +131,11 @@ INFO = {
             "Runs are persisted in PostgreSQL and decoupled from connections. SSE frames use `id: <seq>` "
             "with official AG-UI JSON events; reconnect with `Last-Event-ID` or `?after_seq=`. "
             "Disconnecting never cancels a run.\n\n"
+            "### WebSocket & Real-time Voice\n\n"
+            "Open a bidirectional channel at `WS /v1/ws/conversations/{conversation_id}` for runs and Live BIDI "
+            "real-time voice. Issue a single-use ticket via `POST /v1/auth/ws-ticket` and pass it as "
+            "`Sec-WebSocket-Protocol: ticket.<ticket>` (preferred) or `?ticket=`. See the Guides tab for the "
+            "binary PCM frame layout, A2UI surfaces, and official SDKs.\n\n"
             "### Errors\n\n"
             "Domain errors use `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`. "
             "Quota violations return `429` with `code = QUOTA_EXCEEDED`.\n\n"
@@ -144,6 +160,10 @@ INFO = {
             "### 流式事件与 Run\n\n"
             "Run 持久化在 PostgreSQL 中并与连接解耦。SSE 帧以 `id: <seq>` 标识官方 AG-UI JSON 事件，"
             "重连可使用 `Last-Event-ID` 或 `?after_seq=`；断开连接不会取消 Run。\n\n"
+            "### WebSocket 与实时语音\n\n"
+            "通过 `WS /v1/ws/conversations/{conversation_id}` 建立双向通道以承载 Run 与 Live BIDI 实时语音。"
+            "调用 `POST /v1/auth/ws-ticket` 签发一次性票据，并通过 `Sec-WebSocket-Protocol: ticket.<ticket>`"
+            "（推荐）或 `?ticket=` 传递。二进制 PCM 帧格式、A2UI 动态界面与官方 SDK 说明见「指南」标签页。\n\n"
             "### 错误格式\n\n"
             "领域错误统一返回 `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`；"
             "超出配额返回 `429`，`code = QUOTA_EXCEEDED`。\n\n"
@@ -373,17 +393,86 @@ PARAM_DESC = {
         "en": "Invocation identifier before which session state and artifacts should be restored.",
         "zh": "回滚目标调用标识，会话状态与 Artifact 将恢复到该调用之前。",
     },
+    "include_suspended": {
+        "en": "Include suspended Apps in the list (default `true`).",
+        "zh": "是否在结果中包含已停用的 App（默认 `true`）。",
+    },
+    "external_sub": {
+        "en": "Filter by exact external user identifier (`external_sub`).",
+        "zh": "按外部用户标识（`external_sub`）精确过滤。",
+    },
+    "is_enabled": {
+        "en": "Filter by enabled state (`true` or `false`).",
+        "zh": "按启用状态过滤（`true` 或 `false`）。",
+    },
+    "catalog_kind": {
+        "en": "Built-in A2UI catalog kind: `universal` or `basic`.",
+        "zh": "内置 A2UI Catalog 类型：`universal` 或 `basic`。",
+    },
+    "async_ingest": {
+        "en": "Process reindexing asynchronously in the background.",
+        "zh": "是否在后台异步执行重建索引。",
+    },
+    "contextual_enrichment": {
+        "en": "Override whether contextual chunk enrichment is applied during reindexing.",
+        "zh": "覆盖重建索引时是否启用分块上下文增强。",
+    },
+    "purpose": {
+        "en": "Filter files by upload purpose (for example `attachment` or `knowledge`).",
+        "zh": "按上传用途过滤文件（例如 `attachment` 或 `knowledge`）。",
+    },
+    "modality": {
+        "en": "Filter media models by modality: `image` or `video`.",
+        "zh": "按媒体模态过滤：`image` 或 `video`。",
+    },
+    "include_inactive": {
+        "en": "Include inactive models in the returned list (default `true`).",
+        "zh": "是否包含未启用的模型（默认 `true`）。",
+    },
+    "scope": {
+        "en": "Catalog scope to return: `all` (merged), `app` (App-private only), or `platform` (built-in only).",
+        "zh": "返回范围：`all`（合并结果）、`app`（仅应用私有）或 `platform`（仅平台内置）。",
+    },
+    "sync": {
+        "en": "When `true` (default), query the upstream media provider for the latest status before returning.",
+        "zh": "为 `true`（默认）时先向上游媒体供应商同步最新任务状态再返回。",
+    },
+    "download": {
+        "en": "Set to `1` to return a `Content-Disposition: attachment` download response instead of inline streaming.",
+        "zh": "设为 `1` 时返回附件下载头（`Content-Disposition: attachment`），而非内联流式播放。",
+    },
+    "days": {
+        "en": "Lookback time window in days (1–365, default 30).",
+        "zh": "回溯统计时间窗口（天数，范围 1–365，默认 30）。",
+    },
+    "group_by": {
+        "en": "Aggregation dimension: `day`, `agent`, or `model` (default `day`).",
+        "zh": "聚合维度：`day`、`agent` 或 `model`（默认 `day`）。",
+    },
+}
+
+OP_PARAM_DESC = {
+    ("GET /v1/a2ui/catalogs/{catalog_kind}", "version"): {
+        "en": "A2UI protocol version: `1.0` (default) or `0.9`.",
+        "zh": "A2UI 协议版本：`1.0`（默认）或 `0.9`。",
+    },
+    ("GET /v1/conversations/{conversation_id}/artifacts/{filename}", "version"): {
+        "en": "Specific artifact version number to load; omit for latest.",
+        "zh": "要读取的 Artifact 版本号，省略时返回最新版本。",
+    },
 }
 
 ERROR_RESPONSES = {
     "en": {
         "401": "Missing, expired, revoked, or invalid credentials.",
+        "402": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED).",
         "403": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers.",
         "429": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`).",
         "409": "Conflict: duplicate slug, idempotency payload mismatch, or invalid state transition.",
     },
     "zh": {
         "401": "凭据缺失、过期、已吊销或无效。",
+        "402": "App 钱包余额不足（开启 enforce_balance 时）或终端用户积分不足（error.code = PAYMENT_REQUIRED）。",
         "403": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。",
         "429": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。",
         "409": "冲突：slug 重复、幂等载荷不一致或状态迁移非法。",
@@ -411,6 +500,8 @@ def load_ops() -> dict:
 
 
 def security_for(key: str, path: str):
+    if key == "GET /metrics":
+        return [{}, {"bearerAuth": []}]
     if key in PUBLIC_OPS:
         return []
     if key in ADMIN_OR_PLATFORM_EXACT or path.startswith(ADMIN_OR_PLATFORM_PREFIXES):
@@ -420,7 +511,14 @@ def security_for(key: str, path: str):
     return [{"bearerAuth": []}, {"appApiKey": []}]
 
 
-def localize(spec: dict, lang: str, tags_meta: dict, ops_meta: dict, schemas_meta: dict) -> dict:
+def localize(
+    spec: dict,
+    lang: str,
+    tags_meta: dict,
+    ops_meta: dict,
+    schemas_meta: dict,
+    examples_meta: dict,
+) -> dict:
     doc = copy.deepcopy(spec)
     other = "zh" if lang == "en" else "en"
 
@@ -477,7 +575,8 @@ def localize(spec: dict, lang: str, tags_meta: dict, ops_meta: dict, schemas_met
                 name = p.get("name", "")
                 if p.get("in") == "header" and name.lower() in STRIP_HEADERS:
                     continue
-                desc = PARAM_DESC.get(name, {}).get(lang)
+                op_override = OP_PARAM_DESC.get((key, name), {}).get(lang)
+                desc = op_override or PARAM_DESC.get(name, {}).get(lang)
                 if desc and not p.get("description"):
                     p = {**p, "description": desc}
                 params.append(p)
@@ -486,14 +585,33 @@ def localize(spec: dict, lang: str, tags_meta: dict, ops_meta: dict, schemas_met
             elif "parameters" in op:
                 del op["parameters"]
 
+            # Request body examples
+            if key in examples_meta and isinstance(op.get("requestBody"), dict):
+                raw_example = examples_meta[key]
+                if isinstance(raw_example, dict) and set(raw_example.keys()) == {"en", "zh"}:
+                    example_val = raw_example[lang]
+                else:
+                    example_val = raw_example
+                json_media = op["requestBody"].get("content", {}).get("application/json")
+                if isinstance(json_media, dict):
+                    json_media["example"] = example_val
+
             # Standard error responses for authenticated endpoints
-            if key not in PUBLIC_OPS:
+            if key == "GET /metrics":
+                responses = op.setdefault("responses", {})
+                if "401" not in responses:
+                    responses["401"] = {"description": ERROR_RESPONSES[lang]["401"]}
+            elif key not in PUBLIC_OPS:
                 responses = op.setdefault("responses", {})
                 for status_code in ("401", "403", "429"):
                     if status_code not in responses:
                         responses[status_code] = {
                             "description": ERROR_RESPONSES[lang][status_code]
                         }
+                if key in BILLABLE_OPS and "402" not in responses:
+                    responses["402"] = {
+                        "description": ERROR_RESPONSES[lang]["402"]
+                    }
                 if "409" in responses and isinstance(responses["409"], dict):
                     # Keep auto-generated 409 descriptions when they exist.
                     pass
@@ -536,6 +654,8 @@ def main() -> None:
     tags_meta = load_json(META / "tags.json")
     ops_meta = load_ops()
     schemas_meta = load_json(META / "schemas.json")
+    examples_path = META / "examples.json"
+    examples_meta = load_json(examples_path) if examples_path.exists() else {}
 
     # Coverage check against the base specification
     keys = set()
@@ -552,7 +672,7 @@ def main() -> None:
 
     OUT.mkdir(exist_ok=True)
     for lang in ("en", "zh"):
-        doc = localize(base, lang, tags_meta, ops_meta, schemas_meta)
+        doc = localize(base, lang, tags_meta, ops_meta, schemas_meta, examples_meta)
         target = OUT / f"{lang}.json"
         target.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"Wrote {target.relative_to(ROOT)} ({target.stat().st_size // 1024} KiB, {len(doc['paths'])} paths)")

@@ -46,7 +46,7 @@ App (apps)                         租户根实体：配额、BYOK 凭据、计�
 
 ### PostgreSQL 行级安全（RLS）
 
-全部核心业务表（共 14 张，包括 apps、users、agents、conversations、runs、run_events、memories、files、webhooks、知识库与文档表）启用了 `FORCE ROW LEVEL SECURITY`。在非特权运行角色 `saas_app_rls` 下，未绑定应用上下文的查询默认 **fail-closed**：返回 0 行并拒绝写入。
+全部核心业务表（共 35 张表：`apps`、30 张应用隔离业务表、3 张混合作用域媒体表与 `platform_gateway_settings`）启用了 `FORCE ROW LEVEL SECURITY`。在非特权运行角色 `saas_app_rls` 下，未绑定应用上下文的查询默认 **fail-closed**：返回 0 行并拒绝写入。
 
 ### ADK Session 命名空间隔离
 

@@ -127,3 +127,7 @@ Client messages (JSON) use an `action` field:
 | `live_stop` | Close the live session. |
 
 Server messages use `type`: `run_created`, `run_status`, `agui_event`, `live_started`, `live_agui_event`, `live_stopped`, and `live_error`. Per-App and per-user concurrent Live BIDI quotas are enforced.
+
+<Note>
+  For the binary PCM audio frame format, Live BIDI architectures, watchdogs, error codes, and A2UI dynamic UI surface negotiation, see [Real-time voice & A2UI](/guides/realtime-and-a2ui).
+</Note>

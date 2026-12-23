@@ -127,3 +127,7 @@ data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"你好"}
 | `live_stop` | 结束实时会话。 |
 
 服务端消息使用 `type` 字段：`run_created`、`run_status`、`agui_event`、`live_started`、`live_agui_event`、`live_stopped`、`live_error`。服务端会强制执行 App 级与用户级 Live BIDI 并发配额。
+
+<Note>
+  关于二进制 PCM 音频帧结构、Live BIDI 两种语音架构、看门狗与错误码，以及 A2UI 动态界面协商机制，请参阅 [实时语音与 A2UI 动态界面](/zh/guides/realtime-and-a2ui)。
+</Note>

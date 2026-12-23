@@ -1,0 +1,413 @@
+---
+title: "Android (Kotlin) SDK"
+description: "Integrate :saas-agent-core and :saas-agent-android into Kotlin, Jetpack Compose, and ViewModel apps with Keystore auth, SQLite recovery, and Live voice."
+---
+
+The native Kotlin SDK targets Android API 26+ (`minSdk = 26`, `compileSdk = 36`), Java 17, Kotlin 2.0+, and Coroutines 1.8+. It is split into two artifacts:
+
+- `:saas-agent-core` — pure Kotlin/JVM core: single-flight auth refresh, AG-UI 1.0 protocol models, HTTP/SSE/WebSocket transports, `ResilientRunController`, `A2uiSurfaceEngine`, and `AguiEventReducer`.
+- `:saas-agent-android` — Android adapters: `AndroidKeystoreTokenStore` (AES-256-GCM), `AndroidSQLiteRunCheckpointStore`, `AndroidNetworkMonitor`, `AndroidAttachmentProcessor`, `AndroidLiveAudioEngine`, and `SaasAgentAndroid`.
+
+<Note>
+  New to Bahew Agent? Read the [SDK overview & integration flow](/guides/sdks) first to set up your App API key and backend `POST /v1/apps/users/exchange-token` endpoint.
+</Note>
+
+## Gradle setup
+
+<CodeGroup>
+  ```kotlin Composite build (recommended for dev)
+  // settings.gradle.kts
+  includeBuild("../path/to/saasagent/sdk/android") {
+      dependencySubstitution {
+          substitute(module("com.saasagent.sdk:saas-agent-core"))
+              .using(project(":saas-agent-core"))
+          substitute(module("com.saasagent.sdk:saas-agent-android"))
+              .using(project(":saas-agent-android"))
+      }
+  }
+
+  // app/build.gradle.kts
+  dependencies {
+      implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+  }
+  ```
+
+  ```powershell Build AAR / JAR artifacts
+  cd sdk/android
+  .\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease --no-daemon
+
+  # Outputs:
+  # saas-agent-core/build/libs/saas-agent-core-0.1.0.jar
+  # saas-agent-android/build/outputs/aar/saas-agent-android-release.aar
+  ```
+</CodeGroup>
+
+### Permissions
+
+`:saas-agent-android` already declares `INTERNET`, `ACCESS_NETWORK_STATE`, and `MODIFY_AUDIO_SETTINGS`. If you enable Live voice (`AndroidLiveAudioEngine`), add and request `RECORD_AUDIO` at runtime (and optionally `BLUETOOTH_CONNECT` on Android 12+ for Bluetooth headset routing):
+
+```xml
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<!-- Optional: Android 12+ Bluetooth headset routing -->
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+```
+
+## Initialize the client
+
+Create a single `SaasAgentAndroidClient` instance in your `Application` class (or Hilt / Koin `@Singleton` module):
+
+```kotlin
+import android.app.Application
+import com.saasagent.sdk.android.SaasAgentAndroid
+import com.saasagent.sdk.android.SaasAgentAndroidClient
+import com.saasagent.sdk.auth.RuntimeAuthOptions
+import com.saasagent.sdk.auth.TokenSession
+import com.saasagent.sdk.runtime.ResiliencePolicy
+
+class MyApplication : Application() {
+    lateinit var agentSdk: SaasAgentAndroidClient
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        agentSdk = SaasAgentAndroid.create(
+            context = this,
+            baseUrl = "https://agent.bahew.com",
+            authOptions = RuntimeAuthOptions(
+                refreshLeewaySeconds = 60L, // proactively refresh 60s before expiry
+            ),
+            resiliencePolicy = ResiliencePolicy(
+                maxStreamReconnectAttempts = 12,
+                initialBackoffMs = 500L,
+                maxBackoffMs = 15_000L,
+                createRunRetriesOnNetworkError = 3,
+            ),
+        )
+    }
+
+    override fun onTerminate() {
+        super.onTerminate()
+        agentSdk.close() // releases ConnectivityManager callback and SQLite handle
+    }
+}
+```
+
+## Authenticate and manage TokenSession
+
+<Warning>
+  Never embed an `sk-app-*` App API key in your APK or AAB. Exchange your user's identity on your own backend (`POST /v1/apps/users/exchange-token`) and pass the returned tokens to `setTokenSession`.
+</Warning>
+
+`AndroidKeystoreTokenStore` encrypts tokens with AES-256-GCM backed by Android Keystore:
+
+```kotlin
+// Note: exchange-token returns the user ID under the field name `id`.
+suspend fun onLoginSuccess(
+    accessToken: String,
+    refreshToken: String,
+    expiresInSeconds: Long,
+    userId: String,
+    appId: String,
+) {
+    agentSdk.client.setTokenSession(
+        TokenSession(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            expiresInSeconds = expiresInSeconds,
+            userId = userId,
+            appId = appId,
+        )
+    )
+}
+
+// Sign out: revoke JWT jti and refresh token remotely, then wipe Keystore
+suspend fun logout() {
+    agentSdk.client.auth.logout(revokeAll = false)
+}
+```
+
+For external **OIDC IdPs**, set `RuntimeAuthOptions(appId = "...", appSlug = "...")` during initialization and call `setTokenSession(TokenSession(accessToken = oidcJwt))`.
+
+`AuthCoordinator` serializes `POST /v1/auth/refresh` behind a Kotlin `Mutex` (single-flight), protecting against refresh-token reuse revocation when multiple requests hit `401` simultaneously.
+
+## Discover Agents, Conversations, and Memories
+
+```kotlin
+val sdk = agentSdk.client
+
+// 1. List enabled Agents for this App (GET /v1/apps/me/agents)
+val agents = sdk.apps.listBoundAgents()
+val targetAgentId = agents.first().agentId
+
+// 2. Fetch AG-UI capabilities (GET /v1/agents/{agentId}/agui/capabilities)
+val capabilities = sdk.apps.getAgentCapabilities(targetAgentId)
+
+// 3. Create or reuse a Conversation
+val conversation = sdk.conversations.create(
+    agentId = targetAgentId,
+    title = "New conversation",
+)
+val conversationId = conversation.id
+```
+
+Common helpers:
+
+- `sdk.conversations.list()` / `getMessages(conversationId)` / `getState(conversationId)`
+- `sdk.conversations.rotateSession(conversationId)` — rotates the underlying ADK Session while keeping `conversation_id`
+- `sdk.conversations.rewind(conversationId, rewindBeforeInvocationId)` — rolls back state and artifacts
+- `sdk.memories.list(category, limit)` / `search(...)` / `update(memoryId, UpdateMemoryRequest(...))` / `delete(memoryId)`
+
+## Complete `ChatViewModel` example
+
+`sdk.runs.sendMessageAndStream(...)` generates an `Idempotency-Key`, saves a local checkpoint in SQLite, creates a decoupled Run (`?stream=false`), and streams `GET /v1/runs/{runId}/events?after_seq={lastSeq}` with automatic deduplication and reconnect.
+
+```kotlin
+class ChatViewModel(
+    private val agentSdk: SaasAgentAndroidClient,
+    private val conversationId: String,
+) : ViewModel() {
+
+    private val sdk = agentSdk.client
+    private val _uiState = MutableStateFlow(RunUiState())
+    val uiState: StateFlow<RunUiState> = _uiState.asStateFlow()
+
+    private var activeRunJob: Job? = null
+
+    fun sendMessage(text: String, attachmentUris: List<Uri> = emptyList()) {
+        activeRunJob?.cancel()
+        activeRunJob = viewModelScope.launch {
+            try {
+                // 1. Downscale images and validate 10 MiB limit before POST /v1/files
+                val fileIds = attachmentUris.map { uri ->
+                    agentSdk.attachments.uploadUri(
+                        uri = uri,
+                        options = AttachmentOptions(
+                            purpose = "attachment",
+                            maxImageDimensionPx = 2048,
+                            jpegQuality = 85,
+                        ),
+                    ).id
+                }
+
+                // 2. Start decoupled Run with automatic reconnect
+                val frames = sdk.runs.sendMessageAndStream(
+                    conversationId = conversationId,
+                    message = text,
+                    fileIds = fileIds,
+                    forwardedProps = A2uiProtocolConstants.defaultV10ForwardedProps(),
+                    autoResumeOnCrash = true,
+                )
+
+                // 3. Coalesce high-frequency deltas (33ms window) for 60/120fps Compose rendering
+                sdk.runs.observeUiState(frames, coalesceWindowMs = 33L)
+                    .collect { state -> _uiState.value = state }
+            } catch (e: SaasAgentApiException) {
+                handleApiError(e)
+            }
+        }
+    }
+
+    fun cancelCurrentRun() {
+        val runId = _uiState.value.runId ?: return
+        viewModelScope.launch {
+            runCatching { sdk.runs.cancel(runId) }
+        }
+    }
+}
+```
+
+### Key `RunUiState` fields
+
+| Field | Purpose |
+| --- | --- |
+| `phase: RunPhase` | `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`. |
+| `messages: List<StreamingTextMessage>` | Streaming message bubbles with `isComplete` and `subagentRunId`. |
+| `reasoningMessages` | Visible when `capabilities.reasoning.supported == true`; otherwise check `activeSteps.contains("thinking")`. |
+| `progressActivities` | `ACTIVITY_SNAPSHOT(PROGRESS)` updates before first token or during long tool calls. |
+| `toolCalls: List<ToolCallState>` | Tool name, streaming arguments JSON, and result. |
+| `subagents` | Parallel sub-agent delegation branches. |
+| `a2uiSurfaces` / `parsedA2uiSurfaces` | Raw `a2ui-surface` events and `A2uiSurfaceEngine` models with `@path` binding resolved. |
+| `sharedState: JsonElement` | `user:` state updated via RFC 6902 `STATE_DELTA`. |
+| `interrupts` | Check `isAwaitingHumanApproval` vs `isAwaitingBackgroundTool`. |
+
+## Process-death & background recovery
+
+Reconcile pending SQLite checkpoints on `Lifecycle.Event.ON_START` or `ViewModel` initialization:
+
+```kotlin
+fun recoverInFlightRuns() {
+    viewModelScope.launch {
+        val pendingRuns = sdk.runs.reconcilePending(conversationId)
+        for (run in pendingRuns) {
+            val cp = agentSdk.checkpointStore.getByRunId(run.id)
+            val afterSeq = cp?.lastSeq ?: 0L
+            // Follows resumedByRunId automatically if the server auto-resumed an LRO
+            val tailFrames = sdk.runs.followRunChain(runId = run.id, afterSeq = afterSeq)
+            sdk.runs.observeUiState(tailFrames).collect { state ->
+                _uiState.value = state
+            }
+        }
+    }
+}
+```
+
+## HITL approval vs background LRO
+
+```kotlin
+// Show approval dialog only when uiState.value.isAwaitingHumanApproval == true
+fun submitApproval(pausedRunId: String, interrupt: AguiInterrupt, approved: Boolean) {
+    viewModelScope.launch {
+        val frames = sdk.runs.resumeAndStream(
+            pausedRunId = pausedRunId,
+            confirmed = approved,
+            payload = buildJsonObject { put("approved", approved) },
+            interruptId = interrupt.id,
+            toolCallId = interrupt.toolCallId,
+        )
+        sdk.runs.observeUiState(frames).collect { state ->
+            _uiState.value = state
+        }
+    }
+}
+// When uiState.value.isAwaitingBackgroundTool == true (e.g. generate_video),
+// do not show an approval dialog; use followRunChain or poll sdk.media.getTask().
+```
+
+## Media generation & end-user credits
+
+```kotlin
+// Credit balance and ledger
+val wallet = sdk.users.getMyCredits()          // GET /v1/users/me/credits
+val ledger = sdk.users.getMyCreditLedger(20)   // GET /v1/users/me/credits/ledger
+
+// Discover media models & generate an image
+val imageModels = sdk.media.listModels(modality = "image")
+val imgRes = sdk.media.generateImages(
+    GenerateImageRequest(
+        prompt = "Minimalist green gradient journaling app icon",
+        size = "1024x1024",
+        conversationId = conversationId,
+    )
+)
+val fullImageUrl = sdk.resolveMediaUrl(imgRes.mediaUrl) // pass to Coil / Glide
+
+// Asynchronous video generation (HTTP 206 Range streaming for ExoPlayer / Media3)
+val vidTask = sdk.media.generateVideo(
+    GenerateVideoRequest(
+        prompt = "Slow camera push forward",
+        firstFrameArtifact = imgRes.filename,
+        firstFrameVersion = imgRes.version,
+        duration = 5,
+        resolution = "768P",
+        conversationId = conversationId,
+    )
+)
+val taskStatus = sdk.media.getTask(vidTask.taskId, sync = true)
+if (taskStatus.status == "completed" && taskStatus.mediaUrl != null) {
+    val videoPlayUrl = sdk.resolveMediaUrl(taskStatus.mediaUrl)
+}
+```
+
+## Live BIDI real-time voice
+
+Use `LiveVoiceSessionController` for binary PCM transport, hardware `AEC`/`NS`/`AGC`, soft mute, Bluetooth/wired/speaker/earpiece audio routing, `AudioFocus` handling, unified captions, and decoupled RMS audio levels:
+
+```kotlin
+val voiceSession = agentSdk.openLiveVoiceSession(
+    conversationId = conversationId,
+    audioConfig = LiveAudioConfig(defaultAudioRoute = LiveAudioRoute.AUTO),
+    preferBinaryAudio = true,
+)
+
+val uiJob = viewModelScope.launch {
+    voiceSession.state.collect { state ->
+        // state.phase: IDLE / CONNECTING / LISTENING / TOOL_RUNNING / SPEAKING / STOPPED / ERROR
+        // state.captions: merged append/replace captions
+    }
+}
+
+val meterJob = viewModelScope.launch {
+    launch { voiceSession.inputAudioLevel.collect { level -> /* mic waveform 0f..1f */ } }
+    launch { voiceSession.outputAudioLevel.collect { level -> /* speaker waveform 0f..1f */ } }
+}
+
+// Call after RECORD_AUDIO runtime permission is granted
+voiceSession.start()
+
+// Controls
+voiceSession.toggleMute()
+voiceSession.setAudioRoute(LiveAudioRoute.SPEAKER) // AUTO / SPEAKER / EARPIECE / BLUETOOTH / WIRED_HEADSET
+voiceSession.bargeIn()
+voiceSession.sendText("Summarize what you just said.")
+voiceSession.sendImageFrame(jpegBytes)
+voiceSession.resume() // resumes with latest resumptionHandle
+
+// Hang up
+voiceSession.close()
+meterJob.cancel()
+uiJob.cancel()
+```
+
+For custom frame handling, you can also use `sdk.openWebSocket(conversationId)` directly with `AndroidLiveAudioEngine`; downlink binary PCM arrives on `ws.audioFrames` separately from `ws.messages`. See [Real-time voice & A2UI](/guides/realtime-and-a2ui) for frame details.
+
+## Routines, triggers, credentials & knowledge search
+
+```kotlin
+// 1. Scheduled routines & ambient triggers
+val routine = sdk.routines.create(
+    CreateRoutineRequest(
+        agentId = agentId,
+        name = "Daily Digest",
+        prompt = "Summarize today's highlights",
+        cronExpression = "0 21 * * *",
+        timezone = "Asia/Shanghai",
+    )
+)
+val manualRun = sdk.routines.triggerNow(routine.id)
+val triggered = sdk.apps.triggerAgent(
+    agentId = agentId,
+    request = TriggerAgentRequest(
+        eventType = "expense.submitted",
+        eventId = "exp-20261223-001",
+        source = "finance-app",
+    ),
+    idempotencyKey = "exp-20261223-001",
+)
+
+// 2. End-user tool credentials (metadata only; plaintext never returned)
+sdk.userCredentials.upsert(
+    credentialKey = "gdrive-auth",
+    request = UpsertUserCredentialRequest(
+        authType = "oauth2",
+        accessToken = accessToken,
+        refreshToken = refreshToken,
+        expiresAt = expiresAtEpochSec,
+    ),
+)
+
+// 3. Hybrid knowledge base search & chunk inspection
+val hits = sdk.knowledge.search(kbId = kbId, query = "refund policy", topK = 5, fusionMode = "rrf")
+val multi = sdk.knowledge.searchMulti(
+    KnowledgeMultiSearchRequest(kbIds = listOf("*"), query = "SLA", fusionMode = "rrf", synthesizeAnswer = true)
+)
+val chunks = sdk.knowledge.listDocumentChunks(kbId = kbId, documentId = docId, limit = 50, offset = 0)
+```
+
+## Error triage
+
+| `error.kind` | HTTP | Meaning | Recommended action |
+| --- | --- | --- | --- |
+| `UNAUTHENTICATED` | `401` | JWT expired and refresh failed | Clear Keystore session and re-authenticate via your backend. |
+| `PAYMENT_REQUIRED` | `402` | Insufficient App wallet balance or user credits | Prompt user to top up or upgrade plan. |
+| `PERMISSION_DENIED` | `403` | App suspended, user disabled, or restricted model | Show permission message; do not retry. |
+| `QUOTA_EXCEEDED` | `429` | RPM, TPM, or concurrency limit hit | Back off and ask the user to retry shortly. |
+| `CONFLICT` | `409` | Idempotency payload mismatch or state conflict | Generate a new `Idempotency-Key` or refresh state. |
+| `DOMAIN_ERROR` | `400` | Invalid request or file exceeds `max_upload_bytes` | Display `e.message`. |
+
+## Go-live checklist
+
+- Confirm your APK / AAB contains zero `sk-app-*` or `X-Platform-Admin-Key` values.
+- Use `sdk.runs.sendMessageAndStream` for all chat turns and wire `reconcilePending` on `ON_START`.
+- Run images through `AndroidAttachmentProcessor` before upload to enforce downscaling and the 10 MiB limit.
+- Release `agentSdk.close()` and `voiceSession.close()` cleanly when tearing down components.
+- Verify `:saas-agent-android`'s bundled `consumer-rules.pro` is active when enabling R8/ProGuard shrinking.

@@ -18,7 +18,7 @@ Bahew Agent includes a media generation pipeline and a complete billing loop for
 ```json
 {
   "prompt": "A minimal journaling app icon, flat green gradient",
-  "model": "gpt-image-1",
+  "model": "gpt-image-2",
   "size": "1024x1024",
   "quality": "high",
   "n": 1,
@@ -40,8 +40,8 @@ Bahew Agent includes a media generation pipeline and a complete billing loop for
 {
   "prompt": "Slow pan over a misty mountain lake at sunrise",
   "model": "MiniMax-H3-Lite",
-  "duration": 6,
-  "resolution": "1080p",
+  "duration": 5,
+  "resolution": "768P",
   "aspect_ratio": "16:9",
   "first_frame_url": "https://example.com/frame.png"
 }
@@ -108,7 +108,7 @@ Superadmin endpoints for platform operations:
 | `GET /v1/platform/dashboard/overview` | Platform JWT | Cross-App usage, error rate, active runs, and storage. |
 | `GET /v1/platform/dashboard/apps/{app_id}/analytics` | Platform JWT | Per-App latency, error rate, and daily trends. |
 | `GET /v1/platform/dashboard/runs` | Platform JWT | Recent and active runs across owned Apps. |
-| `GET /metrics` | Optional Bearer | Prometheus metrics text endpoint (set `SAAS_AGENT_METRICS_BEARER_TOKEN` to protect it in production). |
+| `GET /metrics` | Optional Bearer | Prometheus metrics text endpoint (set `SAAS_AGENT_METRICS_AUTH_TOKEN` to protect it in production). |
 
 ### App-level media routing (BYOK)
 

@@ -1,0 +1,408 @@
+---
+title: "TypeScript / Web SDK"
+description: "在 React、Vue、Next.js、Electron 与 Node.js 20+ 中接入 @saas-agent/sdk，内置自动刷新、断线重连、A2UI 与实时语音。"
+---
+
+`@saas-agent/sdk` 是零运行时依赖的 ESM SDK，仅依赖标准 Web API（`fetch`、`ReadableStream`、`FormData`、`Blob`、`WebSocket`、`crypto.subtle` 与 `AudioContext`），支持现代浏览器、Electron、Deno、Bun 与 Node.js 20+。
+
+<Note>
+  首次接入请先阅读 [SDK 总览与完整接入流程](/zh/guides/sdks)，完成 App API Key 配置与后端 `POST /v1/apps/users/exchange-token` 换票接口。
+</Note>
+
+## 安装与引入
+
+### 运行要求
+
+- 浏览器：现代 Chromium / Safari / Firefox（启用麦克风实时语音需 HTTPS 或 `localhost`）。
+- 工具链 / 服务端：Node.js 20+（或 Deno / Bun）与 TypeScript 5.7+。
+- 导出入口：
+  - `@saas-agent/sdk` — 核心层 + 浏览器适配层全量导出。
+  - `@saas-agent/sdk/browser` — 仅浏览器适配层（SSR 安全，Node/SSR 导入时不访问 `window` 或 `localStorage`）。
+
+### 构建与本地引用
+
+```bash
+cd sdk/typescript
+npm run typecheck   # 严格类型检查
+npm run test        # Node 原生测试
+npm run build       # 输出 ESM + .d.ts 到 dist/
+```
+
+在 monorepo 或本地宿主项目中通过 workspace 或 `file:` 引用：
+
+```json
+{
+  "dependencies": {
+    "@saas-agent/sdk": "file:../path/to/saasagent/sdk/typescript"
+  }
+}
+```
+
+## 初始化客户端
+
+### 浏览器端（`SaasAgentBrowser`）
+
+```ts
+import { SaasAgentBrowser } from "@saas-agent/sdk";
+
+export const webSdk = SaasAgentBrowser.create({
+  baseUrl: "https://agent.bahew.com",
+  authOptions: {
+    refreshLeewaySeconds: 60, // 过期前 60 秒自动预刷新
+  },
+  resiliencePolicy: {
+    maxStreamReconnectAttempts: 12,
+    initialBackoffMs: 500,
+    maxBackoffMs: 15_000,
+    createRunRetriesOnNetworkError: 3,
+  },
+  // 默认使用 sessionStorage；需要跨标签页保留登录态时可显式传入 localStorage
+  // tokenStorage: localStorage,
+});
+
+export const sdk = webSdk.client;
+```
+
+### Node.js / 服务端（`SaasAgentClient`）
+
+```ts
+import { SaasAgentClient } from "@saas-agent/sdk";
+
+export const serverSdk = new SaasAgentClient({
+  baseUrl: "https://agent.bahew.com",
+  token: process.env.BAHEW_APP_API_KEY, // 仅限服务端！
+});
+```
+
+## 认证与 TokenSession 管理
+
+<Warning>
+  严禁在浏览器 `SaasAgentBrowser` 中传入 `sk-app-*` Key。请始终通过自有业务后端调用 `exchange-token` 换取短期终端用户 JWT 与 Refresh Token。
+</Warning>
+
+```ts
+// 业务后端换票成功后写入 SDK
+await sdk.setTokenSession({
+  access_token: session.access_token,
+  refresh_token: session.refresh_token,
+  expires_in: session.expires_in,
+  user_id: session.id,
+  app_id: session.app_id,
+});
+
+// 退出登录：远端吊销 Refresh Token 并清理本地存储
+await sdk.auth.logout({ revokeAll: false });
+```
+
+若使用外部 **OIDC IdP**，初始化时传入 `authOptions: { appId: "...", appSlug: "..." }`（自动附带 `X-App-Id` 或 `X-App-Slug`），并调用 `await sdk.setTokenSession({ access_token: oidcJwt })`。
+
+由于服务端 `POST /v1/auth/refresh` 会执行 Refresh Token 复用检测，SDK 内部的 `AuthCoordinator` 已使用 Promise 单飞锁串行化刷新，多个并发 `401` 只会触发一次刷新请求。
+
+## 发现 Agent、会话与记忆管理
+
+```ts
+// 1. 拉取当前 App 可用的 Agent 列表（自有 + 绑定）
+const agents = await sdk.apps.listBoundAgents();
+const agentId = agents[0]!.agent_id;
+
+// 2. 获取 AG-UI 能力声明（控制思考折叠框、附件按钮、A2UI 容器）
+const capabilities = await sdk.apps.getAgentCapabilities(agentId);
+
+// 3. 创建或复用 Conversation
+const conversation = await sdk.conversations.create({
+  agentId,
+  title: "新对话",
+});
+```
+
+常用会话与记忆方法：
+
+- `sdk.conversations.list()` / `get(id)` / `update(id, ...)` / `delete(id)`
+- `sdk.conversations.getMessages(conversationId)` — 获取用户态历史消息（无 ADK 内部字段）
+- `sdk.conversations.getState(conversationId)` — 获取公开 `user:` 状态与压缩摘要
+- `sdk.conversations.rotateSession(conversationId)` — 轮换底层 ADK Session（保持 `conversation_id` 不变）
+- `sdk.conversations.rewind(conversationId, rewindBeforeInvocationId)` — 回退状态与 Artifact
+- `sdk.memories.upsert(...)` / `list(...)` / `search(...)` / `merge(...)` / `update(id, ...)` / `delete(id)`
+
+## 流式解耦 Run 与框架集成
+
+`sdk.runs.sendMessageAndStream(...)` 内置完整生产韧性流水线：
+
+1. 生成 `Idempotency-Key` 并在 `BrowserStorageRunCheckpointStore`（`localStorage`）持久化 `RunCheckpoint`；
+2. 调用 `POST /v1/conversations/{id}/runs?stream=false` 创建后台解耦 Run（弱网超时按同键幂等重试）；
+3. 订阅 `GET /v1/runs/{runId}/events?after_seq={lastSeq}`，自动去重并断网续传。
+
+<CodeGroup>
+  ```ts 原生 TypeScript
+  import { A2uiProtocolConstants } from "@saas-agent/sdk";
+
+  const controller = new AbortController();
+  const fileIds = await Promise.all(
+    selectedFiles.map((f) => webSdk.attachments.uploadFile(f).then((r) => r.id)),
+  );
+
+  const frames = sdk.runs.sendMessageAndStream(conversationId, {
+    message: "分析这张截图",
+    fileIds,
+    forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+    autoResumeOnCrash: true,
+    signal: controller.signal,
+  });
+
+  for await (const uiState of sdk.runs.observeUiState(frames, { coalesceWindowMs: 33 })) {
+    render(uiState);
+  }
+
+  // 取消当前 Run
+  // controller.abort();
+  // await sdk.runs.cancel(currentRunId);
+  ```
+
+  ```ts React Hook
+  import { useRef, useState, useSyncExternalStore } from "react";
+  import {
+    A2uiProtocolConstants,
+    createInitialRunUiState,
+    type RunUiState,
+  } from "@saas-agent/sdk";
+  import { webSdk, sdk } from "./agentSdk";
+
+  export function useAgentChat(conversationId: string) {
+    const [uiState, setUiState] = useState<RunUiState>(() => createInitialRunUiState());
+    const abortRef = useRef<AbortController | null>(null);
+
+    async function sendMessage(text: string, files: File[] = []) {
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      const fileIds = await Promise.all(
+        files.map((f) => webSdk.attachments.uploadFile(f, { signal: ac.signal }).then((r) => r.id)),
+      );
+
+      const frames = sdk.runs.sendMessageAndStream(conversationId, {
+        message: text,
+        fileIds,
+        forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+        autoResumeOnCrash: true,
+        signal: ac.signal,
+      });
+
+      for await (const next of sdk.runs.observeUiState(frames)) {
+        setUiState(next);
+      }
+    }
+
+    return { uiState, sendMessage, abort: () => abortRef.current?.abort() };
+  }
+
+  // 实时语音状态天然兼容 useSyncExternalStore：
+  // const voiceState = useSyncExternalStore(
+  //   (cb) => voiceSession.state.subscribe(cb),
+  //   () => voiceSession.state.value,
+  // );
+  ```
+
+  ```ts Vue 3 Composable
+  import { shallowRef, onScopeDispose } from "vue";
+  import {
+    A2uiProtocolConstants,
+    createInitialRunUiState,
+    type RunUiState,
+  } from "@saas-agent/sdk";
+  import { sdk } from "./agentSdk";
+
+  export function useAgentChat(conversationId: string) {
+    const uiState = shallowRef<RunUiState>(createInitialRunUiState());
+    let abortController: AbortController | null = null;
+
+    async function sendMessage(message: string) {
+      abortController?.abort();
+      abortController = new AbortController();
+      const frames = sdk.runs.sendMessageAndStream(conversationId, {
+        message,
+        forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+        signal: abortController.signal,
+      });
+      for await (const next of sdk.runs.observeUiState(frames)) {
+        uiState.value = next;
+      }
+    }
+
+    onScopeDispose(() => abortController?.abort());
+    return { uiState, sendMessage };
+  }
+  ```
+</CodeGroup>
+
+### `RunUiState` 核心字段
+
+| 字段 | 说明 |
+| --- | --- |
+| `phase` | `IDLE` / `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`。 |
+| `messages` | 流式文本气泡（`messageId`、`role`、`text`、`isComplete`、`subagentRunId`）。 |
+| `reasoningMessages` | 推理模型思考流内容（未开启时可通过 `activeSteps.has("thinking")` 显示加载占位）。 |
+| `progressActivities` | 首字前与工具等待期 `PROGRESS` 心跳快照。 |
+| `toolCalls` | 工具名称、流式参数 JSON 与执行结果。 |
+| `subagents` | 多 Agent 并行分支状态。 |
+| `a2uiSurfaces` / `parsedA2uiSurfaces` | 原始 `a2ui-surface` 活动与经 `A2uiSurfaceEngine` 自动归约的 A2UI v1.0 / v0.9 界面模型。 |
+| `sharedState` | 经 RFC 6902 `STATE_DELTA` 实时同步的 `user:` 状态。 |
+| `interrupts` / `isAwaitingHumanApproval` / `isAwaitingBackgroundTool` | 区分 HITL 人工审批与后台长任务（LRO）。 |
+
+## 页面刷新与标签页关闭恢复
+
+在聊天页挂载时调用 `reconcilePending`，无缝接续尚未终结的 Run：
+
+```ts
+async function recoverInFlightRuns(conversationId: string) {
+  const pendingRuns = await sdk.runs.reconcilePending(conversationId);
+  for (const run of pendingRuns) {
+    const cp = webSdk.checkpointStore.getByRunId(run.id);
+    const afterSeq = cp?.lastSeq ?? 0;
+    const tailFrames = sdk.runs.followRunChain(run.id, afterSeq);
+    for await (const state of sdk.runs.observeUiState(tailFrames)) {
+      render(state);
+    }
+  }
+}
+```
+
+## HITL 人工审批与后台 LRO 区分
+
+```ts
+if (uiState.isAwaitingHumanApproval) {
+  const interrupt = uiState.interrupts[0];
+  if (interrupt && uiState.runId) {
+    const frames = sdk.runs.resumeAndStream(uiState.runId, {
+      confirmed: true,
+      payload: { approved: true },
+      interruptId: interrupt.id,
+      toolCallId: interrupt.toolCallId,
+    });
+    for await (const state of sdk.runs.observeUiState(frames)) {
+      render(state);
+    }
+  }
+}
+// 若 uiState.isAwaitingBackgroundTool === true（如视频生成），
+// 服务端完成后会自动恢复子 Run，调用 followRunChain 即可无缝跟进。
+```
+
+## 媒体生成与终端用户积分
+
+```ts
+// 积分钱包与流水
+const wallet = await sdk.users.getMyCredits();
+const ledger = await sdk.users.getMyCreditLedger(20);
+
+// 图片生成（直接绑定 <img src={fullImageUrl} />）
+const models = await sdk.media.listModels("image");
+const img = await sdk.media.generateImages({
+  prompt: "简洁的日记应用图标，绿色渐变扁平风格",
+  size: "1024x1024",
+  conversation_id: conversationId,
+});
+const fullImageUrl = sdk.resolveMediaUrl(img.media_url);
+
+// 异步视频生成（支持 HTTP 206 Range 边下边播）
+const vid = await sdk.media.generateVideo({
+  prompt: "镜头缓缓推进",
+  first_frame_artifact: img.filename,
+  first_frame_version: img.version,
+  duration: 5,
+  resolution: "768P",
+  conversation_id: conversationId,
+});
+const task = await sdk.media.getTask(vid.task_id, true);
+const videoPlayUrl = task.media_url ? sdk.resolveMediaUrl(task.media_url) : null;
+```
+
+## Live BIDI 实时语音
+
+```ts
+const voiceSession = webSdk.openLiveVoiceSession(conversationId, {
+  preferBinaryAudio: true,
+});
+
+const unsubState = voiceSession.state.subscribe((state) => {
+  // state.phase: IDLE / CONNECTING / LISTENING / TOOL_RUNNING / SPEAKING / STOPPED / ERROR
+  // state.captions: 自动按 append/replace 与 is_final 合并后的字幕列表
+}, true);
+
+const unsubIn = voiceSession.inputAudioLevel.subscribe((lvl) => updateMicWave(lvl));
+const unsubOut = voiceSession.outputAudioLevel.subscribe((lvl) => updateSpeakerWave(lvl));
+
+// 需在用户手势事件内调用，以满足浏览器 AudioContext 自动播放策略
+await voiceSession.start();
+
+voiceSession.toggleMute();
+voiceSession.bargeIn();
+voiceSession.sendText("帮我总结一下");
+await voiceSession.resume(); // 自动携带最新 resumptionHandle
+
+// 挂断释放麦克风与 WebSocket
+voiceSession.close();
+unsubState();
+unsubIn();
+unsubOut();
+```
+
+二进制 PCM 帧结构与看门狗限制详见 [实时语音与 A2UI 动态界面](/zh/guides/realtime-and-a2ui)。
+
+## 定时任务、事件触发、工具凭据、知识库与 Webhook 验签
+
+```ts
+// 1. 定时任务 & 入站事件触发
+const routine = await sdk.routines.create({
+  agent_id: agentId,
+  name: "每日摘要",
+  prompt: "总结今天的重点事项",
+  cron_expression: "0 21 * * *",
+  timezone: "Asia/Shanghai",
+});
+await sdk.routines.triggerNow(routine.id);
+await sdk.apps.triggerAgent(agentId, { event_type: "expense.submitted", event_id: "exp-1" }, "exp-1");
+
+// 2. 终端用户工具凭据（仅返回元数据，绝不回显明文 Token）
+await sdk.userCredentials.upsert("gdrive-auth", {
+  auth_type: "oauth2",
+  access_token: accessToken,
+  refresh_token: refreshToken,
+});
+const creds = await sdk.userCredentials.list();
+
+// 3. 知识库混合检索与切片浏览
+const hits = await sdk.knowledge.search(kbId, "退款政策", { topK: 5, fusionMode: "rrf" });
+const multi = await sdk.knowledge.searchMulti({ kb_ids: ["*"], query: "SLA", synthesize_answer: true });
+const chunks = await sdk.knowledge.listDocumentChunks(kbId, docId, { limit: 50, offset: 0 });
+
+// 4. 在 Node.js / Edge 后端验签 Webhook（使用 Web Crypto）
+import { verifyWebhookSignature } from "@saas-agent/sdk";
+
+const valid = await verifyWebhookSignature({
+  secret: process.env.WEBHOOK_SECRET!,
+  signatureHeader: req.headers.get("x-saasagent-signature") ?? "",
+  timestampHeader: req.headers.get("x-saasagent-timestamp") ?? "",
+  rawBody: await req.text(),
+  toleranceSeconds: 300,
+});
+```
+
+## 错误分诊
+
+| `error.kind` | HTTP | 含义 | 推荐动作 |
+| --- | --- | --- | --- |
+| `UNAUTHENTICATED` | `401` | JWT 失效且 Refresh 失败 | 清空会话并引导重新登录 / 向业务后端换票。 |
+| `PAYMENT_REQUIRED` | `402` | App 钱包余额不足或用户积分不足 | 提示余额不足 / 引导订阅或充值。 |
+| `PERMISSION_DENIED` | `403` | App 已停用、用户被禁用或模型受限 | 展示权限提示，不重试。 |
+| `QUOTA_EXCEEDED` | `429` | 触发 RPM / TPM / 并发限流 | 提示稍后重试并退避。 |
+| `CONFLICT` | `409` | 同一 `Idempotency-Key` 载荷不一致或状态冲突 | 重新生成 `Idempotency-Key` 或刷新状态。 |
+| `DOMAIN_ERROR` | `400` | 参数错误或文件超出 `max_upload_bytes` | 提示具体 `error.message`。 |
+
+## 上线前检查清单
+
+- 确认前端构建产物中不含任何 `sk-app-*` 或 `X-Platform-Admin-Key`。
+- 确认服务端 CORS 允许 `Authorization`、`Idempotency-Key`、`Last-Event-ID` 与 `Content-Type`。
+- 浏览器实时语音页面必须部署在 **HTTPS**（或本地 `localhost`），并在用户点击手势回调中调用 `voiceSession.start()`。
+- 在聊天页初始化时调用 `sdk.runs.reconcilePending(conversationId)` 恢复未完成的 Run。
+- 组件卸载或退出登录时调用 `voiceSession.close()` 与 `webSdk.close()` 释放设备与监听。

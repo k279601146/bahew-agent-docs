@@ -1,0 +1,239 @@
+{
+  "POST /v1/platform/auth/register": {
+    "email": "dev@example.com",
+    "password": "your-strong-password",
+    "display_name": "Dev Team"
+  },
+  "POST /v1/platform/auth/login": {
+    "email": "dev@example.com",
+    "password": "your-strong-password"
+  },
+  "POST /v1/apps": {
+    "slug": "my-diary-app",
+    "name": "My Diary App",
+    "rpm_limit": 120,
+    "tpm_limit": 200000,
+    "max_concurrent_runs": 10
+  },
+  "POST /v1/apps/users": {
+    "external_sub": "user-10001",
+    "display_name": "Zhang San",
+    "email": "zhangsan@example.com"
+  },
+  "POST /v1/apps/users/exchange-token": {
+    "external_sub": "user-10001",
+    "create_if_missing": true,
+    "display_name": "Zhang San",
+    "expires_in_minutes": 60
+  },
+  "POST /v1/apps/api-keys": {
+    "name": "backend-prod-key",
+    "scopes": ["agents:read", "agents:write", "app:manage"]
+  },
+  "POST /v1/apps/{app_id}/agents/{agent_id}/bind": {
+    "is_enabled": true,
+    "allowed_tools_override": ["search_knowledge_base"],
+    "config_override": {
+      "temperature": 0.4
+    }
+  },
+  "POST /v1/auth/refresh": {
+    "refresh_token": "rt_user_xxxxxxxxxxxxxxxx",
+    "expires_in_minutes": 60
+  },
+  "POST /v1/auth/logout": {
+    "refresh_token": "rt_user_xxxxxxxxxxxxxxxx",
+    "revoke_all": false
+  },
+  "POST /v1/agents": {
+    "slug": "diary-coach",
+    "name": "Diary Coach",
+    "template_type": "llm_assistant",
+    "system_instruction": "You are a warm, concise journaling coach.",
+    "model_provider": "gemini",
+    "model_name": "gemini-2.5-flash",
+    "memory_enabled": true,
+    "publish_status": "published"
+  },
+  "POST /v1/agents/{agent_id}/agui": {
+    "threadId": "thread-001",
+    "runId": "run-001",
+    "messages": [
+      {
+        "id": "msg-1",
+        "role": "user",
+        "content": "Summarize my highlights from this week."
+      }
+    ],
+    "state": {},
+    "tools": [],
+    "context": [],
+    "forwardedProps": {}
+  },
+  "POST /v1/agents/{agent_id}/trigger": {
+    "event_type": "expense.submitted",
+    "event_id": "exp-20261223-001",
+    "source": "finance-app",
+    "message": "Review the newly submitted expense report.",
+    "payload": {
+      "amount": 250,
+      "currency": "USD"
+    }
+  },
+  "POST /v1/agents/{agent_id}/evaluate": {
+    "eval_set_id": "smoke-v1",
+    "cases": [
+      {
+        "eval_id": "case-1",
+        "user_query": "What is our refund policy?",
+        "expected_response": "Refunds are processed within 7 business days."
+      }
+    ],
+    "metrics": [
+      {
+        "metric_name": "response_match_score",
+        "threshold": 0.7
+      }
+    ],
+    "num_runs": 1,
+    "parallelism": 2
+  },
+  "POST /v1/conversations": {
+    "agent_id": "00000000-0000-0000-0000-000000000001",
+    "title": "Morning pages",
+    "metadata": {}
+  },
+  "POST /v1/conversations/{conversation_id}/runs": {
+    "message": "Help me reflect on today in three sentences.",
+    "file_ids": [],
+    "auto_resume_on_crash": true
+  },
+  "POST /v1/runs/{run_id}/resume": {
+    "confirmed": true,
+    "payload": {
+      "approved": true
+    },
+    "interrupt_id": "int-001",
+    "tool_call_id": "call-001"
+  },
+  "POST /v1/conversations/{conversation_id}/artifacts": {
+    "filename": "notes.md",
+    "mime_type": "text/markdown",
+    "content_text": "# Session Notes\n\nKey action items...",
+    "scope": "conversation",
+    "custom_metadata": {
+      "source": "user"
+    }
+  },
+  "POST /v1/memories": {
+    "content": "Prefers concise bullet-point summaries in the morning.",
+    "category": "preference",
+    "importance": 7,
+    "metadata": {}
+  },
+  "POST /v1/memories/search": {
+    "query": "summary format preference",
+    "top_k": 5,
+    "category": "preference"
+  },
+  "POST /v1/knowledge-bases": {
+    "name": "Product FAQ",
+    "description": "Help center articles and policies",
+    "chunk_size": 800,
+    "chunk_overlap": 120
+  },
+  "POST /v1/knowledge-bases/{kb_id}/documents": {
+    "title": "Refund Policy",
+    "source_type": "text",
+    "content": "Customers may request a full refund within 14 days of purchase.",
+    "visibility": "app",
+    "deduplicate": true,
+    "async_ingest": false,
+    "reject_unsafe": true
+  },
+  "POST /v1/knowledge-bases/{kb_id}/search": {
+    "query": "How long is the refund window?",
+    "top_k": 5,
+    "fusion_mode": "rrf",
+    "rrf_k": 60,
+    "expand_neighbors": true,
+    "score_threshold": 0.1,
+    "rerank": false
+  },
+  "POST /v1/knowledge-bases/search": {
+    "kb_ids": ["*"],
+    "query": "Refund policy and SLA",
+    "top_k": 8,
+    "fusion_mode": "rrf",
+    "synthesize_answer": true
+  },
+  "POST /v1/tools": {
+    "slug": "company-mcp",
+    "name": "Company MCP Server",
+    "kind": "mcp_server",
+    "description": "Internal ticket lookup via MCP",
+    "config": {
+      "url": "https://mcp.internal.example/sse"
+    },
+    "is_enabled": true
+  },
+  "POST /v1/webhooks": {
+    "url": "https://hooks.my-app.example/bahew",
+    "description": "Run lifecycle callbacks",
+    "events": ["run.completed", "run.failed", "run.paused"]
+  },
+  "POST /v1/credentials": {
+    "provider": "openai",
+    "api_key": "sk-xxxxxxxxxxxxxxxx",
+    "allowed_models": ["gpt-4.1", "gpt-4.1-mini"],
+    "is_active": true
+  },
+  "PUT /v1/user-credentials/{credential_key}": {
+    "auth_type": "oauth2",
+    "access_token": "ya29.xxxxxxxxxxxxxxxx",
+    "refresh_token": "1//0xxxxxxxxxxxxxxxx",
+    "expires_at": 1800000000
+  },
+  "POST /v1/routines": {
+    "agent_id": "00000000-0000-0000-0000-000000000001",
+    "name": "Daily Digest",
+    "prompt": "Summarize today's highlights and open tasks.",
+    "cron_expression": "0 21 * * *",
+    "timezone": "Asia/Shanghai",
+    "status": "active"
+  },
+  "POST /v1/media/images/generate": {
+    "prompt": "A minimal journaling app icon with a soft green gradient",
+    "model": "gpt-image-2",
+    "size": "1024x1024",
+    "quality": "high",
+    "n": 1
+  },
+  "POST /v1/media/videos/generate": {
+    "prompt": "Slow pan over a misty mountain lake at sunrise",
+    "model": "MiniMax-H3-Lite",
+    "duration": 5,
+    "resolution": "768P",
+    "aspect_ratio": "16:9"
+  },
+  "POST /v1/apps/users/{user_id}/credits/topup": {
+    "amount_credits": 500,
+    "idempotency_key": "order-20261223-001",
+    "description": "Monthly credit bundle",
+    "deduct_from_app_wallet": false
+  },
+  "POST /v1/billing/subscription": {
+    "plan_slug": "pro",
+    "enforce_balance": true
+  },
+  "POST /v1/billing/wallet/topup": {
+    "amount_micros": 10000000,
+    "description": "Top-up $10.00"
+  },
+  "POST /v1/billing/checkout-session": {
+    "kind": "plan",
+    "plan_slug": "pro",
+    "success_url": "https://agent.bahew.com/billing/success",
+    "cancel_url": "https://agent.bahew.com/billing/cancel"
+  }
+}

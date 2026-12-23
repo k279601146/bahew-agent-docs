@@ -1,0 +1,240 @@
+---
+title: "Python SDK"
+description: "Async Python 3.11+ client (saas-agent-sdk) for server-side automation, RAG ingestion, billing, analytics, and webhook verification."
+---
+
+`saas-agent-sdk` is a typed asynchronous Python client requiring **Python 3.11+** and only `httpx>=0.27.0`. Use it for backend automations, CI/admin scripts, evaluation pipelines, Knowledge Base ingestion, billing checks, and webhook signature verification.
+
+<Note>
+  New to Bahew Agent? Read the [SDK overview & integration flow](/guides/sdks) first to understand the credential model.
+</Note>
+
+## Installation
+
+Install directly from the server repository's `sdk/python` directory:
+
+<CodeGroup>
+  ```bash pip (editable)
+  pip install -e ./sdk/python
+  ```
+
+  ```bash uv
+  uv add --editable ./sdk/python
+  ```
+
+  ```bash Build wheel
+  cd sdk/python
+  python -m build
+  ```
+</CodeGroup>
+
+## Initialize the client
+
+`SaasAgentAsyncClient` supports every server credential mode (Platform JWT, App API key `sk-app-*`, end-user JWT, or `X-Platform-Admin-Key`):
+
+```python
+from saas_agent_sdk import SaasAgentAsyncClient
+
+# App API key (server-to-server)
+async with SaasAgentAsyncClient(
+    "https://agent.bahew.com",
+    token="sk-app-xxxxxxxxxxxxxxxx",
+    timeout=30.0,
+) as client:
+    run = await client.start_run(
+        conversation_id=conv_id,
+        message="Summarize today's tickets.",
+        idempotency_key="digest-20261223-001",
+    )
+    async for evt in client.stream_run_events(run["id"]):
+        print(evt["id"], evt["data"]["type"])
+
+# Optional superadmin key for platform operations
+admin_client = SaasAgentAsyncClient(
+    "https://agent.bahew.com",
+    platform_admin_key="your-platform-admin-key",
+)
+```
+
+Switch credentials dynamically (for example after logging in as a platform developer) with `client.set_token(access_token)`.
+
+## End-to-end quickstart
+
+This runnable script registers or logs in a platform developer, creates an App, switches to the App API key, creates and publishes an Agent, starts a Run, and streams AG-UI SSE events with reconnect support:
+
+```python
+import asyncio
+from saas_agent_sdk import SaasAgentApiError, SaasAgentAsyncClient
+
+
+async def main() -> None:
+    async with SaasAgentAsyncClient("https://agent.bahew.com") as client:
+        # 1. Authenticate as platform developer
+        auth = await client.login_platform_user(
+            email="dev@example.com",
+            password="your-strong-password",
+        )
+        client.set_token(auth["access_token"])
+
+        # 2. Create an App and switch to its App API key (save it securely!)
+        app = await client.create_app(
+            slug="support-bot",
+            name="Support Bot",
+            rpm_limit=120,
+            tpm_limit=200_000,
+        )
+        client.set_token(app["api_key"])
+
+        # 3. Create and publish an Agent
+        agent = await client.create_agent(
+            {
+                "slug": "helper",
+                "name": "Support Helper",
+                "system_instruction": "Answer questions clearly and concisely.",
+                "model_provider": "gemini",
+                "model_name": "gemini-2.5-flash",
+                "memory_enabled": True,
+            }
+        )
+        await client.publish_agent(agent["id"], changelog="Initial release")
+
+        # 4. Create a Conversation and start a decoupled Run
+        conv = await client.create_conversation(
+            agent_id=agent["id"],
+            title="Onboarding test",
+        )
+        run = await client.start_run(
+            conversation_id=conv["id"],
+            message="Hello! List three ways you can help.",
+            idempotency_key="onboarding-001",
+        )
+
+        # 5. Stream AG-UI SSE events (pass after_seq on reconnect)
+        last_seq = 0
+        async for evt in client.stream_run_events(run["id"], after_seq=last_seq):
+            if evt["id"] is not None:
+                last_seq = evt["id"]
+            payload = evt["data"]
+            if payload.get("type") == "TEXT_MESSAGE_CONTENT":
+                print(payload.get("delta", ""), end="", flush=True)
+        print()
+
+        # 6. Inspect final state and execution steps
+        final_run = await client.get_run(run["id"])
+        steps = await client.get_run_steps(run["id"])
+        print("Status:", final_run["status"], "Steps:", len(steps.get("steps", [])))
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except SaasAgentApiError as exc:
+        print(f"API error {exc.status_code} ({exc.code}): {exc.message}")
+```
+
+## Files & Knowledge Base RAG
+
+```python
+async with SaasAgentAsyncClient("https://agent.bahew.com", token=app_api_key) as client:
+    # 1. Upload a file
+    uploaded = await client.upload_file(
+        filename="refund-policy.md",
+        content=b"# Refund Policy\nFull refunds within 14 days.",
+        content_type="text/markdown",
+        purpose="knowledge",
+    )
+
+    # 2. Create a Knowledge Base and ingest the uploaded file
+    kb = await client.create_knowledge_base(
+        name="Help Center",
+        description="Customer-facing policies",
+    )
+    await client.ingest_knowledge_document(
+        kb_id=kb["id"],
+        title="Refund Policy",
+        source_file_id=uploaded["id"],
+        metadata={"category": "billing"},
+    )
+
+    # 3. Search with optional structured metadata filters
+    hits = await client.search_knowledge_base(
+        kb_id=kb["id"],
+        query="How many days for a refund?",
+        top_k=5,
+        filters={"category": "billing"},
+    )
+    for hit in hits:
+        print(hit["score"], hit["content"])
+```
+
+## Billing, wallet & analytics
+
+```python
+# App credential
+sub = await client.subscribe_plan(plan_slug="pro", enforce_balance=True)
+wallet = await client.get_wallet()
+await client.topup_wallet(amount_micros=10_000_000, description="Top-up $10.00")
+analytics = await client.get_usage_analytics(days=30, group_by="model")
+
+# Platform JWT
+overview = await client.get_dashboard_overview(days=30)
+```
+
+## Webhook signature verification
+
+Use `verify_webhook_signature` on your backend to verify `X-SaasAgent-Signature` (`t=<ts>,v1=<hex>`) against the raw request body using constant-time HMAC-SHA256 comparison:
+
+```python
+import os
+from fastapi import FastAPI, Header, HTTPException, Request
+from saas_agent_sdk import verify_webhook_signature
+
+app = FastAPI()
+
+@app.post("/webhooks/bahew")
+async def receive_webhook(
+    request: Request,
+    x_saasagent_signature: str = Header(...),
+    x_saasagent_timestamp: str = Header(...),
+    x_saasagent_event: str = Header(...),
+):
+    raw_body = await request.body()
+    is_valid = verify_webhook_signature(
+        secret=os.environ["BAHEW_WEBHOOK_SECRET"],
+        signature_header=x_saasagent_signature,
+        timestamp_header=x_saasagent_timestamp,
+        raw_body=raw_body,
+    )
+    if not is_valid:
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
+    payload = await request.json()
+    print("Received verified event:", x_saasagent_event, payload["id"])
+    return {"ok": True}
+```
+
+## Method reference
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `register_platform_user(email, password, display_name)` | `POST /v1/platform/auth/register` | Register a platform developer account. |
+| `login_platform_user(email, password)` | `POST /v1/platform/auth/login` | Log in and retrieve platform tokens. |
+| `get_dashboard_overview(days=30)` | `GET /v1/platform/dashboard/overview` | Cross-App usage and run overview. |
+| `create_app(slug, name, rpm_limit, tpm_limit)` | `POST /v1/apps` | Create an App and bootstrap its API key. |
+| `list_apps()` | `GET /v1/apps` | List owned Apps. |
+| `create_agent(payload)` | `POST /v1/agents` | Register an Agent. |
+| `publish_agent(agent_id, changelog=None)` | `POST /v1/agents/{agent_id}/publish` | Publish an immutable Agent version snapshot. |
+| `create_conversation(agent_id, title=None)` | `POST /v1/conversations` | Create a Conversation. |
+| `start_run(conversation_id, message, idempotency_key=None)` | `POST /v1/conversations/{id}/runs` | Start a decoupled background Run. |
+| `get_run(run_id)` | `GET /v1/runs/{run_id}` | Fetch current Run state. |
+| `get_run_steps(run_id)` | `GET /v1/runs/{run_id}/steps` | Fetch aggregated steps and tool durations. |
+| `stream_run_events(run_id, after_seq=0)` | `GET /v1/runs/{run_id}/events` | Async iterator yielding `{"id", "data"}` AG-UI frames. |
+| `upload_file(filename, content, content_type, purpose)` | `POST /v1/files` | Upload a file via `multipart/form-data`. |
+| `create_knowledge_base(name, description=None)` | `POST /v1/knowledge-bases` | Create a Knowledge Base. |
+| `ingest_knowledge_document(kb_id, ...)` | `POST /v1/knowledge-bases/{kb_id}/documents` | Ingest inline text or an uploaded `source_file_id`. |
+| `search_knowledge_base(kb_id, query, top_k=5, filters=None)` | `POST /v1/knowledge-bases/{kb_id}/search` | Hybrid RAG search. |
+| `subscribe_plan(plan_slug, enforce_balance=True)` | `POST /v1/billing/subscription` | Subscribe or switch plan. |
+| `get_wallet()` | `GET /v1/billing/wallet` | Inspect App wallet balance. |
+| `topup_wallet(amount_micros, description="Top-up")` | `POST /v1/billing/wallet/topup` | Credit App wallet. |
+| `get_usage_analytics(days=30, group_by="day")` | `GET /v1/usage/analytics` | Usage analytics grouped by `day`, `agent`, or `model`. |
+| `verify_webhook_signature(...)` | Local helper | Constant-time HMAC-SHA256 webhook verification. |

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bahew Agent API",
-    "description": "Bahew Agent is a self-hostable, multi-app AI Agent backend built on Google ADK and the AG-UI 1.0 protocol. It provides REST, SSE, and WebSocket APIs for conversations, agent orchestration, tool calls, long-term memory, knowledge bases, files, webhooks, media generation, credits, and billing.\n\n### Base URL\n\n`https://agent.bahew.com` (production) or `http://localhost:8080` (local).\n\n### Authentication\n\n- **Platform JWT** (`Authorization: Bearer <platform_jwt>`): platform developers managing Apps.\n- **App API key** (`X-API-Key: sk-app-...`): server-side integrations; never embed in clients.\n- **End-user JWT** (`Authorization: Bearer <runtime_jwt>`): end users calling runtime endpoints.\n- **Platform Admin Key** (`X-Platform-Admin-Key`): superadmin operations.\n\nOptional delegation headers `X-User-Id` and `X-User-Sub` let an App API key act on behalf of a user. Sending both returns `400`; sending either with an end-user JWT returns `403`.\n\n### Streaming and runs\n\nRuns are persisted in PostgreSQL and decoupled from connections. SSE frames use `id: <seq>` with official AG-UI JSON events; reconnect with `Last-Event-ID` or `?after_seq=`. Disconnecting never cancels a run.\n\n### Errors\n\nDomain errors use `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`. Quota violations return `429` with `code = QUOTA_EXCEEDED`.\n\nSee the Guides tab for authentication flows, run lifecycle, memory, media, billing, and SDKs.",
+    "description": "Bahew Agent is a self-hostable, multi-app AI Agent backend built on Google ADK and the AG-UI 1.0 protocol. It provides REST, SSE, and WebSocket APIs for conversations, agent orchestration, tool calls, long-term memory, knowledge bases, files, webhooks, media generation, credits, and billing.\n\n### Base URL\n\n`https://agent.bahew.com` (production) or `http://localhost:8080` (local).\n\n### Authentication\n\n- **Platform JWT** (`Authorization: Bearer <platform_jwt>`): platform developers managing Apps.\n- **App API key** (`X-API-Key: sk-app-...`): server-side integrations; never embed in clients.\n- **End-user JWT** (`Authorization: Bearer <runtime_jwt>`): end users calling runtime endpoints.\n- **Platform Admin Key** (`X-Platform-Admin-Key`): superadmin operations.\n\nOptional delegation headers `X-User-Id` and `X-User-Sub` let an App API key act on behalf of a user. Sending both returns `400`; sending either with an end-user JWT returns `403`.\n\n### Streaming and runs\n\nRuns are persisted in PostgreSQL and decoupled from connections. SSE frames use `id: <seq>` with official AG-UI JSON events; reconnect with `Last-Event-ID` or `?after_seq=`. Disconnecting never cancels a run.\n\n### WebSocket & Real-time Voice\n\nOpen a bidirectional channel at `WS /v1/ws/conversations/{conversation_id}` for runs and Live BIDI real-time voice. Issue a single-use ticket via `POST /v1/auth/ws-ticket` and pass it as `Sec-WebSocket-Protocol: ticket.<ticket>` (preferred) or `?ticket=`. See the Guides tab for the binary PCM frame layout, A2UI surfaces, and official SDKs.\n\n### Errors\n\nDomain errors use `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`. Quota violations return `429` with `code = QUOTA_EXCEEDED`.\n\nSee the Guides tab for authentication flows, run lifecycle, memory, media, billing, and SDKs.",
     "version": "0.1.0"
   },
   "paths": {
@@ -67,6 +67,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlatformRegisterRequest"
+              },
+              "example": {
+                "email": "dev@example.com",
+                "password": "your-strong-password",
+                "display_name": "Dev Team"
               }
             }
           },
@@ -110,6 +115,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlatformLoginRequest"
+              },
+              "example": {
+                "email": "dev@example.com",
+                "password": "your-strong-password"
               }
             }
           },
@@ -854,6 +863,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateAppRequest"
+              },
+              "example": {
+                "slug": "my-diary-app",
+                "name": "My Diary App",
+                "rpm_limit": 120,
+                "tpm_limit": 200000,
+                "max_concurrent_runs": 10
               }
             }
           }
@@ -914,7 +930,8 @@
               "type": "boolean",
               "default": true,
               "title": "Include Suspended"
-            }
+            },
+            "description": "Include suspended Apps in the list (default `true`)."
           }
         ],
         "responses": {
@@ -1184,6 +1201,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateUserRequest"
+              },
+              "example": {
+                "external_sub": "user-10001",
+                "display_name": "Zhang San",
+                "email": "zhangsan@example.com"
               }
             }
           }
@@ -1267,7 +1289,8 @@
                 }
               ],
               "title": "External Sub"
-            }
+            },
+            "description": "Filter by exact external user identifier (`external_sub`)."
           },
           {
             "name": "q",
@@ -1442,6 +1465,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ExchangeUserTokenRequest"
+              },
+              "example": {
+                "external_sub": "user-10001",
+                "create_if_missing": true,
+                "display_name": "Zhang San",
+                "expires_in_minutes": 60
               }
             }
           }
@@ -1936,6 +1965,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateApiKeyRequest"
+              },
+              "example": {
+                "name": "backend-prod-key",
+                "scopes": [
+                  "agents:read",
+                  "agents:write",
+                  "app:manage"
+                ]
               }
             }
           }
@@ -2568,6 +2605,15 @@
                   }
                 ],
                 "title": "Payload"
+              },
+              "example": {
+                "is_enabled": true,
+                "allowed_tools_override": [
+                  "search_knowledge_base"
+                ],
+                "config_override": {
+                  "temperature": 0.4
+                }
               }
             }
           }
@@ -3214,6 +3260,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RuntimeRefreshRequest"
+              },
+              "example": {
+                "refresh_token": "rt_user_xxxxxxxxxxxxxxxx",
+                "expires_in_minutes": 60
               }
             }
           },
@@ -3301,6 +3351,10 @@
                   }
                 ],
                 "title": "Payload"
+              },
+              "example": {
+                "refresh_token": "rt_user_xxxxxxxxxxxxxxxx",
+                "revoke_all": false
               }
             }
           }
@@ -3473,6 +3527,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateAgentRequest"
+              },
+              "example": {
+                "slug": "diary-coach",
+                "name": "Diary Coach",
+                "template_type": "llm_assistant",
+                "system_instruction": "You are a warm, concise journaling coach.",
+                "model_provider": "gemini",
+                "model_name": "gemini-2.5-flash",
+                "memory_enabled": true,
+                "publish_status": "published"
               }
             }
           }
@@ -4735,6 +4799,24 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EvaluateAgentRequest"
+              },
+              "example": {
+                "eval_set_id": "smoke-v1",
+                "cases": [
+                  {
+                    "eval_id": "case-1",
+                    "user_query": "What is our refund policy?",
+                    "expected_response": "Refunds are processed within 7 business days."
+                  }
+                ],
+                "metrics": [
+                  {
+                    "metric_name": "response_match_score",
+                    "threshold": 0.7
+                  }
+                ],
+                "num_runs": 1,
+                "parallelism": 2
               }
             }
           }
@@ -4939,6 +5021,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateToolRequest"
+              },
+              "example": {
+                "slug": "company-mcp",
+                "name": "Company MCP Server",
+                "kind": "mcp_server",
+                "description": "Internal ticket lookup via MCP",
+                "config": {
+                  "url": "https://mcp.internal.example/sse"
+                },
+                "is_enabled": true
               }
             }
           }
@@ -5028,7 +5120,8 @@
                 }
               ],
               "title": "Is Enabled"
-            }
+            },
+            "description": "Filter by enabled state (`true` or `false`)."
           },
           {
             "name": "X-User-Id",
@@ -6040,6 +6133,21 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RunAgentInput"
+              },
+              "example": {
+                "threadId": "thread-001",
+                "runId": "run-001",
+                "messages": [
+                  {
+                    "id": "msg-1",
+                    "role": "user",
+                    "content": "Summarize my highlights from this week."
+                  }
+                ],
+                "state": {},
+                "tools": [],
+                "context": [],
+                "forwardedProps": {}
               }
             }
           }
@@ -6071,6 +6179,9 @@
           },
           "429": {
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          },
+          "402": {
+            "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
         "security": [
@@ -6276,7 +6387,8 @@
             "schema": {
               "type": "string",
               "title": "Catalog Kind"
-            }
+            },
+            "description": "Built-in A2UI catalog kind: `universal` or `basic`."
           },
           {
             "name": "version",
@@ -6286,7 +6398,8 @@
               "type": "string",
               "default": "1.0",
               "title": "Version"
-            }
+            },
+            "description": "A2UI protocol version: `1.0` (default) or `0.9`."
           },
           {
             "name": "X-User-Id",
@@ -6454,6 +6567,9 @@
           },
           "429": {
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          },
+          "402": {
+            "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
         "security": [
@@ -6516,6 +6632,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateConversationRequest"
+              },
+              "example": {
+                "agent_id": "00000000-0000-0000-0000-000000000001",
+                "title": "Morning pages",
+                "metadata": {}
               }
             }
           }
@@ -7495,6 +7616,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SaveArtifactRequest"
+              },
+              "example": {
+                "filename": "notes.md",
+                "mime_type": "text/markdown",
+                "content_text": "# Session Notes\n\nKey action items...",
+                "scope": "conversation",
+                "custom_metadata": {
+                  "source": "user"
+                }
               }
             }
           }
@@ -7792,7 +7922,8 @@
                 }
               ],
               "title": "Version"
-            }
+            },
+            "description": "Specific artifact version number to load; omit for latest."
           },
           {
             "name": "X-User-Id",
@@ -8017,6 +8148,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateRoutineRequest"
+              },
+              "example": {
+                "agent_id": "00000000-0000-0000-0000-000000000001",
+                "name": "Daily Digest",
+                "prompt": "Summarize today's highlights and open tasks.",
+                "cron_expression": "0 21 * * *",
+                "timezone": "Asia/Shanghai",
+                "status": "active"
               }
             }
           }
@@ -8661,6 +8800,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TriggerAgentRequest"
+              },
+              "example": {
+                "event_type": "expense.submitted",
+                "event_id": "exp-20261223-001",
+                "source": "finance-app",
+                "message": "Review the newly submitted expense report.",
+                "payload": {
+                  "amount": 250,
+                  "currency": "USD"
+                }
               }
             }
           }
@@ -8810,6 +8959,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateRunRequest"
+              },
+              "example": {
+                "message": "Help me reflect on today in three sentences.",
+                "file_ids": [],
+                "auto_resume_on_crash": true
               }
             }
           }
@@ -8841,6 +8995,9 @@
           },
           "429": {
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          },
+          "402": {
+            "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
         "security": [
@@ -9752,6 +9909,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ResumeRunRequest"
+              },
+              "example": {
+                "confirmed": true,
+                "payload": {
+                  "approved": true
+                },
+                "interrupt_id": "int-001",
+                "tool_call_id": "call-001"
               }
             }
           }
@@ -9785,6 +9950,9 @@
           },
           "429": {
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          },
+          "402": {
+            "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
         "security": [
@@ -9846,6 +10014,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpsertMemoryRequest"
+              },
+              "example": {
+                "content": "Prefers concise bullet-point summaries in the morning.",
+                "category": "preference",
+                "importance": 7,
+                "metadata": {}
               }
             }
           }
@@ -10058,6 +10232,11 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SearchMemoryRequest"
+              },
+              "example": {
+                "query": "summary format preference",
+                "top_k": 5,
+                "category": "preference"
               }
             }
           }
@@ -10445,6 +10624,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateKnowledgeBaseRequest"
+              },
+              "example": {
+                "name": "Product FAQ",
+                "description": "Help center articles and policies",
+                "chunk_size": 800,
+                "chunk_overlap": 120
               }
             }
           }
@@ -10652,6 +10837,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/KnowledgeMultiSearchRequest"
+              },
+              "example": {
+                "kb_ids": [
+                  "*"
+                ],
+                "query": "Refund policy and SLA",
+                "top_k": 8,
+                "fusion_mode": "rrf",
+                "synthesize_answer": true
               }
             }
           }
@@ -11012,7 +11206,8 @@
               "type": "boolean",
               "default": true,
               "title": "Async Ingest"
-            }
+            },
+            "description": "Process reindexing asynchronously in the background."
           },
           {
             "name": "contextual_enrichment",
@@ -11028,7 +11223,8 @@
                 }
               ],
               "title": "Contextual Enrichment"
-            }
+            },
+            "description": "Override whether contextual chunk enrichment is applied during reindexing."
           },
           {
             "name": "X-User-Id",
@@ -11167,6 +11363,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/IngestDocumentRequest"
+              },
+              "example": {
+                "title": "Refund Policy",
+                "source_type": "text",
+                "content": "Customers may request a full refund within 14 days of purchase.",
+                "visibility": "app",
+                "deduplicate": true,
+                "async_ingest": false,
+                "reject_unsafe": true
               }
             }
           }
@@ -11694,7 +11899,8 @@
               "type": "boolean",
               "default": false,
               "title": "Async Ingest"
-            }
+            },
+            "description": "Process reindexing asynchronously in the background."
           },
           {
             "name": "contextual_enrichment",
@@ -11710,7 +11916,8 @@
                 }
               ],
               "title": "Contextual Enrichment"
-            }
+            },
+            "description": "Override whether contextual chunk enrichment is applied during reindexing."
           },
           {
             "name": "X-User-Id",
@@ -11985,6 +12192,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/KnowledgeSearchRequest"
+              },
+              "example": {
+                "query": "How long is the refund window?",
+                "top_k": 5,
+                "fusion_mode": "rrf",
+                "rrf_k": 60,
+                "expand_neighbors": true,
+                "score_threshold": 0.1,
+                "rerank": false
               }
             }
           }
@@ -12152,7 +12368,8 @@
                 }
               ],
               "title": "Purpose"
-            }
+            },
+            "description": "Filter files by upload purpose (for example `attachment` or `knowledge`)."
           },
           {
             "name": "user_id",
@@ -12580,7 +12797,8 @@
                 }
               ],
               "title": "Modality"
-            }
+            },
+            "description": "Filter media models by modality: `image` or `video`."
           },
           {
             "name": "include_inactive",
@@ -12590,7 +12808,8 @@
               "type": "boolean",
               "default": true,
               "title": "Include Inactive"
-            }
+            },
+            "description": "Include inactive models in the returned list (default `true`)."
           }
         ],
         "responses": {
@@ -13271,7 +13490,8 @@
                 }
               ],
               "title": "Modality"
-            }
+            },
+            "description": "Filter media models by modality: `image` or `video`."
           },
           {
             "name": "include_inactive",
@@ -13281,7 +13501,8 @@
               "type": "boolean",
               "default": true,
               "title": "Include Inactive"
-            }
+            },
+            "description": "Include inactive models in the returned list (default `true`)."
           },
           {
             "name": "scope",
@@ -13296,7 +13517,8 @@
               "type": "string",
               "default": "all",
               "title": "Scope"
-            }
+            },
+            "description": "Catalog scope to return: `all` (merged), `app` (App-private only), or `platform` (built-in only)."
           },
           {
             "name": "X-User-Id",
@@ -13706,7 +13928,8 @@
               "type": "string",
               "default": "all",
               "title": "Scope"
-            }
+            },
+            "description": "Catalog scope to return: `all` (merged), `app` (App-private only), or `platform` (built-in only)."
           },
           {
             "name": "X-User-Id",
@@ -14118,7 +14341,8 @@
               "type": "string",
               "default": "all",
               "title": "Scope"
-            }
+            },
+            "description": "Catalog scope to return: `all` (merged), `app` (App-private only), or `platform` (built-in only)."
           },
           {
             "name": "X-User-Id",
@@ -14746,6 +14970,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TopupUserCreditsRequest"
+              },
+              "example": {
+                "amount_credits": 500,
+                "idempotency_key": "order-20261223-001",
+                "description": "Monthly credit bundle",
+                "deduct_from_app_wallet": false
               }
             }
           }
@@ -15222,7 +15452,8 @@
                 }
               ],
               "title": "Modality"
-            }
+            },
+            "description": "Filter media models by modality: `image` or `video`."
           },
           {
             "name": "X-User-Id",
@@ -15355,6 +15586,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RestGenerateImageRequest"
+              },
+              "example": {
+                "prompt": "A minimal journaling app icon with a soft green gradient",
+                "model": "gpt-image-2",
+                "size": "1024x1024",
+                "quality": "high",
+                "n": 1
               }
             }
           }
@@ -15390,6 +15628,9 @@
           },
           "429": {
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          },
+          "402": {
+            "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
         "description": "Generate images from a prompt. Supports model, size, quality, count `n`, conversation artifact references, and `conversation_id`. Credits are pre-deducted and settled on completion.",
@@ -15452,6 +15693,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RestGenerateVideoRequest"
+              },
+              "example": {
+                "prompt": "Slow pan over a misty mountain lake at sunrise",
+                "model": "MiniMax-H3-Lite",
+                "duration": 5,
+                "resolution": "768P",
+                "aspect_ratio": "16:9"
               }
             }
           }
@@ -15487,6 +15735,9 @@
           },
           "429": {
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          },
+          "402": {
+            "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
         "description": "Start a video generation task from a prompt, optional first/last frame URL or conversation artifact, duration, resolution, and aspect ratio.",
@@ -15527,7 +15778,8 @@
               "type": "boolean",
               "default": true,
               "title": "Sync"
-            }
+            },
+            "description": "When `true` (default), query the upstream media provider for the latest status before returning."
           },
           {
             "name": "X-User-Id",
@@ -15732,7 +15984,8 @@
               "type": "integer",
               "default": 0,
               "title": "Download"
-            }
+            },
+            "description": "Set to `1` to return a `Content-Disposition: attachment` download response instead of inline streaming."
           },
           {
             "name": "Range",
@@ -15964,6 +16217,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpsertCredentialRequest"
+              },
+              "example": {
+                "provider": "openai",
+                "api_key": "sk-xxxxxxxxxxxxxxxx",
+                "allowed_models": [
+                  "gpt-4.1",
+                  "gpt-4.1-mini"
+                ],
+                "is_active": true
               }
             }
           }
@@ -16428,6 +16690,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpsertUserCredentialRequest"
+              },
+              "example": {
+                "auth_type": "oauth2",
+                "access_token": "ya29.xxxxxxxxxxxxxxxx",
+                "refresh_token": "1//0xxxxxxxxxxxxxxxx",
+                "expires_at": 1800000000
               }
             }
           }
@@ -16609,6 +16877,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CreateWebhookRequest"
+              },
+              "example": {
+                "url": "https://hooks.my-app.example/bahew",
+                "description": "Run lifecycle callbacks",
+                "events": [
+                  "run.completed",
+                  "run.failed",
+                  "run.paused"
+                ]
               }
             }
           }
@@ -17446,7 +17723,8 @@
               "minimum": 1,
               "default": 30,
               "title": "Days"
-            }
+            },
+            "description": "Lookback time window in days (1–365, default 30)."
           },
           {
             "name": "group_by",
@@ -17461,7 +17739,8 @@
               "type": "string",
               "default": "day",
               "title": "Group By"
-            }
+            },
+            "description": "Aggregation dimension: `day`, `agent`, or `model` (default `day`)."
           },
           {
             "name": "X-User-Id",
@@ -17696,7 +17975,7 @@
           "Metering & Observability"
         ],
         "summary": "Prometheus metrics",
-        "description": "Expose Prometheus metrics in text format. Protect with a Bearer token when `SAAS_AGENT_METRICS_BEARER_TOKEN` is configured.",
+        "description": "Expose Prometheus metrics in text format. Protect with a Bearer token when `SAAS_AGENT_METRICS_AUTH_TOKEN` is configured.",
         "operationId": "prometheus_metrics_metrics_get",
         "responses": {
           "200": {
@@ -17719,20 +17998,12 @@
           },
           "401": {
             "description": "Missing, expired, revoked, or invalid credentials."
-          },
-          "403": {
-            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
-          },
-          "429": {
-            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
           }
         },
         "security": [
+          {},
           {
             "bearerAuth": []
-          },
-          {
-            "appApiKey": []
           }
         ]
       }
@@ -17956,6 +18227,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SubscribeRequest"
+              },
+              "example": {
+                "plan_slug": "pro",
+                "enforce_balance": true
               }
             }
           }
@@ -18229,6 +18504,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TopupWalletRequest"
+              },
+              "example": {
+                "amount_micros": 10000000,
+                "description": "Top-up $10.00"
               }
             }
           }
@@ -18540,6 +18819,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CheckoutSessionRequest"
+              },
+              "example": {
+                "kind": "plan",
+                "plan_slug": "pro",
+                "success_url": "https://agent.bahew.com/billing/success",
+                "cancel_url": "https://agent.bahew.com/billing/cancel"
               }
             }
           }
@@ -18772,7 +19057,8 @@
               "minimum": 1,
               "default": 30,
               "title": "Days"
-            }
+            },
+            "description": "Lookback time window in days (1–365, default 30)."
           }
         ],
         "responses": {
@@ -18810,9 +19096,6 @@
         },
         "security": [
           {
-            "platformAdminKey": []
-          },
-          {
             "bearerAuth": []
           }
         ]
@@ -18848,7 +19131,8 @@
               "minimum": 1,
               "default": 30,
               "title": "Days"
-            }
+            },
+            "description": "Lookback time window in days (1–365, default 30)."
           }
         ],
         "responses": {
@@ -18885,9 +19169,6 @@
           }
         },
         "security": [
-          {
-            "platformAdminKey": []
-          },
           {
             "bearerAuth": []
           }
@@ -18990,9 +19271,6 @@
         },
         "security": [
           {
-            "platformAdminKey": []
-          },
-          {
             "bearerAuth": []
           }
         ]
@@ -19006,7 +19284,8 @@
           "jsonrpc": {
             "type": "string",
             "title": "Jsonrpc",
-            "default": "2.0"
+            "default": "2.0",
+            "description": "JSON-RPC protocol version (always `2.0`)."
           },
           "id": {
             "title": "Id",
@@ -19014,19 +19293,22 @@
           },
           "method": {
             "type": "string",
-            "title": "Method"
+            "title": "Method",
+            "description": "A2A JSON-RPC method (`message/send`, `message/stream`, `tasks/get`, or `tasks/cancel`)."
           },
           "params": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Params"
+            "title": "Params",
+            "description": "JSON-RPC method parameters object."
           }
         },
         "type": "object",
         "required": [
           "method"
         ],
-        "title": "A2AJsonRpcRequest"
+        "title": "A2AJsonRpcRequest",
+        "description": "JSON-RPC 2.0 request envelope for the Agent-to-Agent (A2A) endpoint."
       },
       "ActivityMessage": {
         "properties": {
@@ -19039,7 +19321,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -19055,7 +19338,8 @@
           },
           "activityType": {
             "type": "string",
-            "title": "Activitytype"
+            "title": "Activitytype",
+            "description": "AG-UI activity message type (for example `a2ui-surface` or `PROGRESS`)."
           },
           "content": {
             "additionalProperties": true,
@@ -19121,11 +19405,13 @@
           },
           "adk_app_name": {
             "type": "string",
-            "title": "Adk App Name"
+            "title": "Adk App Name",
+            "description": "Namespaced ADK application identifier (`app_<app>_a_<agent>`)."
           },
           "adk_user_id": {
             "type": "string",
-            "title": "Adk User Id"
+            "title": "Adk User Id",
+            "description": "Namespaced ADK user identifier (`app_<app>_u_<user>`)."
           },
           "adk_session_id": {
             "type": "string",
@@ -19134,7 +19420,8 @@
           },
           "generation": {
             "type": "integer",
-            "title": "Generation"
+            "title": "Generation",
+            "description": "Monotonic ADK session generation counter within the conversation."
           },
           "status": {
             "type": "string",
@@ -19162,7 +19449,8 @@
           "status",
           "created_at"
         ],
-        "title": "AdkSessionBindingResponse"
+        "title": "AdkSessionBindingResponse",
+        "description": "Binding record linking a business Conversation to an app-isolated ADK Session."
       },
       "AdminCreatePlatformUserRequest": {
         "properties": {
@@ -19205,7 +19493,8 @@
           "password",
           "display_name"
         ],
-        "title": "AdminCreatePlatformUserRequest"
+        "title": "AdminCreatePlatformUserRequest",
+        "description": "Superadmin payload for creating a platform developer or superadmin account."
       },
       "AdminUpdatePlatformUserRequest": {
         "properties": {
@@ -19247,7 +19536,8 @@
           }
         },
         "type": "object",
-        "title": "AdminUpdatePlatformUserRequest"
+        "title": "AdminUpdatePlatformUserRequest",
+        "description": "Superadmin payload for updating a platform user's display name, role, or status."
       },
       "AgentBindingResponse": {
         "properties": {
@@ -19282,7 +19572,8 @@
           "agent_owner_app_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Agent Owner App Id"
+            "title": "Agent Owner App Id",
+            "description": "Identifier of the App that owns the original Agent definition."
           },
           "is_enabled": {
             "type": "boolean",
@@ -19301,12 +19592,14 @@
                 "type": "null"
               }
             ],
-            "title": "Allowed Tools Override"
+            "title": "Allowed Tools Override",
+            "description": "Optional tool allow-list overriding the Agent's default enabled tools for this binding."
           },
           "config_override": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Config Override"
+            "title": "Config Override",
+            "description": "Optional configuration fields overriding the Agent's base config for this binding."
           },
           "created_at": {
             "type": "string",
@@ -19333,7 +19626,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "AgentBindingResponse"
+        "title": "AgentBindingResponse",
+        "description": "Cross-App Agent binding record with optional tool and configuration overrides."
       },
       "AgentPresetSummaryResponse": {
         "properties": {
@@ -19365,7 +19659,8 @@
           "parameters_schema": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Parameters Schema"
+            "title": "Parameters Schema",
+            "description": "JSON Schema describing configurable parameters accepted by the preset."
           }
         },
         "type": "object",
@@ -19377,7 +19672,8 @@
           "template_type",
           "parameters_schema"
         ],
-        "title": "AgentPresetSummaryResponse"
+        "title": "AgentPresetSummaryResponse",
+        "description": "Summary of a built-in multi-agent blueprint preset."
       },
       "AgentResponse": {
         "properties": {
@@ -19577,7 +19873,8 @@
           "snapshot": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Snapshot"
+            "title": "Snapshot",
+            "description": "Immutable full JSON snapshot of the Agent at publish time."
           },
           "published_by_user_id": {
             "anyOf": [
@@ -19589,7 +19886,8 @@
                 "type": "null"
               }
             ],
-            "title": "Published By User Id"
+            "title": "Published By User Id",
+            "description": "Identifier of the user who published this Agent version."
           },
           "created_at": {
             "type": "string",
@@ -19607,7 +19905,8 @@
           "snapshot",
           "created_at"
         ],
-        "title": "AgentVersionResponse"
+        "title": "AgentVersionResponse",
+        "description": "Immutable published snapshot of an Agent definition."
       },
       "ApiKeyResponse": {
         "properties": {
@@ -19835,7 +20134,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner User Id"
+            "title": "Owner User Id",
+            "description": "Platform developer user ID owning the created App."
           },
           "default_user_id": {
             "type": "string",
@@ -19879,7 +20179,8 @@
           "suspended",
           "deleted"
         ],
-        "title": "AppStatus"
+        "title": "AppStatus",
+        "description": "Lifecycle status of an App: `active`, `suspended`, or `deleted`."
       },
       "AppSummaryResponse": {
         "properties": {
@@ -19914,7 +20215,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner User Id"
+            "title": "Owner User Id",
+            "description": "Platform developer user ID owning this App."
           },
           "owner_email": {
             "anyOf": [
@@ -19925,7 +20227,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner Email"
+            "title": "Owner Email",
+            "description": "Email address of the platform developer who owns this App."
           },
           "rpm_limit": {
             "type": "integer",
@@ -19945,7 +20248,8 @@
           "settings": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Settings"
+            "title": "Settings",
+            "description": "App-level settings object (for example OIDC, media policy, or Live quota overrides)."
           },
           "created_at": {
             "type": "string",
@@ -19972,7 +20276,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "AppSummaryResponse"
+        "title": "AppSummaryResponse",
+        "description": "App metadata, owner info, effective quotas, and settings."
       },
       "AppSyncOpenAIModelsRequest": {
         "properties": {
@@ -19981,7 +20286,8 @@
             "maxLength": 64,
             "minLength": 2,
             "title": "Credential Provider",
-            "default": "openai_images"
+            "default": "openai_images",
+            "description": "BYOK credential provider key used to authenticate gateway requests."
           },
           "api_base": {
             "anyOf": [
@@ -20010,13 +20316,15 @@
           "register_missing": {
             "type": "boolean",
             "title": "Register Missing",
-            "default": true
+            "default": true,
+            "description": "When `true`, create catalog entries for newly discovered models automatically."
           },
           "default_credits_per_image": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Default Credits Per Image",
-            "default": 10
+            "default": 10,
+            "description": "Default credit cost per image when auto-registering newly discovered models."
           },
           "model_ids": {
             "anyOf": [
@@ -20030,11 +20338,13 @@
                 "type": "null"
               }
             ],
-            "title": "Model Ids"
+            "title": "Model Ids",
+            "description": "Optional subset of discovered model IDs to register."
           }
         },
         "type": "object",
-        "title": "AppSyncOpenAIModelsRequest"
+        "title": "AppSyncOpenAIModelsRequest",
+        "description": "Request to discover and register image models from an App's OpenAI-compatible gateway."
       },
       "ArtifactDetailResponse": {
         "properties": {
@@ -20072,12 +20382,14 @@
           },
           "canonical_uri": {
             "type": "string",
-            "title": "Canonical Uri"
+            "title": "Canonical Uri",
+            "description": "Canonical storage URI for the artifact."
           },
           "custom_metadata": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Custom Metadata"
+            "title": "Custom Metadata",
+            "description": "Arbitrary JSON metadata attached to the artifact."
           }
         },
         "type": "object",
@@ -20089,7 +20401,8 @@
           "canonical_uri",
           "custom_metadata"
         ],
-        "title": "ArtifactDetailResponse"
+        "title": "ArtifactDetailResponse",
+        "description": "Full metadata and inline payload (text or base64) for a conversation artifact."
       },
       "ArtifactVersionInfoResponse": {
         "properties": {
@@ -20110,12 +20423,14 @@
           },
           "canonical_uri": {
             "type": "string",
-            "title": "Canonical Uri"
+            "title": "Canonical Uri",
+            "description": "Canonical storage URI for the artifact."
           },
           "custom_metadata": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Custom Metadata"
+            "title": "Custom Metadata",
+            "description": "Arbitrary JSON metadata attached to the artifact."
           }
         },
         "type": "object",
@@ -20126,7 +20441,8 @@
           "canonical_uri",
           "custom_metadata"
         ],
-        "title": "ArtifactVersionInfoResponse"
+        "title": "ArtifactVersionInfoResponse",
+        "description": "Version metadata for a conversation artifact without its inline payload."
       },
       "AssistantMessage": {
         "properties": {
@@ -20139,7 +20455,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -20174,7 +20491,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -20213,7 +20531,8 @@
                 "type": "null"
               }
             ],
-            "title": "Toolcalls"
+            "title": "Toolcalls",
+            "description": "Tool calls requested by the assistant in this message."
           }
         },
         "additionalProperties": true,
@@ -20265,7 +20584,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "Audio content source (URL, file ID, or inline base64 data)."
           },
           "metadata": {
             "anyOf": [
@@ -20306,7 +20626,8 @@
                 "type": "null"
               }
             ],
-            "title": "Allowed Tools Override"
+            "title": "Allowed Tools Override",
+            "description": "Optional tool allow-list overriding the Agent's default enabled tools for this binding."
           },
           "config_override": {
             "anyOf": [
@@ -20318,23 +20639,27 @@
                 "type": "null"
               }
             ],
-            "title": "Config Override"
+            "title": "Config Override",
+            "description": "Optional configuration fields overriding the Agent's base config for this binding."
           }
         },
         "type": "object",
-        "title": "BindAgentToAppRequest"
+        "title": "BindAgentToAppRequest",
+        "description": "Bind an owned reusable Agent to a target App with optional overrides."
       },
       "Body_upload_file_v1_files_post": {
         "properties": {
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
-            "title": "File"
+            "title": "File",
+            "description": "Binary file payload uploaded via `multipart/form-data`."
           },
           "purpose": {
             "type": "string",
             "title": "Purpose",
-            "default": "attachment"
+            "default": "attachment",
+            "description": "Upload purpose label (for example `attachment` or `knowledge`)."
           },
           "metadata_json": {
             "anyOf": [
@@ -20345,14 +20670,16 @@
                 "type": "null"
               }
             ],
-            "title": "Metadata Json"
+            "title": "Metadata Json",
+            "description": "Optional JSON-encoded metadata string sent with the multipart upload."
           }
         },
         "type": "object",
         "required": [
           "file"
         ],
-        "title": "Body_upload_file_v1_files_post"
+        "title": "Body_upload_file_v1_files_post",
+        "description": "Multipart form payload for uploading a file to `/v1/files`."
       },
       "CheckoutSessionRequest": {
         "properties": {
@@ -20422,7 +20749,8 @@
                 "type": "null"
               }
             ],
-            "title": "Success Url"
+            "title": "Success Url",
+            "description": "URL to redirect the user to after completing checkout."
           },
           "cancel_url": {
             "anyOf": [
@@ -20433,28 +20761,33 @@
                 "type": "null"
               }
             ],
-            "title": "Cancel Url"
+            "title": "Cancel Url",
+            "description": "URL to redirect the user to when checkout is cancelled."
           }
         },
         "type": "object",
         "required": [
           "kind"
         ],
-        "title": "CheckoutSessionRequest"
+        "title": "CheckoutSessionRequest",
+        "description": "Request to create a Stripe Checkout Session (or dev-mode session) for a plan or wallet top-up."
       },
       "CheckoutSessionResponse": {
         "properties": {
           "session_id": {
             "type": "string",
-            "title": "Session Id"
+            "title": "Session Id",
+            "description": "Checkout session identifier."
           },
           "checkout_url": {
             "type": "string",
-            "title": "Checkout Url"
+            "title": "Checkout Url",
+            "description": "Hosted checkout URL to redirect the user to."
           },
           "mode": {
             "type": "string",
-            "title": "Mode"
+            "title": "Mode",
+            "description": "Checkout session mode (for example `stripe` or `dev`)."
           },
           "kind": {
             "type": "string",
@@ -20491,7 +20824,8 @@
           "amount_cents",
           "metadata"
         ],
-        "title": "CheckoutSessionResponse"
+        "title": "CheckoutSessionResponse",
+        "description": "Created checkout session details, including the redirect URL and mode."
       },
       "CompactionSummaryInfo": {
         "properties": {
@@ -20504,7 +20838,8 @@
                 "type": "null"
               }
             ],
-            "title": "Event Id"
+            "title": "Event Id",
+            "description": "ADK event ID representing the compaction summary."
           },
           "start_timestamp": {
             "anyOf": [
@@ -20515,7 +20850,8 @@
                 "type": "null"
               }
             ],
-            "title": "Start Timestamp"
+            "title": "Start Timestamp",
+            "description": "Unix timestamp marking the start of the compacted event range."
           },
           "end_timestamp": {
             "anyOf": [
@@ -20526,7 +20862,8 @@
                 "type": "null"
               }
             ],
-            "title": "End Timestamp"
+            "title": "End Timestamp",
+            "description": "Unix timestamp marking the end of the compacted event range."
           },
           "timestamp": {
             "anyOf": [
@@ -20537,11 +20874,13 @@
                 "type": "null"
               }
             ],
-            "title": "Timestamp"
+            "title": "Timestamp",
+            "description": "Event timestamp (Unix seconds)."
           }
         },
         "type": "object",
-        "title": "CompactionSummaryInfo"
+        "title": "CompactionSummaryInfo",
+        "description": "Metadata describing one ADK context compaction event."
       },
       "Context": {
         "properties": {
@@ -20690,19 +21029,22 @@
           },
           "event_count": {
             "type": "integer",
-            "title": "Event Count"
+            "title": "Event Count",
+            "description": "Total number of ADK events stored in the active session."
           },
           "compaction_count": {
             "type": "integer",
             "title": "Compaction Count",
-            "default": 0
+            "default": 0,
+            "description": "Total number of context compaction events recorded in this session."
           },
           "compactions": {
             "items": {
               "$ref": "#/components/schemas/CompactionSummaryInfo"
             },
             "type": "array",
-            "title": "Compactions"
+            "title": "Compactions",
+            "description": "Chronological list of compaction summaries for this session."
           }
         },
         "type": "object",
@@ -20714,7 +21056,8 @@
           "messages",
           "event_count"
         ],
-        "title": "ConversationStateResponse"
+        "title": "ConversationStateResponse",
+        "description": "Public ADK session state, user state, message history, and compaction summary for a conversation."
       },
       "CreateAgentRequest": {
         "properties": {
@@ -20919,7 +21262,8 @@
         "required": [
           "name"
         ],
-        "title": "CreateApiKeyRequest"
+        "title": "CreateApiKeyRequest",
+        "description": "Payload for issuing a new `sk-app-*` App API key with scopes and optional expiry."
       },
       "CreateAppRequest": {
         "properties": {
@@ -20940,12 +21284,14 @@
           "service_external_sub": {
             "type": "string",
             "title": "Service External Sub",
-            "default": "app-service"
+            "default": "app-service",
+            "description": "External identifier for the App's default service user (default `app-service`)."
           },
           "service_display_name": {
             "type": "string",
             "title": "Service Display Name",
-            "default": "App Service"
+            "default": "App Service",
+            "description": "Display name for the App's default service user."
           },
           "service_email": {
             "anyOf": [
@@ -20956,7 +21302,8 @@
                 "type": "null"
               }
             ],
-            "title": "Service Email"
+            "title": "Service Email",
+            "description": "Optional email for the App's default service user."
           },
           "rpm_limit": {
             "type": "integer",
@@ -21152,7 +21499,8 @@
           "slug",
           "name"
         ],
-        "title": "CreatePlanRequest"
+        "title": "CreatePlanRequest",
+        "description": "Superadmin payload for creating a custom SaaS billing plan."
       },
       "CreateRoutineRequest": {
         "properties": {
@@ -21311,7 +21659,8 @@
                 "type": "null"
               }
             ],
-            "title": "Forwarded Props"
+            "title": "Forwarded Props",
+            "description": "Arbitrary properties forwarded to tools, A2UI negotiation, and the client UI."
           },
           "file_ids": {
             "items": {
@@ -21430,7 +21779,8 @@
           "external_sub",
           "display_name"
         ],
-        "title": "CreateUserRequest"
+        "title": "CreateUserRequest",
+        "description": "Payload for explicitly creating an end user inside the authenticated App."
       },
       "CreateWebhookRequest": {
         "properties": {
@@ -21557,7 +21907,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "CredentialResponse"
+        "title": "CredentialResponse",
+        "description": "Stored App BYOK credential summary with the API key masked."
       },
       "DataSource": {
         "properties": {
@@ -21575,7 +21926,8 @@
           },
           "mimeType": {
             "type": "string",
-            "title": "Mimetype"
+            "title": "Mimetype",
+            "description": "MIME type of the multimodal content part."
           }
         },
         "additionalProperties": true,
@@ -21598,7 +21950,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -21633,7 +21986,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -21704,7 +22058,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "Document content source (URL, file ID, or inline base64 data)."
           },
           "metadata": {
             "anyOf": [
@@ -21730,7 +22085,8 @@
           "eval_id": {
             "type": "string",
             "title": "Eval Id",
-            "default": "case_1"
+            "default": "case_1",
+            "description": "Unique identifier for the evaluation case."
           },
           "user_query": {
             "anyOf": [
@@ -21741,7 +22097,8 @@
                 "type": "null"
               }
             ],
-            "title": "User Query"
+            "title": "User Query",
+            "description": "Simulated user prompt for the evaluation case."
           },
           "expected_response": {
             "anyOf": [
@@ -21752,19 +22109,22 @@
                 "type": "null"
               }
             ],
-            "title": "Expected Response"
+            "title": "Expected Response",
+            "description": "Expected assistant response text for reference-based scoring."
           },
           "expected_tool_calls": {
             "items": {
               "$ref": "#/components/schemas/ExpectedToolCallSpec"
             },
             "type": "array",
-            "title": "Expected Tool Calls"
+            "title": "Expected Tool Calls",
+            "description": "Expected sequence of tool calls for trajectory scoring."
           },
           "initial_state": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Initial State"
+            "title": "Initial State",
+            "description": "Optional initial session state dictionary for the evaluation case."
           },
           "initial_events": {
             "anyOf": [
@@ -21779,7 +22139,8 @@
                 "type": "null"
               }
             ],
-            "title": "Initial Events"
+            "title": "Initial Events",
+            "description": "Optional seed events loaded before running the evaluation case."
           },
           "rubrics": {
             "items": {
@@ -21787,7 +22148,8 @@
               "type": "object"
             },
             "type": "array",
-            "title": "Rubrics"
+            "title": "Rubrics",
+            "description": "Optional rubric items for LLM-as-judge evaluation."
           },
           "conversation_scenario": {
             "anyOf": [
@@ -21799,17 +22161,20 @@
                 "type": "null"
               }
             ],
-            "title": "Conversation Scenario"
+            "title": "Conversation Scenario",
+            "description": "Optional multi-turn simulated user scenario for ADK evaluation."
           }
         },
         "type": "object",
-        "title": "EvalCaseInputSpec"
+        "title": "EvalCaseInputSpec",
+        "description": "Single evaluation test case with user query, optional expected output, tool calls, and rubrics."
       },
       "EvalMetricInputSpec": {
         "properties": {
           "metric_name": {
             "type": "string",
-            "title": "Metric Name"
+            "title": "Metric Name",
+            "description": "ADK evaluation metric name."
           },
           "threshold": {
             "anyOf": [
@@ -21822,7 +22187,8 @@
                 "type": "null"
               }
             ],
-            "title": "Threshold"
+            "title": "Threshold",
+            "description": "Minimum score required for the metric to pass."
           },
           "criterion": {
             "anyOf": [
@@ -21834,21 +22200,24 @@
                 "type": "null"
               }
             ],
-            "title": "Criterion"
+            "title": "Criterion",
+            "description": "Optional custom evaluation criterion specification."
           }
         },
         "type": "object",
         "required": [
           "metric_name"
         ],
-        "title": "EvalMetricInputSpec"
+        "title": "EvalMetricInputSpec",
+        "description": "Evaluation metric configuration and optional pass threshold."
       },
       "EvaluateAgentRequest": {
         "properties": {
           "eval_set_id": {
             "type": "string",
             "title": "Eval Set Id",
-            "default": "inline_eval_set"
+            "default": "inline_eval_set",
+            "description": "Identifier grouping related evaluation cases."
           },
           "cases": {
             "items": {
@@ -21871,28 +22240,32 @@
                 "type": "null"
               }
             ],
-            "title": "Metrics"
+            "title": "Metrics",
+            "description": "List of evaluation metrics to compute."
           },
           "tool_trajectory_threshold": {
             "type": "number",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Tool Trajectory Threshold",
-            "default": 1.0
+            "default": 1.0,
+            "description": "Minimum tool-trajectory match threshold for evaluation."
           },
           "num_runs": {
             "type": "integer",
             "maximum": 10.0,
             "minimum": 1.0,
             "title": "Num Runs",
-            "default": 1
+            "default": 1,
+            "description": "Number of repeated inference runs per evaluation case."
           },
           "parallelism": {
             "type": "integer",
             "maximum": 16.0,
             "minimum": 1.0,
             "title": "Parallelism",
-            "default": 4
+            "default": 4,
+            "description": "Maximum concurrent evaluation workers."
           },
           "live_model_config": {
             "anyOf": [
@@ -21904,7 +22277,8 @@
                 "type": "null"
               }
             ],
-            "title": "Live Model Config"
+            "title": "Live Model Config",
+            "description": "Optional Live BIDI model configuration for voice evaluation runs."
           },
           "user_simulator_config": {
             "anyOf": [
@@ -21916,7 +22290,8 @@
                 "type": "null"
               }
             ],
-            "title": "User Simulator Config"
+            "title": "User Simulator Config",
+            "description": "Optional ADK user simulator configuration for multi-turn evaluation."
           }
         },
         "type": "object",
@@ -21938,7 +22313,8 @@
           "create_if_missing": {
             "type": "boolean",
             "title": "Create If Missing",
-            "default": true
+            "default": true,
+            "description": "When `true`, auto-provision the end user if `external_sub` does not exist yet."
           },
           "display_name": {
             "anyOf": [
@@ -22114,14 +22490,16 @@
           "args": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Args"
+            "title": "Args",
+            "description": "Expected tool call arguments object."
           }
         },
         "type": "object",
         "required": [
           "name"
         ],
-        "title": "ExpectedToolCallSpec"
+        "title": "ExpectedToolCallSpec",
+        "description": "Expected tool invocation name and arguments for trajectory evaluation."
       },
       "FileMetadataResponse": {
         "properties": {
@@ -22160,7 +22538,8 @@
           },
           "sha256": {
             "type": "string",
-            "title": "Sha256"
+            "title": "Sha256",
+            "description": "Hex-encoded SHA-256 checksum of the stored file content."
           },
           "storage_backend": {
             "type": "string",
@@ -22169,7 +22548,8 @@
           },
           "purpose": {
             "type": "string",
-            "title": "Purpose"
+            "title": "Purpose",
+            "description": "Upload purpose label (for example `attachment` or `knowledge`)."
           },
           "metadata": {
             "additionalProperties": true,
@@ -22198,7 +22578,8 @@
           "metadata",
           "created_at"
         ],
-        "title": "FileMetadataResponse"
+        "title": "FileMetadataResponse",
+        "description": "Stored file metadata including size, MIME type, SHA-256 checksum, and storage backend."
       },
       "FileSource": {
         "properties": {
@@ -22235,7 +22616,8 @@
                 "type": "null"
               }
             ],
-            "title": "Mimetype"
+            "title": "Mimetype",
+            "description": "MIME type of the multimodal content part."
           }
         },
         "additionalProperties": true,
@@ -22255,7 +22637,8 @@
           },
           "arguments": {
             "type": "string",
-            "title": "Arguments"
+            "title": "Arguments",
+            "description": "JSON-encoded arguments string for a tool function call."
           }
         },
         "additionalProperties": true,
@@ -22271,11 +22654,13 @@
         "properties": {
           "key": {
             "type": "string",
-            "title": "Key"
+            "title": "Key",
+            "description": "Unique setting or category key."
           },
           "label": {
             "type": "string",
-            "title": "Label"
+            "title": "Label",
+            "description": "Human-readable display label."
           },
           "description": {
             "type": "string",
@@ -22289,13 +22674,15 @@
           "label",
           "description"
         ],
-        "title": "GatewayCategoryInfo"
+        "title": "GatewayCategoryInfo",
+        "description": "Category descriptor for grouping platform gateway settings."
       },
       "GatewaySettingItemResponse": {
         "properties": {
           "key": {
             "type": "string",
-            "title": "Key"
+            "title": "Key",
+            "description": "Unique setting or category key."
           },
           "category": {
             "type": "string",
@@ -22304,19 +22691,23 @@
           },
           "value_type": {
             "type": "string",
-            "title": "Value Type"
+            "title": "Value Type",
+            "description": "Expected value type (`string`, `int`, `float`, `bool`, or `list`)."
           },
           "is_secret": {
             "type": "boolean",
-            "title": "Is Secret"
+            "title": "Is Secret",
+            "description": "Whether the setting value is stored encrypted and masked in responses."
           },
           "env_var": {
             "type": "string",
-            "title": "Env Var"
+            "title": "Env Var",
+            "description": "Corresponding server environment variable name."
           },
           "label": {
             "type": "string",
-            "title": "Label"
+            "title": "Label",
+            "description": "Human-readable display label."
           },
           "description": {
             "type": "string",
@@ -22326,7 +22717,8 @@
           "required": {
             "type": "boolean",
             "title": "Required",
-            "default": false
+            "default": false,
+            "description": "Whether this setting must be configured for the gateway to operate."
           },
           "value": {
             "title": "Value",
@@ -22334,7 +22726,8 @@
           },
           "is_configured": {
             "type": "boolean",
-            "title": "Is Configured"
+            "title": "Is Configured",
+            "description": "Whether the setting currently has a non-empty value."
           },
           "masked_value": {
             "anyOf": [
@@ -22345,7 +22738,8 @@
                 "type": "null"
               }
             ],
-            "title": "Masked Value"
+            "title": "Masked Value",
+            "description": "Masked display value for a secret setting."
           },
           "secret_count": {
             "anyOf": [
@@ -22356,7 +22750,8 @@
                 "type": "null"
               }
             ],
-            "title": "Secret Count"
+            "title": "Secret Count",
+            "description": "Number of configured secret values (for multi-secret settings)."
           },
           "source": {
             "type": "string",
@@ -22365,7 +22760,8 @@
               "env",
               "default"
             ],
-            "title": "Source"
+            "title": "Source",
+            "description": "Where the effective value comes from (`db`, `env`, or `default`)."
           },
           "updated_at": {
             "anyOf": [
@@ -22391,7 +22787,8 @@
                 "type": "null"
               }
             ],
-            "title": "Allowed Values"
+            "title": "Allowed Values",
+            "description": "Enumerated allowed values when the setting is constrained."
           },
           "min_value": {
             "anyOf": [
@@ -22402,7 +22799,8 @@
                 "type": "null"
               }
             ],
-            "title": "Min Value"
+            "title": "Min Value",
+            "description": "Minimum allowed numeric value for this setting."
           },
           "max_value": {
             "anyOf": [
@@ -22413,7 +22811,8 @@
                 "type": "null"
               }
             ],
-            "title": "Max Value"
+            "title": "Max Value",
+            "description": "Maximum allowed numeric value for this setting."
           }
         },
         "type": "object",
@@ -22428,7 +22827,8 @@
           "is_configured",
           "source"
         ],
-        "title": "GatewaySettingItemResponse"
+        "title": "GatewaySettingItemResponse",
+        "description": "Single platform gateway configuration item with secret masking and source metadata."
       },
       "HTTPValidationError": {
         "properties": {
@@ -22442,7 +22842,8 @@
           }
         },
         "type": "object",
-        "title": "HTTPValidationError"
+        "title": "HTTPValidationError",
+        "description": "Standard FastAPI validation error envelope returned on `422 Unprocessable Entity`."
       },
       "ImagePart": {
         "properties": {
@@ -22485,7 +22886,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "Image content source (URL, file ID, or inline base64 data)."
           },
           "metadata": {
             "anyOf": [
@@ -22511,11 +22913,13 @@
           "overwrite": {
             "type": "boolean",
             "title": "Overwrite",
-            "default": false
+            "default": false,
+            "description": "When `true`, overwrite existing database gateway settings with environment values."
           }
         },
         "type": "object",
-        "title": "ImportEnvGatewaysRequest"
+        "title": "ImportEnvGatewaysRequest",
+        "description": "Options for importing platform gateway settings from server environment variables."
       },
       "ImportEnvGatewaysResponse": {
         "properties": {
@@ -22524,17 +22928,20 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Imported Keys"
+            "title": "Imported Keys",
+            "description": "Gateway setting keys imported from the environment."
           },
           "skipped_keys": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Skipped Keys"
+            "title": "Skipped Keys",
+            "description": "Gateway setting keys skipped during environment import."
           },
           "snapshot": {
-            "$ref": "#/components/schemas/PlatformGatewaySettingsResponse"
+            "$ref": "#/components/schemas/PlatformGatewaySettingsResponse",
+            "description": "Updated platform gateway settings snapshot after importing."
           }
         },
         "type": "object",
@@ -22543,7 +22950,8 @@
           "skipped_keys",
           "snapshot"
         ],
-        "title": "ImportEnvGatewaysResponse"
+        "title": "ImportEnvGatewaysResponse",
+        "description": "Result summary listing imported and skipped gateway setting keys."
       },
       "IngestDocumentRequest": {
         "properties": {
@@ -22656,7 +23064,8 @@
           }
         },
         "type": "object",
-        "title": "IssueTokenRequest"
+        "title": "IssueTokenRequest",
+        "description": "Optional token lifetime override when issuing a runtime JWT."
       },
       "KnowledgeBaseResponse": {
         "properties": {
@@ -22759,7 +23168,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "KnowledgeBaseResponse"
+        "title": "KnowledgeBaseResponse",
+        "description": "Knowledge base metadata, chunking defaults, and embedding configuration."
       },
       "KnowledgeChunkResponse": {
         "properties": {
@@ -22778,12 +23188,14 @@
           "knowledge_base_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Knowledge Base Id"
+            "title": "Knowledge Base Id",
+            "description": "Owning knowledge base identifier."
           },
           "document_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Document Id"
+            "title": "Document Id",
+            "description": "Parent knowledge document identifier."
           },
           "chunk_index": {
             "type": "integer",
@@ -22797,7 +23209,8 @@
           },
           "token_estimate": {
             "type": "integer",
-            "title": "Token Estimate"
+            "title": "Token Estimate",
+            "description": "Estimated token count of the chunk text."
           },
           "metadata": {
             "additionalProperties": true,
@@ -22824,7 +23237,8 @@
           "metadata",
           "created_at"
         ],
-        "title": "KnowledgeChunkResponse"
+        "title": "KnowledgeChunkResponse",
+        "description": "Single stored knowledge base chunk with text, index, token estimate, and metadata."
       },
       "KnowledgeDocumentResponse": {
         "properties": {
@@ -22843,7 +23257,8 @@
           "knowledge_base_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Knowledge Base Id"
+            "title": "Knowledge Base Id",
+            "description": "Owning knowledge base identifier."
           },
           "title": {
             "type": "string",
@@ -22878,7 +23293,8 @@
                 "type": "null"
               }
             ],
-            "title": "Owner User Id"
+            "title": "Owner User Id",
+            "description": "End-user ID who uploaded this document (used for `user_private` visibility)."
           },
           "visibility": {
             "type": "string",
@@ -22945,7 +23361,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Kb Ids"
+            "title": "Kb Ids",
+            "description": "Knowledge base IDs to search; pass `[\"*\"]` to search all accessible bases."
           },
           "query": {
             "type": "string",
@@ -23022,7 +23439,8 @@
           "synthesize_answer": {
             "type": "boolean",
             "title": "Synthesize Answer",
-            "default": false
+            "default": false,
+            "description": "When `true`, synthesize a cited answer from the retrieved chunks."
           },
           "rerank": {
             "type": "boolean",
@@ -23035,7 +23453,8 @@
         "required": [
           "query"
         ],
-        "title": "KnowledgeMultiSearchRequest"
+        "title": "KnowledgeMultiSearchRequest",
+        "description": "Hybrid retrieval query spanning multiple knowledge bases with optional answer synthesis."
       },
       "KnowledgeMultiSearchResponse": {
         "properties": {
@@ -23050,7 +23469,8 @@
           },
           "count": {
             "type": "integer",
-            "title": "Count"
+            "title": "Count",
+            "description": "Total number of returned items."
           },
           "answer": {
             "anyOf": [
@@ -23061,7 +23481,8 @@
                 "type": "null"
               }
             ],
-            "title": "Answer"
+            "title": "Answer",
+            "description": "Synthesized answer text generated from the retrieved chunks, if requested."
           },
           "citations": {
             "items": {
@@ -23069,12 +23490,14 @@
               "type": "object"
             },
             "type": "array",
-            "title": "Citations"
+            "title": "Citations",
+            "description": "Source chunk citations supporting the synthesized answer."
           },
           "synthesized": {
             "type": "boolean",
             "title": "Synthesized",
-            "default": false
+            "default": false,
+            "description": "True when the response contains an LLM-synthesized answer."
           }
         },
         "type": "object",
@@ -23082,13 +23505,15 @@
           "results",
           "count"
         ],
-        "title": "KnowledgeMultiSearchResponse"
+        "title": "KnowledgeMultiSearchResponse",
+        "description": "Merged multi-KB retrieval results with optional synthesized answer and citations."
       },
       "KnowledgeReindexResponse": {
         "properties": {
           "knowledge_base_id": {
             "type": "string",
-            "title": "Knowledge Base Id"
+            "title": "Knowledge Base Id",
+            "description": "Owning knowledge base identifier."
           },
           "queued_documents": {
             "type": "integer",
@@ -23100,7 +23525,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Document Ids"
+            "title": "Document Ids",
+            "description": "Identifiers of documents included in the operation."
           },
           "async_ingest": {
             "type": "boolean",
@@ -23115,7 +23541,8 @@
           "document_ids",
           "async_ingest"
         ],
-        "title": "KnowledgeReindexResponse"
+        "title": "KnowledgeReindexResponse",
+        "description": "Summary of documents queued or processed during a reindex operation."
       },
       "KnowledgeSearchRequest": {
         "properties": {
@@ -23215,7 +23642,8 @@
           },
           "entry_type": {
             "type": "string",
-            "title": "Entry Type"
+            "title": "Entry Type",
+            "description": "Ledger entry type (for example `topup`, `charge`, `refund`, or `adjustment`)."
           },
           "amount_micros": {
             "type": "integer",
@@ -23224,7 +23652,8 @@
           },
           "balance_after_micros": {
             "type": "integer",
-            "title": "Balance After Micros"
+            "title": "Balance After Micros",
+            "description": "Wallet balance immediately after this ledger entry (micro-units)."
           },
           "reference_type": {
             "anyOf": [
@@ -23235,7 +23664,8 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Type"
+            "title": "Reference Type",
+            "description": "Type of the entity referenced by this ledger entry."
           },
           "reference_id": {
             "anyOf": [
@@ -23246,7 +23676,8 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Id"
+            "title": "Reference Id",
+            "description": "Optional external business reference ID for reconciliation."
           },
           "description": {
             "anyOf": [
@@ -23278,7 +23709,8 @@
           "description",
           "created_at"
         ],
-        "title": "LedgerEntryResponse"
+        "title": "LedgerEntryResponse",
+        "description": "Single App wallet ledger record (top-up, adjustment, or run charge)."
       },
       "MemoryItemResponse": {
         "properties": {
@@ -23397,7 +23829,8 @@
             "type": "array",
             "maxItems": 50,
             "minItems": 2,
-            "title": "Memory Ids"
+            "title": "Memory Ids",
+            "description": "Identifiers of existing memories to merge."
           },
           "merged_content": {
             "anyOf": [
@@ -23410,7 +23843,8 @@
                 "type": "null"
               }
             ],
-            "title": "Merged Content"
+            "title": "Merged Content",
+            "description": "Optional consolidated content overriding automatic merge text."
           },
           "category": {
             "anyOf": [
@@ -23444,24 +23878,28 @@
         "required": [
           "memory_ids"
         ],
-        "title": "MergeMemoriesRequest"
+        "title": "MergeMemoriesRequest",
+        "description": "Request to consolidate multiple user memories into one deduplicated record."
       },
       "ModelCatalogResponse": {
         "properties": {
           "default_provider": {
             "type": "string",
-            "title": "Default Provider"
+            "title": "Default Provider",
+            "description": "Default model provider used when an Agent omits one."
           },
           "default_model": {
             "type": "string",
-            "title": "Default Model"
+            "title": "Default Model",
+            "description": "Default model name used when an Agent omits one."
           },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/ModelProviderInfo"
             },
             "type": "array",
-            "title": "Providers"
+            "title": "Providers",
+            "description": "Available model providers and their capabilities."
           }
         },
         "type": "object",
@@ -23470,7 +23908,8 @@
           "default_model",
           "providers"
         ],
-        "title": "ModelCatalogResponse"
+        "title": "ModelCatalogResponse",
+        "description": "Available model providers together with the App's default provider and model."
       },
       "ModelProviderInfo": {
         "properties": {
@@ -23489,30 +23928,36 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Models"
+            "title": "Models",
+            "description": "Models offered by this provider."
           },
           "platform_configured": {
             "type": "boolean",
-            "title": "Platform Configured"
+            "title": "Platform Configured",
+            "description": "Whether the platform has configured default credentials for this provider."
           },
           "byok_configured": {
             "type": "boolean",
-            "title": "Byok Configured"
+            "title": "Byok Configured",
+            "description": "Whether the App has configured its own BYOK credential for this provider."
           },
           "byok_allowed_models": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Byok Allowed Models"
+            "title": "Byok Allowed Models",
+            "description": "Model allow-list configured on the App's BYOK credential for this provider."
           },
           "supports_byok": {
             "type": "boolean",
-            "title": "Supports Byok"
+            "title": "Supports Byok",
+            "description": "Whether this provider supports App-supplied BYOK credentials."
           },
           "supports_live_bidi": {
             "type": "boolean",
-            "title": "Supports Live Bidi"
+            "title": "Supports Live Bidi",
+            "description": "Whether this provider supports Live BIDI real-time audio streaming."
           }
         },
         "type": "object",
@@ -23526,7 +23971,8 @@
           "supports_byok",
           "supports_live_bidi"
         ],
-        "title": "ModelProviderInfo"
+        "title": "ModelProviderInfo",
+        "description": "Model provider availability, supported models, BYOK status, and Live BIDI support."
       },
       "OptimizeAgentRequest": {
         "properties": {
@@ -23539,7 +23985,8 @@
           "eval_set_id": {
             "type": "string",
             "title": "Eval Set Id",
-            "default": "opt_eval_set"
+            "default": "opt_eval_set",
+            "description": "Identifier grouping related evaluation cases."
           },
           "cases": {
             "items": {
@@ -23547,7 +23994,8 @@
             },
             "type": "array",
             "minItems": 1,
-            "title": "Cases"
+            "title": "Cases",
+            "description": "Evaluation or optimization test cases."
           },
           "metrics": {
             "anyOf": [
@@ -23561,7 +24009,8 @@
                 "type": "null"
               }
             ],
-            "title": "Metrics"
+            "title": "Metrics",
+            "description": "List of evaluation metrics to compute."
           },
           "param_grid": {
             "anyOf": [
@@ -23576,7 +24025,8 @@
                 "type": "null"
               }
             ],
-            "title": "Param Grid"
+            "title": "Param Grid",
+            "description": "Parameter search space for `GridSearchAgentOptimizer`."
           },
           "optimizer_model": {
             "anyOf": [
@@ -23587,28 +24037,32 @@
                 "type": "null"
               }
             ],
-            "title": "Optimizer Model"
+            "title": "Optimizer Model",
+            "description": "Model identifier used by the prompt optimizer."
           },
           "num_iterations": {
             "type": "integer",
             "maximum": 20.0,
             "minimum": 1.0,
             "title": "Num Iterations",
-            "default": 3
+            "default": 3,
+            "description": "Number of optimization iterations to execute."
           },
           "batch_size": {
             "type": "integer",
             "maximum": 50.0,
             "minimum": 1.0,
             "title": "Batch Size",
-            "default": 5
+            "default": 5,
+            "description": "Number of evaluation cases evaluated per optimizer batch."
           },
           "max_concurrent_candidates": {
             "type": "integer",
             "maximum": 16.0,
             "minimum": 1.0,
             "title": "Max Concurrent Candidates",
-            "default": 4
+            "default": 4,
+            "description": "Maximum optimizer candidates evaluated concurrently."
           },
           "scheduler": {
             "anyOf": [
@@ -23623,7 +24077,8 @@
                 "type": "null"
               }
             ],
-            "title": "Scheduler"
+            "title": "Scheduler",
+            "description": "Optimization scheduling strategy."
           },
           "seed": {
             "anyOf": [
@@ -23634,7 +24089,8 @@
                 "type": "null"
               }
             ],
-            "title": "Seed"
+            "title": "Seed",
+            "description": "Optional random seed for reproducible optimization."
           }
         },
         "type": "object",
@@ -23666,7 +24122,8 @@
           "token",
           "new_password"
         ],
-        "title": "PasswordResetConfirmRequest"
+        "title": "PasswordResetConfirmRequest",
+        "description": "Payload to complete a platform password reset using a valid reset token."
       },
       "PasswordResetRequestBody": {
         "properties": {
@@ -23682,7 +24139,8 @@
         "required": [
           "email"
         ],
-        "title": "PasswordResetRequestBody"
+        "title": "PasswordResetRequestBody",
+        "description": "Request to start a platform password reset flow by email."
       },
       "PasswordResetRequestResponse": {
         "properties": {
@@ -23706,7 +24164,8 @@
           }
         },
         "type": "object",
-        "title": "PasswordResetRequestResponse"
+        "title": "PasswordResetRequestResponse",
+        "description": "Password reset initiation response (may include `reset_token` outside production)."
       },
       "PlanResponse": {
         "properties": {
@@ -23801,7 +24260,8 @@
           "features",
           "is_active"
         ],
-        "title": "PlanResponse"
+        "title": "PlanResponse",
+        "description": "SaaS billing plan definition with pricing, monthly credits, quotas, and feature flags."
       },
       "PlatformAdminUserItemResponse": {
         "properties": {
@@ -23852,7 +24312,8 @@
           "apps_count": {
             "type": "integer",
             "title": "Apps Count",
-            "default": 0
+            "default": 0,
+            "description": "Number of non-deleted Apps owned by this platform user."
           }
         },
         "type": "object",
@@ -23865,7 +24326,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "PlatformAdminUserItemResponse"
+        "title": "PlatformAdminUserItemResponse",
+        "description": "Platform user account summary returned to superadmins, including owned App count."
       },
       "PlatformAuthTokenResponse": {
         "properties": {
@@ -23891,7 +24353,8 @@
             "description": "Lifetime of the issued token in seconds."
           },
           "user": {
-            "$ref": "#/components/schemas/PlatformUserResponse"
+            "$ref": "#/components/schemas/PlatformUserResponse",
+            "description": "Authenticated platform developer profile."
           },
           "verification_token": {
             "anyOf": [
@@ -23928,14 +24391,16 @@
               "$ref": "#/components/schemas/GatewayCategoryInfo"
             },
             "type": "array",
-            "title": "Categories"
+            "title": "Categories",
+            "description": "Gateway setting category descriptors."
           },
           "items": {
             "items": {
               "$ref": "#/components/schemas/GatewaySettingItemResponse"
             },
             "type": "array",
-            "title": "Items"
+            "title": "Items",
+            "description": "List of configuration items."
           },
           "synced_media_bindings": {
             "anyOf": [
@@ -23946,7 +24411,8 @@
                 "type": "null"
               }
             ],
-            "title": "Synced Media Bindings"
+            "title": "Synced Media Bindings",
+            "description": "Number of global media bindings updated during gateway reload."
           }
         },
         "type": "object",
@@ -23955,7 +24421,8 @@
           "categories",
           "items"
         ],
-        "title": "PlatformGatewaySettingsResponse"
+        "title": "PlatformGatewaySettingsResponse",
+        "description": "Snapshot of all built-in platform gateway settings grouped by category."
       },
       "PlatformLoginRequest": {
         "properties": {
@@ -23979,7 +24446,8 @@
           "email",
           "password"
         ],
-        "title": "PlatformLoginRequest"
+        "title": "PlatformLoginRequest",
+        "description": "Credentials for platform developer login."
       },
       "PlatformLogoutRequest": {
         "properties": {
@@ -24004,7 +24472,8 @@
           }
         },
         "type": "object",
-        "title": "PlatformLogoutRequest"
+        "title": "PlatformLogoutRequest",
+        "description": "Optional refresh token and revoke-all flag for platform logout."
       },
       "PlatformRefreshRequest": {
         "properties": {
@@ -24020,7 +24489,8 @@
         "required": [
           "refresh_token"
         ],
-        "title": "PlatformRefreshRequest"
+        "title": "PlatformRefreshRequest",
+        "description": "Refresh token payload for rotating a platform token pair."
       },
       "PlatformRegisterRequest": {
         "properties": {
@@ -24052,7 +24522,8 @@
           "password",
           "display_name"
         ],
-        "title": "PlatformRegisterRequest"
+        "title": "PlatformRegisterRequest",
+        "description": "Payload for registering a new platform developer account."
       },
       "PlatformUserResponse": {
         "properties": {
@@ -24111,7 +24582,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "PlatformUserResponse"
+        "title": "PlatformUserResponse",
+        "description": "Platform developer profile including role and email verification status."
       },
       "PlatformUserRole": {
         "type": "string",
@@ -24119,7 +24591,8 @@
           "developer",
           "superadmin"
         ],
-        "title": "PlatformUserRole"
+        "title": "PlatformUserRole",
+        "description": "Platform account role: `developer` or `superadmin`."
       },
       "PlatformUserStatus": {
         "type": "string",
@@ -24127,7 +24600,8 @@
           "active",
           "disabled"
         ],
-        "title": "PlatformUserStatus"
+        "title": "PlatformUserStatus",
+        "description": "Platform account status: `active` or `disabled`."
       },
       "ProbeCredentialRequest": {
         "properties": {
@@ -24175,7 +24649,8 @@
         "required": [
           "provider"
         ],
-        "title": "ProbeCredentialRequest"
+        "title": "ProbeCredentialRequest",
+        "description": "Request to test connectivity for a custom model gateway credential."
       },
       "ProbeCredentialResponse": {
         "properties": {
@@ -24203,7 +24678,8 @@
           },
           "probe_url": {
             "type": "string",
-            "title": "Probe Url"
+            "title": "Probe Url",
+            "description": "Exact upstream endpoint URL used for the connectivity probe."
           },
           "status_code": {
             "anyOf": [
@@ -24214,7 +24690,8 @@
                 "type": "null"
               }
             ],
-            "title": "Status Code"
+            "title": "Status Code",
+            "description": "HTTP status code returned by the probed upstream endpoint."
           },
           "latency_ms": {
             "type": "integer",
@@ -24226,7 +24703,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Discovered Models"
+            "title": "Discovered Models",
+            "description": "Model IDs discovered during the gateway probe."
           },
           "error_type": {
             "anyOf": [
@@ -24237,7 +24715,8 @@
                 "type": "null"
               }
             ],
-            "title": "Error Type"
+            "title": "Error Type",
+            "description": "Machine-readable error classification returned by the probe."
           },
           "error": {
             "anyOf": [
@@ -24259,7 +24738,8 @@
           "probe_url",
           "latency_ms"
         ],
-        "title": "ProbeCredentialResponse"
+        "title": "ProbeCredentialResponse",
+        "description": "Connectivity probe result and discovered model IDs for a model gateway."
       },
       "ProbeMediaGatewayRequest": {
         "properties": {
@@ -24273,7 +24753,8 @@
                 "type": "null"
               }
             ],
-            "title": "Credential Provider"
+            "title": "Credential Provider",
+            "description": "BYOK credential provider key used to authenticate gateway requests."
           },
           "api_base": {
             "anyOf": [
@@ -24312,7 +24793,8 @@
           }
         },
         "type": "object",
-        "title": "ProbeMediaGatewayRequest"
+        "title": "ProbeMediaGatewayRequest",
+        "description": "Zero-cost connectivity and protocol-family probe request for a media gateway."
       },
       "ProbePlatformGatewayRequest": {
         "properties": {
@@ -24382,7 +24864,8 @@
         "required": [
           "target"
         ],
-        "title": "ProbePlatformGatewayRequest"
+        "title": "ProbePlatformGatewayRequest",
+        "description": "Request to probe connectivity for a built-in platform gateway target."
       },
       "ProbePlatformGatewayResponse": {
         "properties": {
@@ -24410,7 +24893,8 @@
           },
           "probe_url": {
             "type": "string",
-            "title": "Probe Url"
+            "title": "Probe Url",
+            "description": "Exact upstream endpoint URL used for the connectivity probe."
           },
           "status_code": {
             "anyOf": [
@@ -24421,7 +24905,8 @@
                 "type": "null"
               }
             ],
-            "title": "Status Code"
+            "title": "Status Code",
+            "description": "HTTP status code returned by the probed upstream endpoint."
           },
           "latency_ms": {
             "type": "integer",
@@ -24433,7 +24918,8 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Discovered Models"
+            "title": "Discovered Models",
+            "description": "Model IDs discovered during the gateway probe."
           },
           "error_type": {
             "anyOf": [
@@ -24444,7 +24930,8 @@
                 "type": "null"
               }
             ],
-            "title": "Error Type"
+            "title": "Error Type",
+            "description": "Machine-readable error classification returned by the probe."
           },
           "error": {
             "anyOf": [
@@ -24466,7 +24953,8 @@
           "probe_url",
           "latency_ms"
         ],
-        "title": "ProbePlatformGatewayResponse"
+        "title": "ProbePlatformGatewayResponse",
+        "description": "Connectivity probe result and discovered models for a platform gateway."
       },
       "ReasoningMessage": {
         "properties": {
@@ -24479,7 +24967,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -24507,7 +24996,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -24550,7 +25040,8 @@
           }
         },
         "type": "object",
-        "title": "RenewSandboxRequest"
+        "title": "RenewSandboxRequest",
+        "description": "Payload specifying the new TTL in seconds when renewing a sandbox."
       },
       "RestGenerateImageRequest": {
         "properties": {
@@ -24721,7 +25212,8 @@
                 "type": "null"
               }
             ],
-            "title": "First Frame Version"
+            "title": "First Frame Version",
+            "description": "Optional version number of the `first_frame_artifact`."
           },
           "last_frame_artifact": {
             "anyOf": [
@@ -24732,7 +25224,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Frame Artifact"
+            "title": "Last Frame Artifact",
+            "description": "Conversation artifact filename to use as the video's last frame."
           },
           "last_frame_version": {
             "anyOf": [
@@ -24743,7 +25236,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Frame Version"
+            "title": "Last Frame Version",
+            "description": "Optional version number of the `last_frame_artifact`."
           },
           "conversation_id": {
             "anyOf": [
@@ -24770,7 +25264,8 @@
         "properties": {
           "interruptId": {
             "type": "string",
-            "title": "Interruptid"
+            "title": "Interruptid",
+            "description": "Identifier of the AG-UI interrupt being resumed."
           },
           "status": {
             "type": "string",
@@ -24874,14 +25369,16 @@
           "rewind_before_invocation_id": {
             "type": "string",
             "minLength": 1,
-            "title": "Rewind Before Invocation Id"
+            "title": "Rewind Before Invocation Id",
+            "description": "ADK invocation ID before which session state and artifacts are restored."
           }
         },
         "type": "object",
         "required": [
           "rewind_before_invocation_id"
         ],
-        "title": "RewindConversationRequest"
+        "title": "RewindConversationRequest",
+        "description": "Target invocation identifier for rewinding a conversation's ADK session state and artifacts."
       },
       "RotateApiKeyRequest": {
         "properties": {
@@ -24900,7 +25397,8 @@
           }
         },
         "type": "object",
-        "title": "RotateApiKeyRequest"
+        "title": "RotateApiKeyRequest",
+        "description": "Optional expiry override when rotating an App API key."
       },
       "RoutineResponse": {
         "properties": {
@@ -25028,7 +25526,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Run Id"
+            "title": "Last Run Id",
+            "description": "Identifier of the most recent Run triggered by this routine."
           },
           "last_status": {
             "anyOf": [
@@ -25039,7 +25538,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status"
+            "title": "Last Status",
+            "description": "Status of the most recent routine execution."
           },
           "last_error": {
             "anyOf": [
@@ -25095,7 +25595,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "RoutineResponse"
+        "title": "RoutineResponse",
+        "description": "Scheduled cron routine definition, execution schedule, and last run status."
       },
       "RunAgentInput": {
         "properties": {
@@ -25118,7 +25619,8 @@
                 "type": "null"
               }
             ],
-            "title": "Protocolversion"
+            "title": "Protocolversion",
+            "description": "AG-UI protocol version declared by the client."
           },
           "parentRunId": {
             "anyOf": [
@@ -25129,7 +25631,8 @@
                 "type": "null"
               }
             ],
-            "title": "Parentrunid"
+            "title": "Parentrunid",
+            "description": "Optional client parent AG-UI run identifier."
           },
           "state": {
             "anyOf": [
@@ -25321,7 +25824,8 @@
                 "type": "null"
               }
             ],
-            "title": "Adk Invocation Id"
+            "title": "Adk Invocation Id",
+            "description": "ADK invocation identifier used for rewind and crash recovery checkpoints."
           },
           "idempotency_key": {
             "anyOf": [
@@ -25471,7 +25975,8 @@
           "completed",
           "failed"
         ],
-        "title": "RunStatus"
+        "title": "RunStatus",
+        "description": "Run lifecycle status enum: `queued`, `running`, `paused`, `cancelling`, `cancelled`, `completed`, or `failed`."
       },
       "RuntimeLogoutRequest": {
         "properties": {
@@ -25496,7 +26001,8 @@
           }
         },
         "type": "object",
-        "title": "RuntimeLogoutRequest"
+        "title": "RuntimeLogoutRequest",
+        "description": "Optional refresh token and revoke-all flag for end-user logout."
       },
       "RuntimeRefreshRequest": {
         "properties": {
@@ -25526,7 +26032,8 @@
         "required": [
           "refresh_token"
         ],
-        "title": "RuntimeRefreshRequest"
+        "title": "RuntimeRefreshRequest",
+        "description": "Refresh token payload for rotating a runtime end-user token pair."
       },
       "SandboxAuditLogResponse": {
         "properties": {
@@ -25552,24 +26059,29 @@
                 "type": "null"
               }
             ],
-            "title": "Actor User Id"
+            "title": "Actor User Id",
+            "description": "Identifier of the user who initiated the action."
           },
           "action": {
             "type": "string",
-            "title": "Action"
+            "title": "Action",
+            "description": "Sandbox audit action name (for example `exec` or `close`)."
           },
           "resource_type": {
             "type": "string",
-            "title": "Resource Type"
+            "title": "Resource Type",
+            "description": "Type of the affected resource."
           },
           "resource_id": {
             "type": "string",
-            "title": "Resource Id"
+            "title": "Resource Id",
+            "description": "Identifier of the affected resource."
           },
           "details": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Details"
+            "title": "Details",
+            "description": "Structured audit event details (secrets redacted)."
           },
           "created_at": {
             "type": "string",
@@ -25589,7 +26101,8 @@
           "details",
           "created_at"
         ],
-        "title": "SandboxAuditLogResponse"
+        "title": "SandboxAuditLogResponse",
+        "description": "Redacted command audit record emitted inside a managed sandbox."
       },
       "SandboxResponse": {
         "properties": {
@@ -25649,7 +26162,8 @@
           },
           "env_key": {
             "type": "string",
-            "title": "Env Key"
+            "title": "Env Key",
+            "description": "Environment variable or key name associated with the sandbox."
           },
           "backend_type": {
             "type": "string",
@@ -25665,7 +26179,8 @@
                 "type": "null"
               }
             ],
-            "title": "External Sandbox Id"
+            "title": "External Sandbox Id",
+            "description": "Upstream provider identifier of the running sandbox instance."
           },
           "image": {
             "anyOf": [
@@ -25676,7 +26191,8 @@
                 "type": "null"
               }
             ],
-            "title": "Image"
+            "title": "Image",
+            "description": "Container or sandbox image identifier."
           },
           "working_dir": {
             "type": "string",
@@ -25719,7 +26235,8 @@
           },
           "recovery_count": {
             "type": "integer",
-            "title": "Recovery Count"
+            "title": "Recovery Count",
+            "description": "Number of times this sandbox was automatically recovered."
           },
           "last_error": {
             "anyOf": [
@@ -25743,7 +26260,8 @@
                 "type": "null"
               }
             ],
-            "title": "Closed At"
+            "title": "Closed At",
+            "description": "Timestamp when the sandbox was closed (ISO 8601)."
           },
           "created_at": {
             "type": "string",
@@ -25844,14 +26362,16 @@
                 "type": "null"
               }
             ],
-            "title": "Custom Metadata"
+            "title": "Custom Metadata",
+            "description": "Arbitrary JSON metadata attached to the artifact."
           }
         },
         "type": "object",
         "required": [
           "filename"
         ],
-        "title": "SaveArtifactRequest"
+        "title": "SaveArtifactRequest",
+        "description": "Payload to persist a versioned text or binary artifact in a conversation or user scope."
       },
       "SearchMemoryRequest": {
         "properties": {
@@ -25923,7 +26443,8 @@
         "required": [
           "plan_slug"
         ],
-        "title": "SubscribeRequest"
+        "title": "SubscribeRequest",
+        "description": "Request to subscribe an App to a billing plan or switch plans."
       },
       "SubscriptionResponse": {
         "properties": {
@@ -25940,7 +26461,8 @@
             "description": "Owning App identifier."
           },
           "plan": {
-            "$ref": "#/components/schemas/PlanResponse"
+            "$ref": "#/components/schemas/PlanResponse",
+            "description": "Subscribed billing plan details."
           },
           "status": {
             "type": "string",
@@ -25950,12 +26472,14 @@
           "current_period_start": {
             "type": "string",
             "format": "date-time",
-            "title": "Current Period Start"
+            "title": "Current Period Start",
+            "description": "Start timestamp of the current billing period (ISO 8601)."
           },
           "current_period_end": {
             "type": "string",
             "format": "date-time",
-            "title": "Current Period End"
+            "title": "Current Period End",
+            "description": "End timestamp of the current billing period (ISO 8601)."
           }
         },
         "type": "object",
@@ -25967,7 +26491,8 @@
           "current_period_start",
           "current_period_end"
         ],
-        "title": "SubscriptionResponse"
+        "title": "SubscriptionResponse",
+        "description": "Current App subscription record including the active plan and billing period."
       },
       "SyncOpenAIModelsRequest": {
         "properties": {
@@ -25998,17 +26523,20 @@
           "register_missing": {
             "type": "boolean",
             "title": "Register Missing",
-            "default": false
+            "default": false,
+            "description": "When `true`, create catalog entries for newly discovered models automatically."
           },
           "default_credits_per_image": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Default Credits Per Image",
-            "default": 10
+            "default": 10,
+            "description": "Default credit cost per image when auto-registering newly discovered models."
           }
         },
         "type": "object",
-        "title": "SyncOpenAIModelsRequest"
+        "title": "SyncOpenAIModelsRequest",
+        "description": "Request to sync image models from an OpenAI-compatible gateway into the platform catalog."
       },
       "SystemMessage": {
         "properties": {
@@ -26021,7 +26549,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -26056,7 +26585,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -26109,7 +26639,8 @@
           },
           "text": {
             "type": "string",
-            "title": "Text"
+            "title": "Text",
+            "description": "Plain text content of the message part."
           },
           "metadata": {
             "anyOf": [
@@ -26149,7 +26680,8 @@
                 "type": "null"
               }
             ],
-            "title": "Parameters"
+            "title": "Parameters",
+            "description": "JSON Schema describing the client tool's parameters."
           },
           "metadata": {
             "anyOf": [
@@ -26189,7 +26721,8 @@
             "description": "Resource or event type."
           },
           "function": {
-            "$ref": "#/components/schemas/FunctionCall"
+            "$ref": "#/components/schemas/FunctionCall",
+            "description": "Function call descriptor (`name` and JSON `arguments`)."
           },
           "encryptedValue": {
             "anyOf": [
@@ -26200,7 +26733,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -26236,7 +26770,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -26293,7 +26828,8 @@
           },
           "toolCallId": {
             "type": "string",
-            "title": "Toolcallid"
+            "title": "Toolcallid",
+            "description": "Identifier of the tool call that produced this tool result message."
           },
           "error": {
             "anyOf": [
@@ -26316,7 +26852,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -26420,7 +26957,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "ToolResponse"
+        "title": "ToolResponse",
+        "description": "Registered App tool definition (built-in, MCP server, OpenAPI, or Skill)."
       },
       "TopupUserCreditsRequest": {
         "properties": {
@@ -26466,7 +27004,8 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Id"
+            "title": "Reference Id",
+            "description": "Optional external business reference ID for reconciliation."
           },
           "deduct_from_app_wallet": {
             "anyOf": [
@@ -26485,7 +27024,8 @@
         "required": [
           "amount_credits"
         ],
-        "title": "TopupUserCreditsRequest"
+        "title": "TopupUserCreditsRequest",
+        "description": "Payload to credit an end user's wallet with optional idempotency and App-wallet deduction."
       },
       "TopupWalletRequest": {
         "properties": {
@@ -26508,7 +27048,8 @@
         "required": [
           "amount_micros"
         ],
-        "title": "TopupWalletRequest"
+        "title": "TopupWalletRequest",
+        "description": "Payload to credit an App wallet in micro-units."
       },
       "TriggerAgentRequest": {
         "properties": {
@@ -26517,7 +27058,8 @@
             "maxLength": 128,
             "minLength": 1,
             "title": "Event Type",
-            "default": "event"
+            "default": "event",
+            "description": "Event type name (for example `run.completed` or `expense.submitted`)."
           },
           "event_id": {
             "anyOf": [
@@ -26529,7 +27071,8 @@
                 "type": "null"
               }
             ],
-            "title": "Event Id"
+            "title": "Event Id",
+            "description": "Optional caller-supplied event ID used for idempotent deduplication before creating a conversation."
           },
           "source": {
             "anyOf": [
@@ -26541,7 +27084,8 @@
                 "type": "null"
               }
             ],
-            "title": "Source"
+            "title": "Source",
+            "description": "Origin system or app emitting the ambient event (for example `finance-app`)."
           },
           "message": {
             "anyOf": [
@@ -26613,7 +27157,8 @@
                 "type": "null"
               }
             ],
-            "title": "File Ids"
+            "title": "File Ids",
+            "description": "Uploaded file IDs to attach as multimodal context."
           },
           "headless": {
             "type": "boolean",
@@ -26880,11 +27425,13 @@
                 "type": "null"
               }
             ],
-            "title": "Settings"
+            "title": "Settings",
+            "description": "App-level settings object (for example OIDC, media policy, or Live quota overrides)."
           }
         },
         "type": "object",
-        "title": "UpdateAppRequest"
+        "title": "UpdateAppRequest",
+        "description": "Partial update for an App's name, status, quotas, or settings."
       },
       "UpdateConversationRequest": {
         "properties": {
@@ -26933,7 +27480,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateConversationRequest"
+        "title": "UpdateConversationRequest",
+        "description": "Partial update for a conversation's title, archive status, or metadata."
       },
       "UpdateDocumentRequest": {
         "properties": {
@@ -26980,7 +27528,8 @@
           "reindex": {
             "type": "boolean",
             "title": "Reindex",
-            "default": false
+            "default": false,
+            "description": "Whether to re-chunk and re-embed the document after updating."
           },
           "async_ingest": {
             "type": "boolean",
@@ -27018,7 +27567,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateDocumentRequest"
+        "title": "UpdateDocumentRequest",
+        "description": "Partial update for a knowledge document; content updates trigger re-embedding."
       },
       "UpdateGatewayBindingRequest": {
         "properties": {
@@ -27046,7 +27596,8 @@
                 "type": "null"
               }
             ],
-            "title": "Upstream Model Name"
+            "title": "Upstream Model Name",
+            "description": "Exact model identifier sent to the upstream media gateway."
           },
           "credential_provider": {
             "anyOf": [
@@ -27058,7 +27609,8 @@
                 "type": "null"
               }
             ],
-            "title": "Credential Provider"
+            "title": "Credential Provider",
+            "description": "BYOK credential provider key used to authenticate gateway requests."
           },
           "priority": {
             "anyOf": [
@@ -27070,7 +27622,8 @@
                 "type": "null"
               }
             ],
-            "title": "Priority"
+            "title": "Priority",
+            "description": "Routing priority (lower values are tried first)."
           },
           "weight": {
             "anyOf": [
@@ -27082,7 +27635,8 @@
                 "type": "null"
               }
             ],
-            "title": "Weight"
+            "title": "Weight",
+            "description": "Relative load-balancing weight among bindings of equal priority."
           },
           "upstream_cost_spec": {
             "anyOf": [
@@ -27094,7 +27648,8 @@
                 "type": "null"
               }
             ],
-            "title": "Upstream Cost Spec"
+            "title": "Upstream Cost Spec",
+            "description": "Optional upstream cost metadata used for margin tracking."
           },
           "adapter_config": {
             "anyOf": [
@@ -27106,7 +27661,8 @@
                 "type": "null"
               }
             ],
-            "title": "Adapter Config"
+            "title": "Adapter Config",
+            "description": "Provider-specific adapter configuration options."
           },
           "is_active": {
             "anyOf": [
@@ -27122,7 +27678,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateGatewayBindingRequest"
+        "title": "UpdateGatewayBindingRequest",
+        "description": "Partial update for a media gateway binding."
       },
       "UpdateKnowledgeBaseRequest": {
         "properties": {
@@ -27194,7 +27751,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateKnowledgeBaseRequest"
+        "title": "UpdateKnowledgeBaseRequest",
+        "description": "Partial update for a knowledge base's metadata or chunking defaults."
       },
       "UpdateMediaModelRequest": {
         "properties": {
@@ -27234,7 +27792,8 @@
                 "type": "null"
               }
             ],
-            "title": "Capabilities"
+            "title": "Capabilities",
+            "description": "Model capability flags and supported parameter constraints."
           },
           "is_active": {
             "anyOf": [
@@ -27257,11 +27816,13 @@
                 "type": "null"
               }
             ],
-            "title": "Sort Order"
+            "title": "Sort Order",
+            "description": "Ascending display sort order in model catalogs."
           }
         },
         "type": "object",
-        "title": "UpdateMediaModelRequest"
+        "title": "UpdateMediaModelRequest",
+        "description": "Partial update for a media model catalog entry."
       },
       "UpdateMemoryRequest": {
         "properties": {
@@ -27316,7 +27877,8 @@
         "required": [
           "content"
         ],
-        "title": "UpdateMemoryRequest"
+        "title": "UpdateMemoryRequest",
+        "description": "Partial update for a user memory; content changes recompute embeddings."
       },
       "UpdateMyProfileRequest": {
         "properties": {
@@ -27349,14 +27911,16 @@
           }
         },
         "type": "object",
-        "title": "UpdateMyProfileRequest"
+        "title": "UpdateMyProfileRequest",
+        "description": "End-user self-service profile update payload (display name and email only)."
       },
       "UpdatePlatformGatewaysRequest": {
         "properties": {
           "values": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Values"
+            "title": "Values",
+            "description": "Mapping of gateway setting keys to their new values."
           },
           "reset_keys": {
             "items": {
@@ -27369,11 +27933,13 @@
           "sync_global_media_bindings": {
             "type": "boolean",
             "title": "Sync Global Media Bindings",
-            "default": true
+            "default": true,
+            "description": "When `true`, synchronize updated platform gateway keys into global media bindings."
           }
         },
         "type": "object",
-        "title": "UpdatePlatformGatewaysRequest"
+        "title": "UpdatePlatformGatewaysRequest",
+        "description": "Bulk update or reset payload for built-in platform gateway settings."
       },
       "UpdatePricingRuleRequest": {
         "properties": {
@@ -27400,7 +27966,8 @@
                 "type": "null"
               }
             ],
-            "title": "Extra Rules"
+            "title": "Extra Rules",
+            "description": "Additional tiered pricing rule parameters (JSON)."
           },
           "is_active": {
             "anyOf": [
@@ -27416,7 +27983,8 @@
           }
         },
         "type": "object",
-        "title": "UpdatePricingRuleRequest"
+        "title": "UpdatePricingRuleRequest",
+        "description": "Partial update for a media model credit pricing rule."
       },
       "UpdateRoutineRequest": {
         "properties": {
@@ -27521,7 +28089,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateRoutineRequest"
+        "title": "UpdateRoutineRequest",
+        "description": "Partial update for a scheduled cron routine."
       },
       "UpdateToolRequest": {
         "properties": {
@@ -27578,7 +28147,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateToolRequest"
+        "title": "UpdateToolRequest",
+        "description": "Partial update for a registered App tool."
       },
       "UpdateUserRequest": {
         "properties": {
@@ -27622,7 +28192,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateUserRequest"
+        "title": "UpdateUserRequest",
+        "description": "App-level update for an end user's profile or active/disabled status."
       },
       "UpdateWalletRequest": {
         "properties": {
@@ -27636,7 +28207,8 @@
         "required": [
           "enforce_balance"
         ],
-        "title": "UpdateWalletRequest"
+        "title": "UpdateWalletRequest",
+        "description": "Update wallet enforcement controls (`enforce_balance`)."
       },
       "UpdateWebhookRequest": {
         "properties": {
@@ -27695,7 +28267,8 @@
           }
         },
         "type": "object",
-        "title": "UpdateWebhookRequest"
+        "title": "UpdateWebhookRequest",
+        "description": "Partial update for a webhook endpoint's URL, events, description, or active flag."
       },
       "UpsertCredentialRequest": {
         "properties": {
@@ -27766,7 +28339,8 @@
             "type": "string",
             "maxLength": 64,
             "minLength": 2,
-            "title": "Gateway Provider"
+            "title": "Gateway Provider",
+            "description": "Media gateway adapter provider (for example `openai_images` or `apimart`)."
           },
           "api_base": {
             "anyOf": [
@@ -27785,7 +28359,8 @@
             "type": "string",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Upstream Model Name"
+            "title": "Upstream Model Name",
+            "description": "Exact model identifier sent to the upstream media gateway."
           },
           "credential_provider": {
             "anyOf": [
@@ -27797,29 +28372,34 @@
                 "type": "null"
               }
             ],
-            "title": "Credential Provider"
+            "title": "Credential Provider",
+            "description": "BYOK credential provider key used to authenticate gateway requests."
           },
           "priority": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Priority",
-            "default": 100
+            "default": 100,
+            "description": "Routing priority (lower values are tried first)."
           },
           "weight": {
             "type": "integer",
             "minimum": 1.0,
             "title": "Weight",
-            "default": 100
+            "default": 100,
+            "description": "Relative load-balancing weight among bindings of equal priority."
           },
           "upstream_cost_spec": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Upstream Cost Spec"
+            "title": "Upstream Cost Spec",
+            "description": "Optional upstream cost metadata used for margin tracking."
           },
           "adapter_config": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Adapter Config"
+            "title": "Adapter Config",
+            "description": "Provider-specific adapter configuration options."
           },
           "is_active": {
             "type": "boolean",
@@ -27834,7 +28414,8 @@
           "gateway_provider",
           "upstream_model_name"
         ],
-        "title": "UpsertGatewayBindingRequest"
+        "title": "UpsertGatewayBindingRequest",
+        "description": "Create or update a media gateway routing binding."
       },
       "UpsertMediaModelRequest": {
         "properties": {
@@ -27876,7 +28457,8 @@
           "capabilities": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Capabilities"
+            "title": "Capabilities",
+            "description": "Model capability flags and supported parameter constraints."
           },
           "is_active": {
             "type": "boolean",
@@ -27887,7 +28469,8 @@
           "sort_order": {
             "type": "integer",
             "title": "Sort Order",
-            "default": 100
+            "default": 100,
+            "description": "Ascending display sort order in model catalogs."
           }
         },
         "type": "object",
@@ -27896,7 +28479,8 @@
           "modality",
           "display_name"
         ],
-        "title": "UpsertMediaModelRequest"
+        "title": "UpsertMediaModelRequest",
+        "description": "Create or update a media generation model specification."
       },
       "UpsertMemoryRequest": {
         "properties": {
@@ -28004,7 +28588,8 @@
           "extra_rules": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Extra Rules"
+            "title": "Extra Rules",
+            "description": "Additional tiered pricing rule parameters (JSON)."
           },
           "is_active": {
             "type": "boolean",
@@ -28019,7 +28604,8 @@
           "billing_mode",
           "credits_per_unit"
         ],
-        "title": "UpsertPricingRuleRequest"
+        "title": "UpsertPricingRuleRequest",
+        "description": "Create or update a media model credit pricing rule."
       },
       "UpsertUserCredentialRequest": {
         "properties": {
@@ -28126,7 +28712,8 @@
                 "type": "null"
               }
             ],
-            "title": "Mimetype"
+            "title": "Mimetype",
+            "description": "MIME type of the multimodal content part."
           }
         },
         "additionalProperties": true,
@@ -28187,7 +28774,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "UserCredentialSummaryResponse"
+        "title": "UserCredentialSummaryResponse",
+        "description": "Metadata summary of a user's stored third-party tool credential (never includes plaintext tokens)."
       },
       "UserMessage": {
         "properties": {
@@ -28200,7 +28788,8 @@
                 "type": "null"
               }
             ],
-            "title": "Subagentrunid"
+            "title": "Subagentrunid",
+            "description": "Identifier of the child subagent run that emitted this message."
           },
           "id": {
             "type": "string",
@@ -28235,7 +28824,8 @@
                 "type": "null"
               }
             ],
-            "title": "Encryptedvalue"
+            "title": "Encryptedvalue",
+            "description": "Optional encrypted reasoning payload when supported and enabled by the provider."
           },
           "metadata": {
             "anyOf": [
@@ -28349,7 +28939,8 @@
           },
           "is_app_client": {
             "type": "boolean",
-            "title": "Is App Client"
+            "title": "Is App Client",
+            "description": "True when authenticated as an App service identity holding `app:manage` or `*`."
           },
           "delegated": {
             "type": "boolean",
@@ -28391,7 +28982,8 @@
           "created_at",
           "updated_at"
         ],
-        "title": "UserProfileResponse"
+        "title": "UserProfileResponse",
+        "description": "Authenticated end user's profile together with effective auth type, scopes, and delegation flags."
       },
       "UserResponse": {
         "properties": {
@@ -28481,7 +29073,8 @@
           "display_name",
           "status"
         ],
-        "title": "UserResponse"
+        "title": "UserResponse",
+        "description": "End-user record managed by an App (may include an initial `access_token` on creation)."
       },
       "UserStatus": {
         "type": "string",
@@ -28489,7 +29082,8 @@
           "active",
           "disabled"
         ],
-        "title": "UserStatus"
+        "title": "UserStatus",
+        "description": "End-user lifecycle status: `active` or `disabled`."
       },
       "UserTokenResponse": {
         "properties": {
@@ -28630,7 +29224,8 @@
           "cost_usd_micros",
           "created_at"
         ],
-        "title": "UserUsageRecordItem"
+        "title": "UserUsageRecordItem",
+        "description": "Single token usage and cost record scoped to the authenticated end user."
       },
       "UserUsageSummaryResponse": {
         "properties": {
@@ -28648,7 +29243,8 @@
           },
           "total_billed_runs": {
             "type": "integer",
-            "title": "Total Billed Runs"
+            "title": "Total Billed Runs",
+            "description": "Total number of billed runs included in the usage summary."
           },
           "prompt_tokens": {
             "type": "integer",
@@ -28681,7 +29277,8 @@
           "total_tokens",
           "cost_usd_micros"
         ],
-        "title": "UserUsageSummaryResponse"
+        "title": "UserUsageSummaryResponse",
+        "description": "Aggregated token usage and cost summary for the authenticated end user."
       },
       "ValidationError": {
         "properties": {
@@ -28697,11 +29294,13 @@
               ]
             },
             "type": "array",
-            "title": "Location"
+            "title": "Location",
+            "description": "Path of fields locating the validation error."
           },
           "msg": {
             "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "description": "Human-readable validation error message."
           },
           "type": {
             "type": "string",
@@ -28709,11 +29308,13 @@
             "description": "Resource or event type."
           },
           "input": {
-            "title": "Input"
+            "title": "Input",
+            "description": "Invalid input value that failed validation."
           },
           "ctx": {
             "type": "object",
-            "title": "Context"
+            "title": "Context",
+            "description": "Optional extra context object describing the validation failure."
           }
         },
         "type": "object",
@@ -28722,7 +29323,8 @@
           "msg",
           "type"
         ],
-        "title": "ValidationError"
+        "title": "ValidationError",
+        "description": "Individual request validation error item describing location, message, and error type."
       },
       "VerifyEmailRequest": {
         "properties": {
@@ -28738,7 +29340,8 @@
         "required": [
           "token"
         ],
-        "title": "VerifyEmailRequest"
+        "title": "VerifyEmailRequest",
+        "description": "Email verification token payload for activating a platform account."
       },
       "VideoPart": {
         "properties": {
@@ -28781,7 +29384,8 @@
                 "file": "#/components/schemas/FileSource",
                 "url": "#/components/schemas/UrlSource"
               }
-            }
+            },
+            "description": "Video content source (URL, file ID, or inline base64 data)."
           },
           "metadata": {
             "anyOf": [
@@ -28840,12 +29444,14 @@
           "verified_payment_required": {
             "type": "boolean",
             "title": "Verified Payment Required",
-            "default": false
+            "default": false,
+            "description": "Whether direct wallet top-ups/plan switches require verified Stripe payments."
           },
           "stripe_checkout_enabled": {
             "type": "boolean",
             "title": "Stripe Checkout Enabled",
-            "default": false
+            "default": false,
+            "description": "Whether live Stripe Checkout is configured on the server."
           },
           "credit_usd_micros_rate": {
             "type": "integer",
@@ -28877,11 +29483,13 @@
           "webhook_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Webhook Id"
+            "title": "Webhook Id",
+            "description": "Identifier of the target webhook endpoint."
           },
           "event_type": {
             "type": "string",
-            "title": "Event Type"
+            "title": "Event Type",
+            "description": "Event type name (for example `run.completed` or `expense.submitted`)."
           },
           "payload": {
             "additionalProperties": true,
@@ -28896,11 +29504,13 @@
           },
           "attempt_count": {
             "type": "integer",
-            "title": "Attempt Count"
+            "title": "Attempt Count",
+            "description": "Number of delivery attempts made so far."
           },
           "max_attempts": {
             "type": "integer",
-            "title": "Max Attempts"
+            "title": "Max Attempts",
+            "description": "Maximum number of webhook delivery attempts before marking failed."
           },
           "last_status_code": {
             "anyOf": [
@@ -28911,7 +29521,8 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status Code"
+            "title": "Last Status Code",
+            "description": "HTTP status code received on the most recent webhook delivery attempt."
           },
           "last_error": {
             "anyOf": [
@@ -28935,7 +29546,8 @@
                 "type": "null"
               }
             ],
-            "title": "Delivered At"
+            "title": "Delivered At",
+            "description": "Timestamp when the webhook delivery succeeded (ISO 8601)."
           },
           "created_at": {
             "type": "string",
@@ -28958,7 +29570,8 @@
           "delivered_at",
           "created_at"
         ],
-        "title": "WebhookDeliveryResponse"
+        "title": "WebhookDeliveryResponse",
+        "description": "Record of a single webhook delivery attempt, status code, retry count, and error."
       },
       "WebhookResponse": {
         "properties": {
@@ -29013,7 +29626,8 @@
                 "type": "null"
               }
             ],
-            "title": "Signing Secret"
+            "title": "Signing Secret",
+            "description": "HMAC-SHA256 webhook signing secret, returned only once upon creation."
           },
           "created_at": {
             "type": "string",
@@ -29060,7 +29674,8 @@
           "ticket",
           "expires_in"
         ],
-        "title": "WsTicketResponse"
+        "title": "WsTicketResponse",
+        "description": "Short-lived, single-use WebSocket ticket and its TTL in seconds."
       }
     },
     "securitySchemes": {

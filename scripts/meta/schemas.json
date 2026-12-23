@@ -1,287 +1,2288 @@
 {
   "schemas": {
-    "CreateAppRequest": {"en": "Payload for creating a tenant App and bootstrapping its service identity.", "zh": "创建租户 App 并初始化其服务身份的请求体。"},
-    "AppBootstrapResponse": {"en": "Returned once when an App is created. Contains the App ID, the plaintext `sk-app-*` API key, and initial credentials.", "zh": "创建 App 时一次性返回，包含 App ID、`sk-app-*` API Key 明文与初始凭据。"},
-    "CreateAgentRequest": {"en": "Agent definition: model, instruction, tools, MCP servers, skills, memory switch, and free-form config.", "zh": "Agent 定义：模型、指令、工具、MCP Server、Skills、记忆开关与扩展配置。"},
-    "AgentResponse": {"en": "Stored Agent definition with its current version and publish status.", "zh": "已存储的 Agent 定义，包含当前版本与发布状态。"},
-    "CreateConversationRequest": {"en": "Create a conversation bound to an Agent.", "zh": "创建一个绑定到指定 Agent 的会话。"},
-    "ConversationResponse": {"en": "Business conversation metadata, including the active ADK session binding.", "zh": "业务会话元数据，包含当前活跃的 ADK Session 绑定。"},
-    "CreateRunRequest": {"en": "Input for starting a run: either a simple `message` or a full `agui_input`, plus optional files and crash-recovery policy.", "zh": "启动 Run 的输入：可传便捷 `message` 或完整 `agui_input`，并可附加文件与崩溃恢复策略。"},
-    "RunAgentInput": {"en": "Official AG-UI 1.0 input envelope for Agent execution.", "zh": "官方 AG-UI 1.0 执行输入信封。"},
-    "RunResponse": {"en": "Full Run state: lifecycle status, lease worker, sequence counters, interrupt payload, and error fields.", "zh": "Run 完整状态：生命周期状态、Worker 租约、事件序号、中断载荷与错误信息。"},
-    "ResumeRunRequest": {"en": "Human-in-the-loop resume payload for a paused run.", "zh": "用于恢复暂停 Run 的 HITL 确认载荷。"},
-    "ExchangeUserTokenRequest": {"en": "Exchange your own user identifier for a runtime JWT, optionally provisioning the user.", "zh": "用自有用户标识换取运行时 JWT，可选自动建档。"},
-    "ExchangeUserTokenResponse": {"en": "End-user profile together with the access token, refresh token, and TTL.", "zh": "终端用户资料及访问令牌、Refresh Token 与有效期。"},
-    "UpdateAgentRequest": {"en": "Partial update for an Agent. Only provided fields change; `version` increments.", "zh": "Agent 局部更新，仅修改传入字段并递增 `version`。"},
-    "UpsertMemoryRequest": {"en": "Long-term memory write. Content is deduplicated by SHA-256 and safety scanned.", "zh": "长期记忆写入请求，内容按 SHA-256 去重并进行安全扫描。"},
-    "MemoryItemResponse": {"en": "Stored memory record with category, importance, and metadata.", "zh": "已存储的记忆记录，包含分类、重要度与元数据。"},
-    "SearchMemoryRequest": {"en": "Hybrid memory search parameters: query text, result count, and optional filters.", "zh": "记忆混合检索参数：查询文本、返回数量与可选过滤条件。"},
-    "CreateKnowledgeBaseRequest": {"en": "Knowledge base creation payload with default chunking settings.", "zh": "知识库创建参数及默认分块设置。"},
-    "IngestDocumentRequest": {"en": "Document ingestion payload from inline text or an uploaded file, with chunking, enrichment, and safety options.", "zh": "文档入库参数：支持内联文本或已上传文件，以及分块、上下文增强与安全选项。"},
-    "KnowledgeDocumentResponse": {"en": "Document metadata, ingestion status, visibility, and chunk statistics.", "zh": "文档元数据、入库状态、可见性与分块统计。"},
-    "KnowledgeSearchRequest": {"en": "Knowledge base retrieval parameters: query, top_k, filters, fusion, neighbor expansion, threshold, and reranking.", "zh": "知识库检索参数：查询、top_k、过滤、融合、邻块扩展、阈值与重排。"},
-    "KnowledgeSearchResponse": {"en": "Ranked retrieval matches with chunk text, score, and source document information.", "zh": "排序后的检索命中结果，包含分块文本、得分与来源文档。"},
-    "RestGenerateImageRequest": {"en": "Image generation request: prompt, model, size, quality, count, references, and optional conversation.", "zh": "图片生成请求：提示词、模型、尺寸、质量、数量、参考图与可选会话。"},
-    "RestGenerateVideoRequest": {"en": "Video generation request: prompt, model, duration, resolution, aspect ratio, and optional first/last frames.", "zh": "视频生成请求：提示词、模型、时长、分辨率、宽高比与可选首尾帧。"},
-    "CreateWebhookRequest": {"en": "Register a webhook endpoint. The secret is generated and returned once when omitted.", "zh": "注册 Webhook 端点；未传 `secret` 时自动生成并仅返回一次。"},
-    "UpsertCredentialRequest": {"en": "App-level BYOK credential for a model provider or media gateway.", "zh": "App 级模型供应商或媒体网关的 BYOK 凭据。"},
-    "UpsertUserCredentialRequest": {"en": "Per-user OAuth or API-key credential for a third-party tool.", "zh": "按终端用户存储的第三方工具 OAuth 或 API Key 凭据。"},
-    "CreateToolRequest": {"en": "Tool registry entry: built-in tool, remote MCP server, OpenAPI tool, or Skill.", "zh": "工具注册项：内置工具、远程 MCP Server、OpenAPI 工具或 Skill。"},
-    "CreateRoutineRequest": {"en": "Scheduled routine definition with a 5-field cron expression and optional timezone.", "zh": "定时任务定义，包含 5 字段 Cron 表达式与可选时区。"},
-    "TriggerAgentRequest": {"en": "Inbound ambient event payload for triggering an Agent run.", "zh": "触发 Agent 运行的环境事件载荷。"},
-    "EvaluateAgentRequest": {"en": "Evaluation cases and metrics for ADK LocalEvalService.", "zh": "ADK LocalEvalService 的评估用例与指标配置。"},
-    "OptimizeAgentRequest": {"en": "Optimization cases, search space, and optimizer settings.", "zh": "优化用例、搜索空间与优化器配置。"},
-    "WalletResponse": {"en": "App wallet balance and billing controls, amount stored in micro-units.", "zh": "App 钱包余额与计费控制项，金额以微单位存储。"},
-    "PlatformAuthTokenResponse": {"en": "Platform developer token pair and profile.", "zh": "平台开发者令牌对与账号资料。"},
-    "UserTokenResponse": {"en": "Runtime access token with optional refresh token, scopes, and TTL.", "zh": "运行时访问令牌，含可选 Refresh Token、Scope 与有效期。"},
-    "SandboxResponse": {"en": "Sandbox state, backend, TTL, resource limits, and security policy snapshot.", "zh": "沙箱状态、后端类型、TTL、资源上限与安全策略快照。"},
-    "WebhookResponse": {"en": "Webhook endpoint configuration. Signing secrets are never listed.", "zh": "Webhook 端点配置，不返回签名密钥。"}
+    "CreateAppRequest": {
+      "en": "Payload for creating a tenant App and bootstrapping its service identity.",
+      "zh": "创建租户 App 并初始化其服务身份的请求体。"
+    },
+    "AppBootstrapResponse": {
+      "en": "Returned once when an App is created. Contains the App ID, the plaintext `sk-app-*` API key, and initial credentials.",
+      "zh": "创建 App 时一次性返回，包含 App ID、`sk-app-*` API Key 明文与初始凭据。"
+    },
+    "CreateAgentRequest": {
+      "en": "Agent definition: model, instruction, tools, MCP servers, skills, memory switch, and free-form config.",
+      "zh": "Agent 定义：模型、指令、工具、MCP Server、Skills、记忆开关与扩展配置。"
+    },
+    "AgentResponse": {
+      "en": "Stored Agent definition with its current version and publish status.",
+      "zh": "已存储的 Agent 定义，包含当前版本与发布状态。"
+    },
+    "CreateConversationRequest": {
+      "en": "Create a conversation bound to an Agent.",
+      "zh": "创建一个绑定到指定 Agent 的会话。"
+    },
+    "ConversationResponse": {
+      "en": "Business conversation metadata, including the active ADK session binding.",
+      "zh": "业务会话元数据，包含当前活跃的 ADK Session 绑定。"
+    },
+    "CreateRunRequest": {
+      "en": "Input for starting a run: either a simple `message` or a full `agui_input`, plus optional files and crash-recovery policy.",
+      "zh": "启动 Run 的输入：可传便捷 `message` 或完整 `agui_input`，并可附加文件与崩溃恢复策略。"
+    },
+    "RunAgentInput": {
+      "en": "Official AG-UI 1.0 input envelope for Agent execution.",
+      "zh": "官方 AG-UI 1.0 执行输入信封。"
+    },
+    "RunResponse": {
+      "en": "Full Run state: lifecycle status, lease worker, sequence counters, interrupt payload, and error fields.",
+      "zh": "Run 完整状态：生命周期状态、Worker 租约、事件序号、中断载荷与错误信息。"
+    },
+    "ResumeRunRequest": {
+      "en": "Human-in-the-loop resume payload for a paused run.",
+      "zh": "用于恢复暂停 Run 的 HITL 确认载荷。"
+    },
+    "ExchangeUserTokenRequest": {
+      "en": "Exchange your own user identifier for a runtime JWT, optionally provisioning the user.",
+      "zh": "用自有用户标识换取运行时 JWT，可选自动建档。"
+    },
+    "ExchangeUserTokenResponse": {
+      "en": "End-user profile together with the access token, refresh token, and TTL.",
+      "zh": "终端用户资料及访问令牌、Refresh Token 与有效期。"
+    },
+    "UpdateAgentRequest": {
+      "en": "Partial update for an Agent. Only provided fields change; `version` increments.",
+      "zh": "Agent 局部更新，仅修改传入字段并递增 `version`。"
+    },
+    "UpsertMemoryRequest": {
+      "en": "Long-term memory write. Content is deduplicated by SHA-256 and safety scanned.",
+      "zh": "长期记忆写入请求，内容按 SHA-256 去重并进行安全扫描。"
+    },
+    "MemoryItemResponse": {
+      "en": "Stored memory record with category, importance, and metadata.",
+      "zh": "已存储的记忆记录，包含分类、重要度与元数据。"
+    },
+    "SearchMemoryRequest": {
+      "en": "Hybrid memory search parameters: query text, result count, and optional filters.",
+      "zh": "记忆混合检索参数：查询文本、返回数量与可选过滤条件。"
+    },
+    "CreateKnowledgeBaseRequest": {
+      "en": "Knowledge base creation payload with default chunking settings.",
+      "zh": "知识库创建参数及默认分块设置。"
+    },
+    "IngestDocumentRequest": {
+      "en": "Document ingestion payload from inline text or an uploaded file, with chunking, enrichment, and safety options.",
+      "zh": "文档入库参数：支持内联文本或已上传文件，以及分块、上下文增强与安全选项。"
+    },
+    "KnowledgeDocumentResponse": {
+      "en": "Document metadata, ingestion status, visibility, and chunk statistics.",
+      "zh": "文档元数据、入库状态、可见性与分块统计。"
+    },
+    "KnowledgeSearchRequest": {
+      "en": "Knowledge base retrieval parameters: query, top_k, filters, fusion, neighbor expansion, threshold, and reranking.",
+      "zh": "知识库检索参数：查询、top_k、过滤、融合、邻块扩展、阈值与重排。"
+    },
+    "KnowledgeSearchResponse": {
+      "en": "Ranked retrieval matches with chunk text, score, and source document information.",
+      "zh": "排序后的检索命中结果，包含分块文本、得分与来源文档。"
+    },
+    "RestGenerateImageRequest": {
+      "en": "Image generation request: prompt, model, size, quality, count, references, and optional conversation.",
+      "zh": "图片生成请求：提示词、模型、尺寸、质量、数量、参考图与可选会话。"
+    },
+    "RestGenerateVideoRequest": {
+      "en": "Video generation request: prompt, model, duration, resolution, aspect ratio, and optional first/last frames.",
+      "zh": "视频生成请求：提示词、模型、时长、分辨率、宽高比与可选首尾帧。"
+    },
+    "CreateWebhookRequest": {
+      "en": "Register a webhook endpoint. The secret is generated and returned once when omitted.",
+      "zh": "注册 Webhook 端点；未传 `secret` 时自动生成并仅返回一次。"
+    },
+    "UpsertCredentialRequest": {
+      "en": "App-level BYOK credential for a model provider or media gateway.",
+      "zh": "App 级模型供应商或媒体网关的 BYOK 凭据。"
+    },
+    "UpsertUserCredentialRequest": {
+      "en": "Per-user OAuth or API-key credential for a third-party tool.",
+      "zh": "按终端用户存储的第三方工具 OAuth 或 API Key 凭据。"
+    },
+    "CreateToolRequest": {
+      "en": "Tool registry entry: built-in tool, remote MCP server, OpenAPI tool, or Skill.",
+      "zh": "工具注册项：内置工具、远程 MCP Server、OpenAPI 工具或 Skill。"
+    },
+    "CreateRoutineRequest": {
+      "en": "Scheduled routine definition with a 5-field cron expression and optional timezone.",
+      "zh": "定时任务定义，包含 5 字段 Cron 表达式与可选时区。"
+    },
+    "TriggerAgentRequest": {
+      "en": "Inbound ambient event payload for triggering an Agent run.",
+      "zh": "触发 Agent 运行的环境事件载荷。"
+    },
+    "EvaluateAgentRequest": {
+      "en": "Evaluation cases and metrics for ADK LocalEvalService.",
+      "zh": "ADK LocalEvalService 的评估用例与指标配置。"
+    },
+    "OptimizeAgentRequest": {
+      "en": "Optimization cases, search space, and optimizer settings.",
+      "zh": "优化用例、搜索空间与优化器配置。"
+    },
+    "WalletResponse": {
+      "en": "App wallet balance and billing controls, amount stored in micro-units.",
+      "zh": "App 钱包余额与计费控制项，金额以微单位存储。"
+    },
+    "PlatformAuthTokenResponse": {
+      "en": "Platform developer token pair and profile.",
+      "zh": "平台开发者令牌对与账号资料。"
+    },
+    "UserTokenResponse": {
+      "en": "Runtime access token with optional refresh token, scopes, and TTL.",
+      "zh": "运行时访问令牌，含可选 Refresh Token、Scope 与有效期。"
+    },
+    "SandboxResponse": {
+      "en": "Sandbox state, backend, TTL, resource limits, and security policy snapshot.",
+      "zh": "沙箱状态、后端类型、TTL、资源上限与安全策略快照。"
+    },
+    "WebhookResponse": {
+      "en": "Webhook endpoint configuration. Signing secrets are never listed.",
+      "zh": "Webhook 端点配置，不返回签名密钥。"
+    },
+    "A2AJsonRpcRequest": {
+      "en": "JSON-RPC 2.0 request envelope for the Agent-to-Agent (A2A) endpoint.",
+      "zh": "Agent-to-Agent（A2A）端点的 JSON-RPC 2.0 请求信封。"
+    },
+    "AdkSessionBindingResponse": {
+      "en": "Binding record linking a business Conversation to an app-isolated ADK Session.",
+      "zh": "将业务 Conversation 与应用隔离 ADK Session 关联的绑定记录。"
+    },
+    "AdminCreatePlatformUserRequest": {
+      "en": "Superadmin payload for creating a platform developer or superadmin account.",
+      "zh": "超级管理员创建平台开发者或超级管理员账号的请求体。"
+    },
+    "AdminUpdatePlatformUserRequest": {
+      "en": "Superadmin payload for updating a platform user's display name, role, or status.",
+      "zh": "超级管理员更新平台用户显示名、角色或状态的请求体。"
+    },
+    "AgentBindingResponse": {
+      "en": "Cross-App Agent binding record with optional tool and configuration overrides.",
+      "zh": "跨 App 的 Agent 绑定记录及可选的工具与配置覆盖。"
+    },
+    "AgentPresetSummaryResponse": {
+      "en": "Summary of a built-in multi-agent blueprint preset.",
+      "zh": "内置多 Agent 蓝图预设摘要。"
+    },
+    "AgentVersionResponse": {
+      "en": "Immutable published snapshot of an Agent definition.",
+      "zh": "Agent 定义的不可变已发布版本快照。"
+    },
+    "AppStatus": {
+      "en": "Lifecycle status of an App: `active`, `suspended`, or `deleted`.",
+      "zh": "App 生命周期状态：`active`、`suspended` 或 `deleted`。"
+    },
+    "AppSummaryResponse": {
+      "en": "App metadata, owner info, effective quotas, and settings.",
+      "zh": "App 元数据、拥有者信息、生效配额与设置。"
+    },
+    "AppSyncOpenAIModelsRequest": {
+      "en": "Request to discover and register image models from an App's OpenAI-compatible gateway.",
+      "zh": "从 App 自有 OpenAI 兼容网关发现并同步图片模型的请求体。"
+    },
+    "ArtifactDetailResponse": {
+      "en": "Full metadata and inline payload (text or base64) for a conversation artifact.",
+      "zh": "会话 Artifact 的完整元数据与内联内容（文本或 base64）。"
+    },
+    "ArtifactVersionInfoResponse": {
+      "en": "Version metadata for a conversation artifact without its inline payload.",
+      "zh": "会话 Artifact 的版本元数据（不含内联内容）。"
+    },
+    "BindAgentToAppRequest": {
+      "en": "Bind an owned reusable Agent to a target App with optional overrides.",
+      "zh": "将可复用 Agent 绑定到目标 App 并可选覆盖配置。"
+    },
+    "Body_upload_file_v1_files_post": {
+      "en": "Multipart form payload for uploading a file to `/v1/files`.",
+      "zh": "向 `/v1/files` 上传文件的 `multipart/form-data` 表单。"
+    },
+    "CheckoutSessionRequest": {
+      "en": "Request to create a Stripe Checkout Session (or dev-mode session) for a plan or wallet top-up.",
+      "zh": "为套餐订阅或钱包充值创建 Stripe Checkout（或开发模式）会话的请求体。"
+    },
+    "CheckoutSessionResponse": {
+      "en": "Created checkout session details, including the redirect URL and mode.",
+      "zh": "已创建的结账会话详情，包含跳转 URL 与模式。"
+    },
+    "CompactionSummaryInfo": {
+      "en": "Metadata describing one ADK context compaction event.",
+      "zh": "描述单次 ADK 上下文压缩事件的元数据。"
+    },
+    "ConversationStateResponse": {
+      "en": "Public ADK session state, user state, message history, and compaction summary for a conversation.",
+      "zh": "会话的公开 ADK 状态、用户级状态、消息历史与上下文压缩摘要。"
+    },
+    "CreateApiKeyRequest": {
+      "en": "Payload for issuing a new `sk-app-*` App API key with scopes and optional expiry.",
+      "zh": "签发带 Scope 与可选过期时间的新 `sk-app-*` App API Key 的请求体。"
+    },
+    "CreatePlanRequest": {
+      "en": "Superadmin payload for creating a custom SaaS billing plan.",
+      "zh": "超级管理员创建自定义 SaaS 计费套餐的请求体。"
+    },
+    "CreateUserRequest": {
+      "en": "Payload for explicitly creating an end user inside the authenticated App.",
+      "zh": "在当前 App 内显式创建终端用户的请求体。"
+    },
+    "CredentialResponse": {
+      "en": "Stored App BYOK credential summary with the API key masked.",
+      "zh": "已存储的 App BYOK 凭据摘要，API Key 已脱敏。"
+    },
+    "EvalCaseInputSpec": {
+      "en": "Single evaluation test case with user query, optional expected output, tool calls, and rubrics.",
+      "zh": "单条评估测试用例，含用户输入、可选期望回复、工具调用与评分细则。"
+    },
+    "EvalMetricInputSpec": {
+      "en": "Evaluation metric configuration and optional pass threshold.",
+      "zh": "评估指标配置与可选通过阈值。"
+    },
+    "ExpectedToolCallSpec": {
+      "en": "Expected tool invocation name and arguments for trajectory evaluation.",
+      "zh": "工具轨迹评估中期望的工具名称与参数。"
+    },
+    "FileMetadataResponse": {
+      "en": "Stored file metadata including size, MIME type, SHA-256 checksum, and storage backend.",
+      "zh": "已存储文件的元数据，含大小、MIME 类型、SHA-256 校验和与存储后端。"
+    },
+    "GatewayCategoryInfo": {
+      "en": "Category descriptor for grouping platform gateway settings.",
+      "zh": "用于对平台网关配置分组的分类描述。"
+    },
+    "GatewaySettingItemResponse": {
+      "en": "Single platform gateway configuration item with secret masking and source metadata.",
+      "zh": "单条平台网关配置项，含脱敏值与来源元数据。"
+    },
+    "HTTPValidationError": {
+      "en": "Standard FastAPI validation error envelope returned on `422 Unprocessable Entity`.",
+      "zh": "FastAPI 在 `422 Unprocessable Entity` 时返回的标准参数校验错误信封。"
+    },
+    "ImportEnvGatewaysRequest": {
+      "en": "Options for importing platform gateway settings from server environment variables.",
+      "zh": "从服务器环境变量导入平台网关配置的选项。"
+    },
+    "ImportEnvGatewaysResponse": {
+      "en": "Result summary listing imported and skipped gateway setting keys.",
+      "zh": "列出已导入与已跳过网关配置键的结果摘要。"
+    },
+    "IssueTokenRequest": {
+      "en": "Optional token lifetime override when issuing a runtime JWT.",
+      "zh": "签发运行时 JWT 时的可选有效期覆盖参数。"
+    },
+    "KnowledgeBaseResponse": {
+      "en": "Knowledge base metadata, chunking defaults, and embedding configuration.",
+      "zh": "知识库元数据、默认分块配置与向量化设置。"
+    },
+    "KnowledgeChunkResponse": {
+      "en": "Single stored knowledge base chunk with text, index, token estimate, and metadata.",
+      "zh": "单条知识库分块记录，含文本、序号、Token 估算与元数据。"
+    },
+    "KnowledgeMultiSearchRequest": {
+      "en": "Hybrid retrieval query spanning multiple knowledge bases with optional answer synthesis.",
+      "zh": "跨多个知识库的混合检索请求，可选生成带引用回答。"
+    },
+    "KnowledgeMultiSearchResponse": {
+      "en": "Merged multi-KB retrieval results with optional synthesized answer and citations.",
+      "zh": "跨知识库合并后的检索结果，可选包含综合回答与引用。"
+    },
+    "KnowledgeReindexResponse": {
+      "en": "Summary of documents queued or processed during a reindex operation.",
+      "zh": "重建索引操作中已入队或已处理的文档摘要。"
+    },
+    "LedgerEntryResponse": {
+      "en": "Single App wallet ledger record (top-up, adjustment, or run charge).",
+      "zh": "单条 App 钱包流水记录（充值、调整或 Run 扣费）。"
+    },
+    "MergeMemoriesRequest": {
+      "en": "Request to consolidate multiple user memories into one deduplicated record.",
+      "zh": "将多条用户记忆合并为一条去重记录的请求体。"
+    },
+    "ModelCatalogResponse": {
+      "en": "Available model providers together with the App's default provider and model.",
+      "zh": "可用模型供应商列表以及当前 App 的默认供应商与模型。"
+    },
+    "ModelProviderInfo": {
+      "en": "Model provider availability, supported models, BYOK status, and Live BIDI support.",
+      "zh": "模型供应商可用性、支持模型列表、BYOK 状态与 Live BIDI 支持情况。"
+    },
+    "PasswordResetConfirmRequest": {
+      "en": "Payload to complete a platform password reset using a valid reset token.",
+      "zh": "使用有效重置令牌完成平台密码重置的请求体。"
+    },
+    "PasswordResetRequestBody": {
+      "en": "Request to start a platform password reset flow by email.",
+      "zh": "通过邮箱发起平台密码重置流程的请求体。"
+    },
+    "PasswordResetRequestResponse": {
+      "en": "Password reset initiation response (may include `reset_token` outside production).",
+      "zh": "密码重置发起响应（非生产环境可能直接返回 `reset_token`）。"
+    },
+    "PlanResponse": {
+      "en": "SaaS billing plan definition with pricing, monthly credits, quotas, and feature flags.",
+      "zh": "SaaS 计费套餐定义，含价格、月度积分、配额与功能开关。"
+    },
+    "PlatformAdminUserItemResponse": {
+      "en": "Platform user account summary returned to superadmins, including owned App count.",
+      "zh": "向超级管理员返回的平台用户摘要，包含名下 App 数量。"
+    },
+    "PlatformGatewaySettingsResponse": {
+      "en": "Snapshot of all built-in platform gateway settings grouped by category.",
+      "zh": "按分类汇总的平台内置网关配置快照。"
+    },
+    "PlatformLoginRequest": {
+      "en": "Credentials for platform developer login.",
+      "zh": "平台开发者登录凭据。"
+    },
+    "PlatformLogoutRequest": {
+      "en": "Optional refresh token and revoke-all flag for platform logout.",
+      "zh": "平台开发者退出时的可选 Refresh Token 与全量吊销标记。"
+    },
+    "PlatformRefreshRequest": {
+      "en": "Refresh token payload for rotating a platform token pair.",
+      "zh": "用于轮换平台令牌对的 Refresh Token 请求体。"
+    },
+    "PlatformRegisterRequest": {
+      "en": "Payload for registering a new platform developer account.",
+      "zh": "注册新平台开发者账号的请求体。"
+    },
+    "PlatformUserResponse": {
+      "en": "Platform developer profile including role and email verification status.",
+      "zh": "平台开发者账号资料，含角色与邮箱验证状态。"
+    },
+    "PlatformUserRole": {
+      "en": "Platform account role: `developer` or `superadmin`.",
+      "zh": "平台账号角色：`developer` 或 `superadmin`。"
+    },
+    "PlatformUserStatus": {
+      "en": "Platform account status: `active` or `disabled`.",
+      "zh": "平台账号状态：`active` 或 `disabled`。"
+    },
+    "ProbeCredentialRequest": {
+      "en": "Request to test connectivity for a custom model gateway credential.",
+      "zh": "测试自定义模型网关凭据连通性的请求体。"
+    },
+    "ProbeCredentialResponse": {
+      "en": "Connectivity probe result and discovered model IDs for a model gateway.",
+      "zh": "模型网关连通性探测结果与发现的模型 ID 列表。"
+    },
+    "ProbeMediaGatewayRequest": {
+      "en": "Zero-cost connectivity and protocol-family probe request for a media gateway.",
+      "zh": "媒体网关零成本连通性与协议族探测请求体。"
+    },
+    "ProbePlatformGatewayRequest": {
+      "en": "Request to probe connectivity for a built-in platform gateway target.",
+      "zh": "探测平台内置网关目标连通性的请求体。"
+    },
+    "ProbePlatformGatewayResponse": {
+      "en": "Connectivity probe result and discovered models for a platform gateway.",
+      "zh": "平台网关连通性探测结果与发现的模型列表。"
+    },
+    "RenewSandboxRequest": {
+      "en": "Payload specifying the new TTL in seconds when renewing a sandbox.",
+      "zh": "续期沙箱时指定新 TTL（秒）的请求体。"
+    },
+    "RewindConversationRequest": {
+      "en": "Target invocation identifier for rewinding a conversation's ADK session state and artifacts.",
+      "zh": "回滚会话 ADK Session 状态与 Artifact 的目标调用标识。"
+    },
+    "RotateApiKeyRequest": {
+      "en": "Optional expiry override when rotating an App API key.",
+      "zh": "轮换 App API Key 时的可选过期时间参数。"
+    },
+    "RoutineResponse": {
+      "en": "Scheduled cron routine definition, execution schedule, and last run status.",
+      "zh": "Cron 定时任务定义、调度计划与最近执行状态。"
+    },
+    "RunStatus": {
+      "en": "Run lifecycle status enum: `queued`, `running`, `paused`, `cancelling`, `cancelled`, `completed`, or `failed`.",
+      "zh": "Run 生命周期状态枚举：`queued`、`running`、`paused`、`cancelling`、`cancelled`、`completed` 或 `failed`。"
+    },
+    "RuntimeLogoutRequest": {
+      "en": "Optional refresh token and revoke-all flag for end-user logout.",
+      "zh": "终端用户退出时的可选 Refresh Token 与全量吊销标记。"
+    },
+    "RuntimeRefreshRequest": {
+      "en": "Refresh token payload for rotating a runtime end-user token pair.",
+      "zh": "用于轮换终端用户运行时令牌对的 Refresh Token 请求体。"
+    },
+    "SandboxAuditLogResponse": {
+      "en": "Redacted command audit record emitted inside a managed sandbox.",
+      "zh": "托管沙箱内记录的脱敏命令审计条目。"
+    },
+    "SaveArtifactRequest": {
+      "en": "Payload to persist a versioned text or binary artifact in a conversation or user scope.",
+      "zh": "在会话或用户作用域保存带版本文本或二进制 Artifact 的请求体。"
+    },
+    "SubscribeRequest": {
+      "en": "Request to subscribe an App to a billing plan or switch plans.",
+      "zh": "为 App 订阅或切换计费套餐的请求体。"
+    },
+    "SubscriptionResponse": {
+      "en": "Current App subscription record including the active plan and billing period.",
+      "zh": "当前 App 订阅记录，含生效套餐与计费周期。"
+    },
+    "SyncOpenAIModelsRequest": {
+      "en": "Request to sync image models from an OpenAI-compatible gateway into the platform catalog.",
+      "zh": "从 OpenAI 兼容网关同步图片模型到平台目录的请求体。"
+    },
+    "ToolResponse": {
+      "en": "Registered App tool definition (built-in, MCP server, OpenAPI, or Skill).",
+      "zh": "已注册的 App 工具定义（内置、MCP Server、OpenAPI 或 Skill）。"
+    },
+    "TopupUserCreditsRequest": {
+      "en": "Payload to credit an end user's wallet with optional idempotency and App-wallet deduction.",
+      "zh": "为终端用户积分钱包充值的请求体，支持幂等键与可选扣除 App 钱包。"
+    },
+    "TopupWalletRequest": {
+      "en": "Payload to credit an App wallet in micro-units.",
+      "zh": "以微单位为 App 钱包充值的请求体。"
+    },
+    "UpdateAppRequest": {
+      "en": "Partial update for an App's name, status, quotas, or settings.",
+      "zh": "局部更新 App 名称、状态、配额或设置。"
+    },
+    "UpdateConversationRequest": {
+      "en": "Partial update for a conversation's title, archive status, or metadata.",
+      "zh": "局部更新会话标题、归档状态或元数据。"
+    },
+    "UpdateDocumentRequest": {
+      "en": "Partial update for a knowledge document; content updates trigger re-embedding.",
+      "zh": "局部更新知识库文档；正文变更会触发重新向量化。"
+    },
+    "UpdateGatewayBindingRequest": {
+      "en": "Partial update for a media gateway binding.",
+      "zh": "局部更新媒体网关绑定配置。"
+    },
+    "UpdateKnowledgeBaseRequest": {
+      "en": "Partial update for a knowledge base's metadata or chunking defaults.",
+      "zh": "局部更新知识库元数据或默认分块配置。"
+    },
+    "UpdateMediaModelRequest": {
+      "en": "Partial update for a media model catalog entry.",
+      "zh": "局部更新媒体模型目录项。"
+    },
+    "UpdateMemoryRequest": {
+      "en": "Partial update for a user memory; content changes recompute embeddings.",
+      "zh": "局部更新用户记忆；内容变更会重新计算向量。"
+    },
+    "UpdateMyProfileRequest": {
+      "en": "End-user self-service profile update payload (display name and email only).",
+      "zh": "终端用户自助更新个人资料的请求体（仅显示名与邮箱）。"
+    },
+    "UpdatePlatformGatewaysRequest": {
+      "en": "Bulk update or reset payload for built-in platform gateway settings.",
+      "zh": "批量更新或重置平台内置网关配置的请求体。"
+    },
+    "UpdatePricingRuleRequest": {
+      "en": "Partial update for a media model credit pricing rule.",
+      "zh": "局部更新媒体模型积分定价规则。"
+    },
+    "UpdateRoutineRequest": {
+      "en": "Partial update for a scheduled cron routine.",
+      "zh": "局部更新 Cron 定时任务。"
+    },
+    "UpdateToolRequest": {
+      "en": "Partial update for a registered App tool.",
+      "zh": "局部更新已注册的 App 工具。"
+    },
+    "UpdateUserRequest": {
+      "en": "App-level update for an end user's profile or active/disabled status.",
+      "zh": "App 管理端更新终端用户资料或启用/禁用状态的请求体。"
+    },
+    "UpdateWalletRequest": {
+      "en": "Update wallet enforcement controls (`enforce_balance`).",
+      "zh": "更新钱包余额校验控制项（`enforce_balance`）。"
+    },
+    "UpdateWebhookRequest": {
+      "en": "Partial update for a webhook endpoint's URL, events, description, or active flag.",
+      "zh": "局部更新 Webhook 端点的 URL、订阅事件、描述或启用状态。"
+    },
+    "UpsertGatewayBindingRequest": {
+      "en": "Create or update a media gateway routing binding.",
+      "zh": "创建或更新媒体网关路由绑定。"
+    },
+    "UpsertMediaModelRequest": {
+      "en": "Create or update a media generation model specification.",
+      "zh": "创建或更新媒体生成模型规格。"
+    },
+    "UpsertPricingRuleRequest": {
+      "en": "Create or update a media model credit pricing rule.",
+      "zh": "创建或更新媒体模型积分定价规则。"
+    },
+    "UserCredentialSummaryResponse": {
+      "en": "Metadata summary of a user's stored third-party tool credential (never includes plaintext tokens).",
+      "zh": "用户第三方工具凭据的元数据摘要（绝不包含明文令牌）。"
+    },
+    "UserProfileResponse": {
+      "en": "Authenticated end user's profile together with effective auth type, scopes, and delegation flags.",
+      "zh": "当前终端用户资料以及生效的认证方式、Scope 与代理标记。"
+    },
+    "UserResponse": {
+      "en": "End-user record managed by an App (may include an initial `access_token` on creation).",
+      "zh": "App 管理的终端用户记录（创建时可能附带初始 `access_token`）。"
+    },
+    "UserStatus": {
+      "en": "End-user lifecycle status: `active` or `disabled`.",
+      "zh": "终端用户生命周期状态：`active` 或 `disabled`。"
+    },
+    "UserUsageRecordItem": {
+      "en": "Single token usage and cost record scoped to the authenticated end user.",
+      "zh": "严格限定于当前终端用户的单条 Token 用量与费用记录。"
+    },
+    "UserUsageSummaryResponse": {
+      "en": "Aggregated token usage and cost summary for the authenticated end user.",
+      "zh": "当前终端用户的聚合 Token 用量与费用汇总。"
+    },
+    "ValidationError": {
+      "en": "Individual request validation error item describing location, message, and error type.",
+      "zh": "单条请求校验错误项，描述出错位置、提示与错误类型。"
+    },
+    "VerifyEmailRequest": {
+      "en": "Email verification token payload for activating a platform account.",
+      "zh": "用于完成平台账号邮箱验证的令牌请求体。"
+    },
+    "WebhookDeliveryResponse": {
+      "en": "Record of a single webhook delivery attempt, status code, retry count, and error.",
+      "zh": "单次 Webhook 投递记录，含响应状态码、重试次数与错误信息。"
+    },
+    "WsTicketResponse": {
+      "en": "Short-lived, single-use WebSocket ticket and its TTL in seconds.",
+      "zh": "短期一次性 WebSocket 票据及其有效期（秒）。"
+    }
   },
   "schema_fields": {
-    "CreateRunRequest.message": {"en": "Convenience single-turn user message. Mutually optional with `agui_input`.", "zh": "便捷的单轮用户消息，与 `agui_input` 二选一。"},
-    "CreateRunRequest.agui_input": {"en": "Full AG-UI `RunAgentInput` payload for advanced message, state, tool, or resume control.", "zh": "完整 AG-UI `RunAgentInput`，用于高级消息、状态、工具或恢复控制。"},
-    "CreateRunRequest.file_ids": {"en": "Up to 20 uploaded file IDs hydrated as multimodal input blocks.", "zh": "最多 20 个已上传文件 ID，自动注入为多模态输入块。"},
-    "CreateRunRequest.auto_resume_on_crash": {"en": "When true, a worker crash triggers automatic recovery from the ADK checkpoint instead of failing the run.", "zh": "为 true 时 Worker 崩溃会从 ADK 检查点自动恢复，而不是将 Run 标记失败。"},
-    "RunAgentInput.threadId": {"en": "AG-UI thread identifier, mapped to the conversation.", "zh": "AG-UI 线程标识，映射到会话。"},
-    "RunAgentInput.runId": {"en": "AG-UI run identifier provided by the client.", "zh": "客户端提供的 AG-UI Run 标识。"},
-    "RunAgentInput.messages": {"en": "Conversation message history in AG-UI message format.", "zh": "AG-UI 消息格式的会话历史。"},
-    "RunAgentInput.tools": {"en": "Client-side tool definitions available to the agent.", "zh": "提供给 Agent 的客户端工具定义。"},
-    "RunAgentInput.context": {"en": "Context entries shared with the agent.", "zh": "与 Agent 共享的上下文条目。"},
-    "RunAgentInput.forwardedProps": {"en": "Arbitrary properties forwarded to tools and the UI.", "zh": "透传给工具与前端 UI 的任意属性。"},
-    "RunAgentInput.resume": {"en": "Resume entries for human-in-the-loop approvals.", "zh": "用于 HITL 人工审批的恢复条目。"},
-    "CreateAppRequest.slug": {"en": "URL-safe unique identifier for the App.", "zh": "App 的唯一 URL 友好标识。"},
-    "CreateAppRequest.rpm_limit": {"en": "Requests per rolling minute allowed for the App.", "zh": "App 每分钟滑动窗口允许的请求数。"},
-    "CreateAppRequest.tpm_limit": {"en": "Tokens per minute allowed for the App.", "zh": "App 每分钟允许的 Token 数。"},
-    "CreateAppRequest.max_concurrent_runs": {"en": "Maximum queued + running Runs for the App.", "zh": "App 允许的排队中与运行中 Run 总数上限。"},
-    "CreateAgentRequest.slug": {"en": "URL-safe unique identifier for the Agent within the App.", "zh": "App 内 Agent 的唯一 URL 友好标识。"},
-    "CreateAgentRequest.template_type": {"en": "Agent template family (default `llm_assistant`).", "zh": "Agent 模板类型（默认 `llm_assistant`）。"},
-    "CreateAgentRequest.config": {"en": "Advanced runtime configuration such as delegation, callbacks, guardrails, reasoning, and A2UI settings.", "zh": "高级运行时配置，如委派、回调、护栏、推理与 A2UI 设置。"},
-    "CreateAgentRequest.memory_enabled": {"en": "Enable automatic long-term memory extraction and recall.", "zh": "是否启用长期记忆的自动提取与召回。"},
-    "CreateAgentRequest.publish_status": {"en": "Initial publish state: `draft` or `published`.", "zh": "初始发布状态：`draft` 或 `published`。"},
-    "UpsertMemoryRequest.category": {"en": "Memory category used for filtering (default `general`).", "zh": "用于过滤的记忆分类（默认 `general`）。"},
-    "UpsertMemoryRequest.importance": {"en": "Importance weight from 0 to 10 used in ranking (default 1).", "zh": "参与排序的重要度权重，范围 0–10（默认 1）。"},
-    "IngestDocumentRequest.source_type": {"en": "Document source type label, `text` by default. Used for filtering.", "zh": "文档来源类型标签，默认 `text`，可用于检索过滤。"},
-    "IngestDocumentRequest.source_file_id": {"en": "Uploaded file ID to ingest instead of inline content.", "zh": "改用已上传文件 ID 入库，替代内联正文。"},
-    "IngestDocumentRequest.visibility": {"en": "`app` makes the document visible to the App; `user_private` restricts it to the uploading user.", "zh": "`app` 表示应用内可见，`user_private` 表示仅上传用户可见。"},
-    "IngestDocumentRequest.contextual_enrichment": {"en": "Prepend generated context to each chunk before embedding to improve recall.", "zh": "向量化前为每个分块生成上下文说明，以提升召回效果。"},
-    "IngestDocumentRequest.async_ingest": {"en": "Return immediately and process chunking and embeddings in the background.", "zh": "立即返回，在后台异步完成分块与向量化。"},
-    "RestGenerateImageRequest.size": {"en": "Output image size such as `1024x1024`.", "zh": "输出图片尺寸，如 `1024x1024`。"},
-    "RestGenerateImageRequest.n": {"en": "Number of images to generate.", "zh": "生成图片数量。"},
-    "RestGenerateImageRequest.reference_artifact_filenames": {"en": "Conversation artifact filenames to use as reference images.", "zh": "用作参考图的会话 Artifact 文件名。"},
-    "RestGenerateVideoRequest.duration": {"en": "Video duration in seconds.", "zh": "视频时长（秒）。"},
-    "RestGenerateVideoRequest.resolution": {"en": "Output resolution such as `720p` or `1080p`.", "zh": "输出分辨率，如 `720p` 或 `1080p`。"},
-    "RestGenerateVideoRequest.aspect_ratio": {"en": "Output aspect ratio such as `16:9` or `9:16`.", "zh": "输出宽高比，如 `16:9` 或 `9:16`。"},
-    "RestGenerateVideoRequest.first_frame_url": {"en": "Public URL of the first frame image for image-to-video.", "zh": "图生视频首帧图片的公网 URL。"},
-    "RestGenerateVideoRequest.last_frame_url": {"en": "Public URL of the last frame image.", "zh": "尾帧图片的公网 URL。"},
-    "RestGenerateVideoRequest.first_frame_artifact": {"en": "Conversation artifact filename to use as the first frame.", "zh": "用作首帧的会话 Artifact 文件名。"},
-    "CreateWebhookRequest.events": {"en": "Event types to subscribe to. Use `[\"*\"]` for all events.", "zh": "订阅的事件类型，`[\"*\"]` 表示全部事件。"},
-    "UpsertCredentialRequest.allowed_models": {"en": "Optional allow-list of models usable with this credential. Empty means all models from the provider.", "zh": "该凭据允许使用的模型白名单，为空表示允许该供应商全部模型。"},
-    "CreateRoutineRequest.cron_expression": {"en": "Standard 5-field cron expression (minute hour day month weekday).", "zh": "标准 5 字段 Cron 表达式（分 时 日 月 周）。"},
-    "CreateRoutineRequest.timezone": {"en": "IANA timezone used to evaluate the schedule (default UTC).", "zh": "用于计算调度时间的 IANA 时区（默认 UTC）。"},
-    "CreateApiKeyRequest.scopes": {"en": "Scopes granted to the key, for example `[\"agents:read\", \"agents:write\", \"app:manage\"]`.", "zh": "授予该 Key 的 Scope，例如 `[\"agents:read\", \"agents:write\", \"app:manage\"]`。"},
-    "SaveArtifactRequest.filename": {"en": "Artifact filename key.", "zh": "Artifact 文件名键。"},
-    "SaveArtifactRequest.scope": {"en": "Artifact scope: `conversation` or `user`.", "zh": "Artifact 作用域：`conversation` 或 `user`。"},
-    "SubscribeRequest.plan_slug": {"en": "Slug of the plan to subscribe to.", "zh": "要订阅的套餐 slug。"},
-    "TopupWalletRequest.amount_micros": {"en": "Credit amount in micro-units (1 unit = 1,000,000 micro).", "zh": "入账金额（微单位，1 单位 = 1,000,000 微单位）。"},
-    "ResumeRunRequest.confirmed": {"en": "Whether the human approved the pending tool call (default true).", "zh": "人工是否批准待执行的工具调用（默认 true）。"},
-    "ResumeRunRequest.payload": {"en": "Tool-specific confirmation payload or user input.", "zh": "工具特定的确认载荷或用户输入。"},
-    "ResumeRunRequest.interrupt_id": {"en": "Optional interrupt identifier from the paused run's `interrupt_payload`.", "zh": "可选的暂停 Run `interrupt_payload` 中的中断标识。"},
-    "ProbePlatformGatewayRequest.target": {"en": "Gateway target key to probe, for example a model or media provider identifier.", "zh": "要探测的网关目标标识，例如模型或媒体供应商。"},
-    "TopupUserCreditsRequest.amount_credits": {"en": "Number of end-user credits to add.", "zh": "增加的终端用户积分数。"},
-    "TopupUserCreditsRequest.deduct_from_app_wallet": {"en": "Also deduct the equivalent amount from the App wallet when enabled.", "zh": "启用时同时从 App 钱包扣除等值金额。"},
-    "EvaluateAgentRequest.cases": {"en": "Evaluation cases containing user input and optional expected response or tool calls.", "zh": "评估用例，包含用户输入及可选的期望回复或工具调用。"},
-    "OptimizeAgentRequest.optimizer_type": {"en": "Optimizer to run, such as `grid_search` or `simple_prompt`.", "zh": "使用的优化器类型，如 `grid_search` 或 `simple_prompt`。"},
-    "UpdatePlatformGatewaysRequest.reset_keys": {"en": "Gateway setting keys to reset to unset values.", "zh": "需要重置为未设置状态的网关配置键。"}
+    "CreateRunRequest.message": {
+      "en": "Convenience single-turn user message. Mutually optional with `agui_input`.",
+      "zh": "便捷的单轮用户消息，与 `agui_input` 二选一。"
+    },
+    "CreateRunRequest.agui_input": {
+      "en": "Full AG-UI `RunAgentInput` payload for advanced message, state, tool, or resume control.",
+      "zh": "完整 AG-UI `RunAgentInput`，用于高级消息、状态、工具或恢复控制。"
+    },
+    "CreateRunRequest.file_ids": {
+      "en": "Up to 20 uploaded file IDs hydrated as multimodal input blocks.",
+      "zh": "最多 20 个已上传文件 ID，自动注入为多模态输入块。"
+    },
+    "CreateRunRequest.auto_resume_on_crash": {
+      "en": "When true, a worker crash triggers automatic recovery from the ADK checkpoint instead of failing the run.",
+      "zh": "为 true 时 Worker 崩溃会从 ADK 检查点自动恢复，而不是将 Run 标记失败。"
+    },
+    "RunAgentInput.threadId": {
+      "en": "AG-UI thread identifier, mapped to the conversation.",
+      "zh": "AG-UI 线程标识，映射到会话。"
+    },
+    "RunAgentInput.runId": {
+      "en": "AG-UI run identifier provided by the client.",
+      "zh": "客户端提供的 AG-UI Run 标识。"
+    },
+    "RunAgentInput.messages": {
+      "en": "Conversation message history in AG-UI message format.",
+      "zh": "AG-UI 消息格式的会话历史。"
+    },
+    "RunAgentInput.tools": {
+      "en": "Client-side tool definitions available to the agent.",
+      "zh": "提供给 Agent 的客户端工具定义。"
+    },
+    "RunAgentInput.context": {
+      "en": "Context entries shared with the agent.",
+      "zh": "与 Agent 共享的上下文条目。"
+    },
+    "RunAgentInput.forwardedProps": {
+      "en": "Arbitrary properties forwarded to tools and the UI.",
+      "zh": "透传给工具与前端 UI 的任意属性。"
+    },
+    "RunAgentInput.resume": {
+      "en": "Resume entries for human-in-the-loop approvals.",
+      "zh": "用于 HITL 人工审批的恢复条目。"
+    },
+    "CreateAppRequest.slug": {
+      "en": "URL-safe unique identifier for the App.",
+      "zh": "App 的唯一 URL 友好标识。"
+    },
+    "CreateAppRequest.rpm_limit": {
+      "en": "Requests per rolling minute allowed for the App.",
+      "zh": "App 每分钟滑动窗口允许的请求数。"
+    },
+    "CreateAppRequest.tpm_limit": {
+      "en": "Tokens per minute allowed for the App.",
+      "zh": "App 每分钟允许的 Token 数。"
+    },
+    "CreateAppRequest.max_concurrent_runs": {
+      "en": "Maximum queued + running Runs for the App.",
+      "zh": "App 允许的排队中与运行中 Run 总数上限。"
+    },
+    "CreateAgentRequest.slug": {
+      "en": "URL-safe unique identifier for the Agent within the App.",
+      "zh": "App 内 Agent 的唯一 URL 友好标识。"
+    },
+    "CreateAgentRequest.template_type": {
+      "en": "Agent template family (default `llm_assistant`).",
+      "zh": "Agent 模板类型（默认 `llm_assistant`）。"
+    },
+    "CreateAgentRequest.config": {
+      "en": "Advanced runtime configuration such as delegation, callbacks, guardrails, reasoning, and A2UI settings.",
+      "zh": "高级运行时配置，如委派、回调、护栏、推理与 A2UI 设置。"
+    },
+    "CreateAgentRequest.memory_enabled": {
+      "en": "Enable automatic long-term memory extraction and recall.",
+      "zh": "是否启用长期记忆的自动提取与召回。"
+    },
+    "CreateAgentRequest.publish_status": {
+      "en": "Initial publish state: `draft` or `published`.",
+      "zh": "初始发布状态：`draft` 或 `published`。"
+    },
+    "UpsertMemoryRequest.category": {
+      "en": "Memory category used for filtering (default `general`).",
+      "zh": "用于过滤的记忆分类（默认 `general`）。"
+    },
+    "UpsertMemoryRequest.importance": {
+      "en": "Importance weight from 0 to 10 used in ranking (default 1).",
+      "zh": "参与排序的重要度权重，范围 0–10（默认 1）。"
+    },
+    "IngestDocumentRequest.source_type": {
+      "en": "Document source type label, `text` by default. Used for filtering.",
+      "zh": "文档来源类型标签，默认 `text`，可用于检索过滤。"
+    },
+    "IngestDocumentRequest.source_file_id": {
+      "en": "Uploaded file ID to ingest instead of inline content.",
+      "zh": "改用已上传文件 ID 入库，替代内联正文。"
+    },
+    "IngestDocumentRequest.visibility": {
+      "en": "`app` makes the document visible to the App; `user_private` restricts it to the uploading user.",
+      "zh": "`app` 表示应用内可见，`user_private` 表示仅上传用户可见。"
+    },
+    "IngestDocumentRequest.contextual_enrichment": {
+      "en": "Prepend generated context to each chunk before embedding to improve recall.",
+      "zh": "向量化前为每个分块生成上下文说明，以提升召回效果。"
+    },
+    "IngestDocumentRequest.async_ingest": {
+      "en": "Return immediately and process chunking and embeddings in the background.",
+      "zh": "立即返回，在后台异步完成分块与向量化。"
+    },
+    "RestGenerateImageRequest.size": {
+      "en": "Output image size such as `1024x1024`.",
+      "zh": "输出图片尺寸，如 `1024x1024`。"
+    },
+    "RestGenerateImageRequest.n": {
+      "en": "Number of images to generate.",
+      "zh": "生成图片数量。"
+    },
+    "RestGenerateImageRequest.reference_artifact_filenames": {
+      "en": "Conversation artifact filenames to use as reference images.",
+      "zh": "用作参考图的会话 Artifact 文件名。"
+    },
+    "RestGenerateVideoRequest.duration": {
+      "en": "Video duration in seconds.",
+      "zh": "视频时长（秒）。"
+    },
+    "RestGenerateVideoRequest.resolution": {
+      "en": "Output resolution such as `720p` or `1080p`.",
+      "zh": "输出分辨率，如 `720p` 或 `1080p`。"
+    },
+    "RestGenerateVideoRequest.aspect_ratio": {
+      "en": "Output aspect ratio such as `16:9` or `9:16`.",
+      "zh": "输出宽高比，如 `16:9` 或 `9:16`。"
+    },
+    "RestGenerateVideoRequest.first_frame_url": {
+      "en": "Public URL of the first frame image for image-to-video.",
+      "zh": "图生视频首帧图片的公网 URL。"
+    },
+    "RestGenerateVideoRequest.last_frame_url": {
+      "en": "Public URL of the last frame image.",
+      "zh": "尾帧图片的公网 URL。"
+    },
+    "RestGenerateVideoRequest.first_frame_artifact": {
+      "en": "Conversation artifact filename to use as the first frame.",
+      "zh": "用作首帧的会话 Artifact 文件名。"
+    },
+    "CreateWebhookRequest.events": {
+      "en": "Event types to subscribe to. Use `[\"*\"]` for all events.",
+      "zh": "订阅的事件类型，`[\"*\"]` 表示全部事件。"
+    },
+    "UpsertCredentialRequest.allowed_models": {
+      "en": "Optional allow-list of models usable with this credential. Empty means all models from the provider.",
+      "zh": "该凭据允许使用的模型白名单，为空表示允许该供应商全部模型。"
+    },
+    "CreateRoutineRequest.cron_expression": {
+      "en": "Standard 5-field cron expression (minute hour day month weekday).",
+      "zh": "标准 5 字段 Cron 表达式（分 时 日 月 周）。"
+    },
+    "CreateRoutineRequest.timezone": {
+      "en": "IANA timezone used to evaluate the schedule (default UTC).",
+      "zh": "用于计算调度时间的 IANA 时区（默认 UTC）。"
+    },
+    "CreateApiKeyRequest.scopes": {
+      "en": "Scopes granted to the key, for example `[\"agents:read\", \"agents:write\", \"app:manage\"]`.",
+      "zh": "授予该 Key 的 Scope，例如 `[\"agents:read\", \"agents:write\", \"app:manage\"]`。"
+    },
+    "SaveArtifactRequest.filename": {
+      "en": "Artifact filename key.",
+      "zh": "Artifact 文件名键。"
+    },
+    "SaveArtifactRequest.scope": {
+      "en": "Artifact scope: `conversation` or `user`.",
+      "zh": "Artifact 作用域：`conversation` 或 `user`。"
+    },
+    "SubscribeRequest.plan_slug": {
+      "en": "Slug of the plan to subscribe to.",
+      "zh": "要订阅的套餐 slug。"
+    },
+    "TopupWalletRequest.amount_micros": {
+      "en": "Credit amount in micro-units (1 unit = 1,000,000 micro).",
+      "zh": "入账金额（微单位，1 单位 = 1,000,000 微单位）。"
+    },
+    "ResumeRunRequest.confirmed": {
+      "en": "Whether the human approved the pending tool call (default true).",
+      "zh": "人工是否批准待执行的工具调用（默认 true）。"
+    },
+    "ResumeRunRequest.payload": {
+      "en": "Tool-specific confirmation payload or user input.",
+      "zh": "工具特定的确认载荷或用户输入。"
+    },
+    "ResumeRunRequest.interrupt_id": {
+      "en": "Optional interrupt identifier from the paused run's `interrupt_payload`.",
+      "zh": "可选的暂停 Run `interrupt_payload` 中的中断标识。"
+    },
+    "ProbePlatformGatewayRequest.target": {
+      "en": "Gateway target key to probe, for example a model or media provider identifier.",
+      "zh": "要探测的网关目标标识，例如模型或媒体供应商。"
+    },
+    "TopupUserCreditsRequest.amount_credits": {
+      "en": "Number of end-user credits to add.",
+      "zh": "增加的终端用户积分数。"
+    },
+    "TopupUserCreditsRequest.deduct_from_app_wallet": {
+      "en": "Also deduct the equivalent amount from the App wallet when enabled.",
+      "zh": "启用时同时从 App 钱包扣除等值金额。"
+    },
+    "EvaluateAgentRequest.cases": {
+      "en": "Evaluation cases containing user input and optional expected response or tool calls.",
+      "zh": "评估用例，包含用户输入及可选的期望回复或工具调用。"
+    },
+    "OptimizeAgentRequest.optimizer_type": {
+      "en": "Optimizer to run, such as `grid_search` or `simple_prompt`.",
+      "zh": "使用的优化器类型，如 `grid_search` 或 `simple_prompt`。"
+    },
+    "UpdatePlatformGatewaysRequest.reset_keys": {
+      "en": "Gateway setting keys to reset to unset values.",
+      "zh": "需要重置为未设置状态的网关配置键。"
+    },
+    "SandboxAuditLogResponse.action": {
+      "en": "Sandbox audit action name (for example `exec` or `close`).",
+      "zh": "沙箱审计操作名称（如 `exec` 或 `close`）。"
+    },
+    "CompactionSummaryInfo.event_id": {
+      "en": "ADK event ID representing the compaction summary.",
+      "zh": "表示该上下文压缩摘要的 ADK 事件 ID。"
+    },
+    "TriggerAgentRequest.event_id": {
+      "en": "Optional caller-supplied event ID used for idempotent deduplication before creating a conversation.",
+      "zh": "可选的调用方事件 ID，用于在创建会话前执行幂等去重。"
+    },
+    "TriggerAgentRequest.source": {
+      "en": "Origin system or app emitting the ambient event (for example `finance-app`).",
+      "zh": "产生该环境事件的来源系统或应用（如 `finance-app`）。"
+    },
+    "GatewaySettingItemResponse.source": {
+      "en": "Where the effective value comes from (`db`, `env`, or `default`).",
+      "zh": "当前生效值的来源（`db`、`env` 或 `default`）。"
+    },
+    "AudioPart.source": {
+      "en": "Audio content source (URL, file ID, or inline base64 data).",
+      "zh": "音频内容来源（URL、文件 ID 或内联 base64 数据）。"
+    },
+    "DocumentPart.source": {
+      "en": "Document content source (URL, file ID, or inline base64 data).",
+      "zh": "文档内容来源（URL、文件 ID 或内联 base64 数据）。"
+    },
+    "ImagePart.source": {
+      "en": "Image content source (URL, file ID, or inline base64 data).",
+      "zh": "图片内容来源（URL、文件 ID 或内联 base64 数据）。"
+    },
+    "VideoPart.source": {
+      "en": "Video content source (URL, file ID, or inline base64 data).",
+      "zh": "视频内容来源（URL、文件 ID 或内联 base64 数据）。"
+    },
+    "AppBootstrapResponse.owner_user_id": {
+      "en": "Platform developer user ID owning the created App.",
+      "zh": "拥有新创建 App 的平台开发者用户 ID。"
+    },
+    "AppSummaryResponse.owner_user_id": {
+      "en": "Platform developer user ID owning this App.",
+      "zh": "拥有该 App 的平台开发者用户 ID。"
+    },
+    "KnowledgeDocumentResponse.owner_user_id": {
+      "en": "End-user ID who uploaded this document (used for `user_private` visibility).",
+      "zh": "上传该文档的终端用户 ID（用于 `user_private` 可见性控制）。"
+    },
+    "AgentVersionResponse.snapshot": {
+      "en": "Immutable full JSON snapshot of the Agent at publish time.",
+      "zh": "发布时保存的不可变完整 Agent 配置 JSON 快照。"
+    },
+    "ImportEnvGatewaysResponse.snapshot": {
+      "en": "Updated platform gateway settings snapshot after importing.",
+      "zh": "导入完成后更新的平台网关配置快照。"
+    }
   },
   "fields": {
-    "id": {"en": "Unique identifier (UUID).", "zh": "唯一标识（UUID）。"},
-    "app_id": {"en": "Owning App identifier.", "zh": "所属 App 的标识。"},
-    "app_name": {"en": "Display name of the App.", "zh": "App 显示名称。"},
-    "app_slug": {"en": "URL-friendly slug of the App.", "zh": "App 的 URL 友好 slug。"},
-    "user_id": {"en": "Owning end-user identifier.", "zh": "所属终端用户的标识。"},
-    "agent_id": {"en": "Agent identifier.", "zh": "Agent 标识。"},
-    "conversation_id": {"en": "Conversation identifier.", "zh": "会话标识。"},
-    "run_id": {"en": "Run identifier.", "zh": "Run 标识。"},
-    "created_at": {"en": "Creation time (ISO 8601).", "zh": "创建时间（ISO 8601）。"},
-    "updated_at": {"en": "Last update time (ISO 8601).", "zh": "最近更新时间（ISO 8601）。"},
-    "name": {"en": "Display name.", "zh": "显示名称。"},
-    "slug": {"en": "URL-safe unique identifier.", "zh": "URL 友好的唯一标识。"},
-    "description": {"en": "Human-readable description.", "zh": "可读描述。"},
-    "status": {"en": "Lifecycle status.", "zh": "生命周期状态。"},
-    "metadata": {"en": "Arbitrary JSON metadata stored with the record.", "zh": "随记录保存的任意 JSON 元数据。"},
-    "display_name": {"en": "Human-readable display name.", "zh": "可读显示名称。"},
-    "email": {"en": "Email address.", "zh": "邮箱地址。"},
-    "email_verified": {"en": "Whether the email has been verified.", "zh": "邮箱是否已验证。"},
-    "external_sub": {"en": "Your own stable user identifier inside this App.", "zh": "你在该 App 内定义的稳定用户标识。"},
-    "role": {"en": "Account role, for example `developer` or `superadmin`.", "zh": "账号角色，如 `developer` 或 `superadmin`。"},
-    "scopes": {"en": "Granted permission scopes.", "zh": "授予的权限 Scope 列表。"},
-    "is_active": {"en": "Whether the record is active.", "zh": "记录是否处于启用状态。"},
-    "is_enabled": {"en": "Whether the record is enabled.", "zh": "记录是否启用。"},
-    "api_key": {"en": "Provider API key. Write-only: responses return a masked value.", "zh": "供应商 API Key，仅写入，读取时返回脱敏值。"},
-    "api_base": {"en": "Optional base URL of a custom API gateway.", "zh": "可选的自定义 API 网关 Base URL。"},
-    "masked_api_key": {"en": "Masked representation of a stored API key.", "zh": "已存储 API Key 的脱敏表示。"},
-    "api_key_prefix": {"en": "Short prefix of the API key used for identification.", "zh": "用于识别 API Key 的短前缀。"},
-    "raw_api_key": {"en": "Plaintext API key, returned only once at creation.", "zh": "API Key 明文，仅创建时返回一次。"},
-    "allowed_models": {"en": "Allow-list of model names usable with this credential.", "zh": "该凭据允许使用的模型白名单。"},
-    "provider": {"en": "Provider identifier, for example `gemini` or `openai`.", "zh": "供应商标识，如 `gemini` 或 `openai`。"},
-    "model_provider": {"en": "Model provider name.", "zh": "模型供应商名称。"},
-    "model_name": {"en": "Model identifier within the provider.", "zh": "供应商内的模型标识。"},
-    "key_prefix": {"en": "First characters of an API key for identification.", "zh": "用于识别 API Key 的前缀字符。"},
-    "expires_at": {"en": "Expiration time (ISO 8601), if applicable.", "zh": "过期时间（ISO 8601），如适用。"},
-    "expires_in": {"en": "Lifetime of the issued token in seconds.", "zh": "签发令牌的有效期（秒）。"},
-    "expires_in_minutes": {"en": "Requested token lifetime in minutes.", "zh": "请求的令牌有效期（分钟）。"},
-    "last_used_at": {"en": "Last time the credential was used.", "zh": "凭据最近使用时间。"},
-    "default_user_id": {"en": "Default end-user identifier used by this key when no user is specified.", "zh": "未指定用户时该 Key 使用的默认终端用户标识。"},
-    "access_token": {"en": "JWT access token to send as `Authorization: Bearer <token>`.", "zh": "通过 `Authorization: Bearer <token>` 发送的 JWT 访问令牌。"},
-    "refresh_token": {"en": "Long-lived refresh token used to rotate access tokens.", "zh": "用于轮换访问令牌的长效 Refresh Token。"},
-    "token_type": {"en": "Token type: `bearer`, `platform`, or `runtime`.", "zh": "令牌类型：`bearer`、`platform` 或 `runtime`。"},
-    "verification_token": {"en": "Email verification token (returned directly in non-production environments).", "zh": "邮箱验证令牌（非生产环境直接返回）。"},
-    "title": {"en": "Title.", "zh": "标题。"},
-    "content": {"en": "Text content.", "zh": "文本内容。"},
-    "content_text": {"en": "Inline UTF-8 text content (use for text artifacts).", "zh": "内联 UTF-8 文本内容（用于文本类 Artifact）。"},
-    "content_base64": {"en": "Inline base64-encoded content (use for binary artifacts).", "zh": "内联 base64 内容（用于二进制 Artifact）。"},
-    "content_hash": {"en": "SHA-256 hash of the normalized content.", "zh": "规范化内容的 SHA-256 哈希。"},
-    "category": {"en": "Category used for grouping and filtering.", "zh": "用于分组与过滤的分类。"},
-    "importance": {"en": "Importance weight from 0 to 10.", "zh": "重要度权重，范围 0–10。"},
-    "query": {"en": "Search query text.", "zh": "检索查询文本。"},
-    "top_k": {"en": "Maximum number of results to return.", "zh": "返回结果的最大数量。"},
-    "filters": {"en": "Optional structured filters applied to the search.", "zh": "应用于检索的可选结构化过滤条件。"},
-    "fusion_mode": {"en": "Hybrid fusion strategy, such as `rrf`.", "zh": "混合检索融合策略，如 `rrf`。"},
-    "rrf_k": {"en": "RRF (Reciprocal Rank Fusion) constant.", "zh": "RRF（倒数排名融合）常数。"},
-    "expand_neighbors": {"en": "Include adjacent chunks around each matched chunk.", "zh": "是否带回命中分块的相邻上下文。"},
-    "score_threshold": {"en": "Minimum similarity score required for a result.", "zh": "结果所需的最低相似度分数。"},
-    "rerank": {"en": "Whether to rerank results with a configured reranker.", "zh": "是否使用已配置的重排器对结果重排。"},
-    "content_type": {"en": "MIME content type.", "zh": "MIME 内容类型。"},
-    "filename": {"en": "Original file name.", "zh": "原始文件名。"},
-    "mime_type": {"en": "MIME type of the file.", "zh": "文件的 MIME 类型。"},
-    "size_bytes": {"en": "Size of the file in bytes.", "zh": "文件大小（字节）。"},
-    "storage_backend": {"en": "Storage backend holding the binary content.", "zh": "保存二进制内容的存储后端。"},
-    "error": {"en": "Error code or message when the operation failed.", "zh": "操作失败时的错误码或错误信息。"},
-    "error_code": {"en": "Machine-readable error code.", "zh": "机器可读的错误码。"},
-    "error_message": {"en": "Human-readable error message.", "zh": "可读错误信息。"},
-    "last_error": {"en": "Most recent error message, if any.", "zh": "最近一次错误信息（如有）。"},
-    "message": {"en": "Message text.", "zh": "消息文本。"},
-    "messages": {"en": "Ordered list of messages.", "zh": "有序消息列表。"},
-    "state": {"en": "Shared AG-UI state object.", "zh": "AG-UI 共享状态对象。"},
-    "user_state": {"en": "User-scoped session state.", "zh": "用户级会话状态。"},
-    "payload": {"en": "Arbitrary JSON payload.", "zh": "任意 JSON 载荷。"},
-    "temperature": {"en": "Sampling temperature between 0 and 2.", "zh": "采样温度，范围 0–2。"},
-    "system_instruction": {"en": "System prompt for the agent.", "zh": "Agent 系统提示词。"},
-    "template_type": {"en": "Agent template family.", "zh": "Agent 模板类型。"},
-    "version": {"en": "Version number.", "zh": "版本号。"},
-    "publish_status": {"en": "Publish state: `draft` or `published`.", "zh": "发布状态：`draft` 或 `published`。"},
-    "published_version": {"en": "Version number of the currently published snapshot.", "zh": "当前已发布快照的版本号。"},
-    "enabled_tools": {"en": "Names or identifiers of tools enabled for the agent.", "zh": "该 Agent 启用的工具名称或标识。"},
-    "mcp_servers": {"en": "Remote MCP server definitions bound to the agent.", "zh": "绑定到该 Agent 的远程 MCP Server 定义。"},
-    "skills": {"en": "Skill definitions or references available to the agent.", "zh": "该 Agent 可用的 Skill 定义或引用。"},
-    "plugins": {"en": "Native ADK plugin configurations.", "zh": "原生 ADK 插件配置。"},
-    "memory_enabled": {"en": "Whether long-term memory is enabled for the agent.", "zh": "该 Agent 是否开启长期记忆。"},
-    "config": {"en": "Free-form configuration object.", "zh": "自由配置对象。"},
-    "preset": {"en": "Built-in preset identifier.", "zh": "内置预设标识。"},
-    "preset_params": {"en": "Parameters passed to the preset.", "zh": "传给预设的参数。"},
-    "rpm_limit": {"en": "Requests-per-minute quota.", "zh": "每分钟请求数配额。"},
-    "tpm_limit": {"en": "Tokens-per-minute quota.", "zh": "每分钟 Token 数配额。"},
-    "max_concurrent_runs": {"en": "Maximum queued and running runs.", "zh": "排队中与运行中 Run 的最大数量。"},
-    "plan_slug": {"en": "Billing plan slug.", "zh": "计费套餐 slug。"},
-    "price_cents_monthly": {"en": "Monthly price in cents.", "zh": "月价格（分）。"},
-    "monthly_credits_micros": {"en": "Monthly credit grant in micro-units.", "zh": "每月赠送积分（微单位）。"},
-    "monthly_token_limit": {"en": "Monthly token quota included in the plan.", "zh": "套餐包含的每月 Token 配额。"},
-    "storage_quota_bytes": {"en": "Storage quota in bytes.", "zh": "存储配额（字节）。"},
-    "features": {"en": "Plan feature flags.", "zh": "套餐功能开关。"},
-    "amount_micros": {"en": "Amount in micro-units (1 unit = 1,000,000 micro).", "zh": "金额（微单位，1 单位 = 1,000,000 微单位）。"},
-    "balance_micros": {"en": "Wallet balance in micro-units.", "zh": "钱包余额（微单位）。"},
-    "currency": {"en": "Currency code.", "zh": "货币代码。"},
-    "enforce_balance": {"en": "Require sufficient wallet balance before billable operations.", "zh": "计费操作前是否要求钱包余额充足。"},
-    "credit_usd_micros_rate": {"en": "Conversion rate between credits and USD micro-units.", "zh": "积分与美元微单位之间的换算比例。"},
-    "amount_credits": {"en": "Amount in credits.", "zh": "积分数。"},
-    "amount_cents": {"en": "Amount in cents.", "zh": "金额（分）。"},
-    "interrupt_payload": {"en": "Details of the pending human-in-the-loop interrupt on a paused run.", "zh": "暂停 Run 上待人工处理的中断详情。"},
-    "interrupt_id": {"en": "Identifier of a pending interrupt.", "zh": "待处理中断的标识。"},
-    "tool_call_id": {"en": "Identifier of the tool call awaiting approval.", "zh": "待审批工具调用的标识。"},
-    "confirmed": {"en": "Whether the pending tool call is approved.", "zh": "待执行工具调用是否已获批准。"},
-    "resume": {"en": "Resume entries for human-in-the-loop approvals.", "zh": "用于人工审批恢复的条目。"},
-    "parent_run_id": {"en": "Parent run from which this run was resumed.", "zh": "本 Run 恢复自哪个父 Run。"},
-    "resumed_by_run_id": {"en": "Child run that resumed this run.", "zh": "恢复本 Run 的子 Run。"},
-    "auto_resume_on_crash": {"en": "Automatically recover on worker crash.", "zh": "Worker 崩溃时自动恢复。"},
-    "timeout_seconds": {"en": "Timeout in seconds.", "zh": "超时时间（秒）。"},
-    "ttl_seconds": {"en": "Time-to-live in seconds.", "zh": "存活时间（秒）。"},
-    "url": {"en": "Target URL.", "zh": "目标 URL。"},
-    "secret": {"en": "HMAC signing secret. Stored encrypted and returned only once.", "zh": "HMAC 签名密钥，加密存储且仅返回一次。"},
-    "events": {"en": "Subscribed event types.", "zh": "订阅的事件类型。"},
-    "prompt": {"en": "Prompt text.", "zh": "提示词文本。"},
-    "model": {"en": "Model identifier.", "zh": "模型标识。"},
-    "quality": {"en": "Output quality preset.", "zh": "输出质量档位。"},
-    "resolution": {"en": "Output resolution.", "zh": "输出分辨率。"},
-    "duration": {"en": "Duration in seconds.", "zh": "时长（秒）。"},
-    "aspect_ratio": {"en": "Output aspect ratio.", "zh": "输出宽高比。"},
-    "kind": {"en": "Resource kind, for example tool kind or billing mode.", "zh": "资源类型，例如工具类型或计费模式。"},
-    "chunk_size": {"en": "Maximum size of each text chunk in characters or tokens.", "zh": "每个文本分块的最大长度（字符或 Token）。"},
-    "chunk_overlap": {"en": "Overlap between adjacent chunks.", "zh": "相邻分块的重叠长度。"},
-    "chunk_index": {"en": "Zero-based index of the chunk within its document.", "zh": "分块在文档内的序号（从 0 开始）。"},
-    "chunk_count": {"en": "Number of chunks produced for the document.", "zh": "文档生成的分块数量。"},
-    "source_type": {"en": "Type label of the document source.", "zh": "文档来源类型标签。"},
-    "source_file_id": {"en": "Uploaded file to use as the document source.", "zh": "用作文档来源的已上传文件。"},
-    "deduplicate": {"en": "Skip identical content if already ingested.", "zh": "内容已入库时跳过重复写入。"},
-    "contextual_enrichment": {"en": "Add generated context to chunks before embedding.", "zh": "向量化前为分块添加上下文说明。"},
-    "async_ingest": {"en": "Process ingestion asynchronously in the background.", "zh": "在后台异步入库。"},
-    "reject_unsafe": {"en": "Reject content that fails prompt-injection scanning.", "zh": "拒绝未通过 Prompt 注入扫描的内容。"},
-    "visibility": {"en": "Visibility scope: `app` or `user_private`.", "zh": "可见性范围：`app` 或 `user_private`。"},
-    "cron_expression": {"en": "5-field cron expression.", "zh": "5 字段 Cron 表达式。"},
-    "timezone": {"en": "IANA timezone for schedules.", "zh": "调度使用的 IANA 时区。"},
-    "allowed_secret_keys": {"en": "Secret keys allowed to be exposed to this routine.", "zh": "允许在该定时任务中使用的密钥键。"},
-    "next_run_at": {"en": "Next scheduled execution time.", "zh": "下次计划执行时间。"},
-    "last_run_at": {"en": "Last execution time.", "zh": "最近执行时间。"},
-    "credential_key": {"en": "Key identifying the user's tool credential.", "zh": "标识用户工具凭据的键。"},
-    "auth_type": {"en": "Credential authentication type, such as `oauth2` or `api_key`.", "zh": "凭据认证类型，如 `oauth2` 或 `api_key`。"},
-    "has_refresh_token": {"en": "Whether a refresh token is stored for this credential.", "zh": "该凭据是否已保存 Refresh Token。"},
-    "client_id": {"en": "OAuth client identifier.", "zh": "OAuth 客户端标识。"},
-    "idempotency_key": {"en": "Idempotency key used to deduplicate repeated requests.", "zh": "用于重复请求去重的幂等键。"},
-    "deduplicated": {"en": "True when the request matched an earlier idempotent request.", "zh": "请求命中已有幂等记录时为 true。"},
-    "total_tokens": {"en": "Total tokens consumed.", "zh": "消耗的 Token 总数。"},
-    "prompt_tokens": {"en": "Prompt (input) tokens consumed.", "zh": "输入的 Prompt Token 数。"},
-    "completion_tokens": {"en": "Completion (output) tokens generated.", "zh": "生成的输出 Token 数。"},
-    "cost_usd_micros": {"en": "Cost in USD micro-units.", "zh": "费用（美元微单位）。"},
-    "latency_ms": {"en": "Latency in milliseconds.", "zh": "延迟（毫秒）。"},
-    "run_count": {"en": "Number of runs included in the aggregate.", "zh": "聚合统计包含的 Run 数量。"},
-    "score": {"en": "Relevance or evaluation score.", "zh": "相关性或评估得分。"},
-    "results": {"en": "List of result items.", "zh": "结果项列表。"},
-    "data": {"en": "Arbitrary data payload.", "zh": "任意数据载荷。"},
-    "ok": {"en": "Whether the operation succeeded.", "zh": "操作是否成功。"},
-    "detail": {"en": "Additional human-readable detail.", "zh": "补充的可读详情。"},
-    "type": {"en": "Resource or event type.", "zh": "资源或事件类型。"},
-    "value": {"en": "Value.", "zh": "值。"},
-    "token": {"en": "Verification or reset token.", "zh": "验证或重置令牌。"},
-    "password": {"en": "Account password.", "zh": "账号密码。"},
-    "new_password": {"en": "New account password.", "zh": "新账号密码。"},
-    "reset_token": {"en": "Password reset token.", "zh": "密码重置令牌。"},
-    "modality": {"en": "Media modality: `image` or `video`.", "zh": "媒体模态：`image` 或 `video`。"},
-    "model_key": {"en": "Media model key.", "zh": "媒体模型键。"},
-    "billing_mode": {"en": "Billing mode for the model, for example per image or per resolution-second.", "zh": "模型计费模式，例如按张或按分辨率×秒数。"},
-    "credits_per_unit": {"en": "Credits charged per billing unit.", "zh": "每个计费单位收取的积分数。"},
-    "scope": {"en": "Scope of the resource or credential.", "zh": "资源或凭据的作用域。"},
-    "target": {"en": "Target identifier to probe or configure.", "zh": "要探测或配置的目标标识。"},
-    "backend_type": {"en": "Sandbox backend implementation type.", "zh": "沙箱后端实现类型。"},
-    "working_dir": {"en": "Working directory inside the sandbox.", "zh": "沙箱内的工作目录。"},
-    "resource_limits": {"en": "CPU, memory, and time limits applied to the sandbox.", "zh": "沙箱的 CPU、内存与时间限制。"},
-    "policy_snapshot": {"en": "Security policy snapshot applied when the sandbox was created.", "zh": "创建沙箱时应用的安全策略快照。"},
-    "worker_id": {"en": "Identifier of the worker executing the run.", "zh": "执行该 Run 的 Worker 标识。"},
-    "checkpoint_seq": {"en": "Latest persisted checkpoint sequence for the run.", "zh": "Run 最新持久化的检查点序号。"},
-    "last_event_seq": {"en": "Latest AG-UI event sequence emitted for the run.", "zh": "Run 已发出的最新 AG-UI 事件序号。"},
-    "started_at": {"en": "Start time (ISO 8601).", "zh": "开始时间（ISO 8601）。"},
-    "finished_at": {"en": "Finish time (ISO 8601).", "zh": "结束时间（ISO 8601）。"},
-    "last_active_at": {"en": "Last activity time (ISO 8601).", "zh": "最近活跃时间（ISO 8601）。"},
-    "adk_session_id": {"en": "ADK session identifier bound to the conversation.", "zh": "绑定到会话的 ADK Session 标识。"},
-    "active_adk_session_id": {"en": "Currently active ADK session identifier.", "zh": "当前活跃的 ADK Session 标识。"},
-    "session_generation": {"en": "Incremented each time the underlying ADK session is rotated.", "zh": "底层 ADK Session 每轮换一次递增。"},
-    "agent_slug": {"en": "Slug of the Agent.", "zh": "Agent 的 slug。"},
-    "agent_name": {"en": "Name of the Agent.", "zh": "Agent 名称。"},
-    "ticket": {"en": "Short-lived single-use WebSocket ticket.", "zh": "短期一次性 WebSocket 票据。"},
-    "revoke_all": {"en": "Also revoke all refresh tokens for the account.", "zh": "同时吊销该账号的全部 Refresh Token。"},
-    "delegated": {"en": "True when an App API key is acting on behalf of an end user.", "zh": "App API Key 代表终端用户执行时为 true。"},
-    "headless": {"en": "Run in headless isolation mode without client-supplied trusted keys.", "zh": "以无头隔离模式运行，不采信客户端传入的受信任键。"},
-    "queued_documents": {"en": "Number of documents queued for asynchronous ingestion.", "zh": "排队等待异步入库的文档数量。"},
-    "embedding_provider": {"en": "Embedding provider name.", "zh": "向量化供应商名称。"},
-    "embedding_model": {"en": "Embedding model name.", "zh": "向量化模型名称。"},
-    "embedding_dim": {"en": "Embedding vector dimension.", "zh": "向量维度。"}
+    "id": {
+      "en": "Unique identifier (UUID).",
+      "zh": "唯一标识（UUID）。"
+    },
+    "app_id": {
+      "en": "Owning App identifier.",
+      "zh": "所属 App 的标识。"
+    },
+    "app_name": {
+      "en": "Display name of the App.",
+      "zh": "App 显示名称。"
+    },
+    "app_slug": {
+      "en": "URL-friendly slug of the App.",
+      "zh": "App 的 URL 友好 slug。"
+    },
+    "user_id": {
+      "en": "Owning end-user identifier.",
+      "zh": "所属终端用户的标识。"
+    },
+    "agent_id": {
+      "en": "Agent identifier.",
+      "zh": "Agent 标识。"
+    },
+    "conversation_id": {
+      "en": "Conversation identifier.",
+      "zh": "会话标识。"
+    },
+    "run_id": {
+      "en": "Run identifier.",
+      "zh": "Run 标识。"
+    },
+    "created_at": {
+      "en": "Creation time (ISO 8601).",
+      "zh": "创建时间（ISO 8601）。"
+    },
+    "updated_at": {
+      "en": "Last update time (ISO 8601).",
+      "zh": "最近更新时间（ISO 8601）。"
+    },
+    "name": {
+      "en": "Display name.",
+      "zh": "显示名称。"
+    },
+    "slug": {
+      "en": "URL-safe unique identifier.",
+      "zh": "URL 友好的唯一标识。"
+    },
+    "description": {
+      "en": "Human-readable description.",
+      "zh": "可读描述。"
+    },
+    "status": {
+      "en": "Lifecycle status.",
+      "zh": "生命周期状态。"
+    },
+    "metadata": {
+      "en": "Arbitrary JSON metadata stored with the record.",
+      "zh": "随记录保存的任意 JSON 元数据。"
+    },
+    "display_name": {
+      "en": "Human-readable display name.",
+      "zh": "可读显示名称。"
+    },
+    "email": {
+      "en": "Email address.",
+      "zh": "邮箱地址。"
+    },
+    "email_verified": {
+      "en": "Whether the email has been verified.",
+      "zh": "邮箱是否已验证。"
+    },
+    "external_sub": {
+      "en": "Your own stable user identifier inside this App.",
+      "zh": "你在该 App 内定义的稳定用户标识。"
+    },
+    "role": {
+      "en": "Account role, for example `developer` or `superadmin`.",
+      "zh": "账号角色，如 `developer` 或 `superadmin`。"
+    },
+    "scopes": {
+      "en": "Granted permission scopes.",
+      "zh": "授予的权限 Scope 列表。"
+    },
+    "is_active": {
+      "en": "Whether the record is active.",
+      "zh": "记录是否处于启用状态。"
+    },
+    "is_enabled": {
+      "en": "Whether the record is enabled.",
+      "zh": "记录是否启用。"
+    },
+    "api_key": {
+      "en": "Provider API key. Write-only: responses return a masked value.",
+      "zh": "供应商 API Key，仅写入，读取时返回脱敏值。"
+    },
+    "api_base": {
+      "en": "Optional base URL of a custom API gateway.",
+      "zh": "可选的自定义 API 网关 Base URL。"
+    },
+    "masked_api_key": {
+      "en": "Masked representation of a stored API key.",
+      "zh": "已存储 API Key 的脱敏表示。"
+    },
+    "api_key_prefix": {
+      "en": "Short prefix of the API key used for identification.",
+      "zh": "用于识别 API Key 的短前缀。"
+    },
+    "raw_api_key": {
+      "en": "Plaintext API key, returned only once at creation.",
+      "zh": "API Key 明文，仅创建时返回一次。"
+    },
+    "allowed_models": {
+      "en": "Allow-list of model names usable with this credential.",
+      "zh": "该凭据允许使用的模型白名单。"
+    },
+    "provider": {
+      "en": "Provider identifier, for example `gemini` or `openai`.",
+      "zh": "供应商标识，如 `gemini` 或 `openai`。"
+    },
+    "model_provider": {
+      "en": "Model provider name.",
+      "zh": "模型供应商名称。"
+    },
+    "model_name": {
+      "en": "Model identifier within the provider.",
+      "zh": "供应商内的模型标识。"
+    },
+    "key_prefix": {
+      "en": "First characters of an API key for identification.",
+      "zh": "用于识别 API Key 的前缀字符。"
+    },
+    "expires_at": {
+      "en": "Expiration time (ISO 8601), if applicable.",
+      "zh": "过期时间（ISO 8601），如适用。"
+    },
+    "expires_in": {
+      "en": "Lifetime of the issued token in seconds.",
+      "zh": "签发令牌的有效期（秒）。"
+    },
+    "expires_in_minutes": {
+      "en": "Requested token lifetime in minutes.",
+      "zh": "请求的令牌有效期（分钟）。"
+    },
+    "last_used_at": {
+      "en": "Last time the credential was used.",
+      "zh": "凭据最近使用时间。"
+    },
+    "default_user_id": {
+      "en": "Default end-user identifier used by this key when no user is specified.",
+      "zh": "未指定用户时该 Key 使用的默认终端用户标识。"
+    },
+    "access_token": {
+      "en": "JWT access token to send as `Authorization: Bearer <token>`.",
+      "zh": "通过 `Authorization: Bearer <token>` 发送的 JWT 访问令牌。"
+    },
+    "refresh_token": {
+      "en": "Long-lived refresh token used to rotate access tokens.",
+      "zh": "用于轮换访问令牌的长效 Refresh Token。"
+    },
+    "token_type": {
+      "en": "Token type: `bearer`, `platform`, or `runtime`.",
+      "zh": "令牌类型：`bearer`、`platform` 或 `runtime`。"
+    },
+    "verification_token": {
+      "en": "Email verification token (returned directly in non-production environments).",
+      "zh": "邮箱验证令牌（非生产环境直接返回）。"
+    },
+    "title": {
+      "en": "Title.",
+      "zh": "标题。"
+    },
+    "content": {
+      "en": "Text content.",
+      "zh": "文本内容。"
+    },
+    "content_text": {
+      "en": "Inline UTF-8 text content (use for text artifacts).",
+      "zh": "内联 UTF-8 文本内容（用于文本类 Artifact）。"
+    },
+    "content_base64": {
+      "en": "Inline base64-encoded content (use for binary artifacts).",
+      "zh": "内联 base64 内容（用于二进制 Artifact）。"
+    },
+    "content_hash": {
+      "en": "SHA-256 hash of the normalized content.",
+      "zh": "规范化内容的 SHA-256 哈希。"
+    },
+    "category": {
+      "en": "Category used for grouping and filtering.",
+      "zh": "用于分组与过滤的分类。"
+    },
+    "importance": {
+      "en": "Importance weight from 0 to 10.",
+      "zh": "重要度权重，范围 0–10。"
+    },
+    "query": {
+      "en": "Search query text.",
+      "zh": "检索查询文本。"
+    },
+    "top_k": {
+      "en": "Maximum number of results to return.",
+      "zh": "返回结果的最大数量。"
+    },
+    "filters": {
+      "en": "Optional structured filters applied to the search.",
+      "zh": "应用于检索的可选结构化过滤条件。"
+    },
+    "fusion_mode": {
+      "en": "Hybrid fusion strategy, such as `rrf`.",
+      "zh": "混合检索融合策略，如 `rrf`。"
+    },
+    "rrf_k": {
+      "en": "RRF (Reciprocal Rank Fusion) constant.",
+      "zh": "RRF（倒数排名融合）常数。"
+    },
+    "expand_neighbors": {
+      "en": "Include adjacent chunks around each matched chunk.",
+      "zh": "是否带回命中分块的相邻上下文。"
+    },
+    "score_threshold": {
+      "en": "Minimum similarity score required for a result.",
+      "zh": "结果所需的最低相似度分数。"
+    },
+    "rerank": {
+      "en": "Whether to rerank results with a configured reranker.",
+      "zh": "是否使用已配置的重排器对结果重排。"
+    },
+    "content_type": {
+      "en": "MIME content type.",
+      "zh": "MIME 内容类型。"
+    },
+    "filename": {
+      "en": "Original file name.",
+      "zh": "原始文件名。"
+    },
+    "mime_type": {
+      "en": "MIME type of the file.",
+      "zh": "文件的 MIME 类型。"
+    },
+    "size_bytes": {
+      "en": "Size of the file in bytes.",
+      "zh": "文件大小（字节）。"
+    },
+    "storage_backend": {
+      "en": "Storage backend holding the binary content.",
+      "zh": "保存二进制内容的存储后端。"
+    },
+    "error": {
+      "en": "Error code or message when the operation failed.",
+      "zh": "操作失败时的错误码或错误信息。"
+    },
+    "error_code": {
+      "en": "Machine-readable error code.",
+      "zh": "机器可读的错误码。"
+    },
+    "error_message": {
+      "en": "Human-readable error message.",
+      "zh": "可读错误信息。"
+    },
+    "last_error": {
+      "en": "Most recent error message, if any.",
+      "zh": "最近一次错误信息（如有）。"
+    },
+    "message": {
+      "en": "Message text.",
+      "zh": "消息文本。"
+    },
+    "messages": {
+      "en": "Ordered list of messages.",
+      "zh": "有序消息列表。"
+    },
+    "state": {
+      "en": "Shared AG-UI state object.",
+      "zh": "AG-UI 共享状态对象。"
+    },
+    "user_state": {
+      "en": "User-scoped session state.",
+      "zh": "用户级会话状态。"
+    },
+    "payload": {
+      "en": "Arbitrary JSON payload.",
+      "zh": "任意 JSON 载荷。"
+    },
+    "temperature": {
+      "en": "Sampling temperature between 0 and 2.",
+      "zh": "采样温度，范围 0–2。"
+    },
+    "system_instruction": {
+      "en": "System prompt for the agent.",
+      "zh": "Agent 系统提示词。"
+    },
+    "template_type": {
+      "en": "Agent template family.",
+      "zh": "Agent 模板类型。"
+    },
+    "version": {
+      "en": "Version number.",
+      "zh": "版本号。"
+    },
+    "publish_status": {
+      "en": "Publish state: `draft` or `published`.",
+      "zh": "发布状态：`draft` 或 `published`。"
+    },
+    "published_version": {
+      "en": "Version number of the currently published snapshot.",
+      "zh": "当前已发布快照的版本号。"
+    },
+    "enabled_tools": {
+      "en": "Names or identifiers of tools enabled for the agent.",
+      "zh": "该 Agent 启用的工具名称或标识。"
+    },
+    "mcp_servers": {
+      "en": "Remote MCP server definitions bound to the agent.",
+      "zh": "绑定到该 Agent 的远程 MCP Server 定义。"
+    },
+    "skills": {
+      "en": "Skill definitions or references available to the agent.",
+      "zh": "该 Agent 可用的 Skill 定义或引用。"
+    },
+    "plugins": {
+      "en": "Native ADK plugin configurations.",
+      "zh": "原生 ADK 插件配置。"
+    },
+    "memory_enabled": {
+      "en": "Whether long-term memory is enabled for the agent.",
+      "zh": "该 Agent 是否开启长期记忆。"
+    },
+    "config": {
+      "en": "Free-form configuration object.",
+      "zh": "自由配置对象。"
+    },
+    "preset": {
+      "en": "Built-in preset identifier.",
+      "zh": "内置预设标识。"
+    },
+    "preset_params": {
+      "en": "Parameters passed to the preset.",
+      "zh": "传给预设的参数。"
+    },
+    "rpm_limit": {
+      "en": "Requests-per-minute quota.",
+      "zh": "每分钟请求数配额。"
+    },
+    "tpm_limit": {
+      "en": "Tokens-per-minute quota.",
+      "zh": "每分钟 Token 数配额。"
+    },
+    "max_concurrent_runs": {
+      "en": "Maximum queued and running runs.",
+      "zh": "排队中与运行中 Run 的最大数量。"
+    },
+    "plan_slug": {
+      "en": "Billing plan slug.",
+      "zh": "计费套餐 slug。"
+    },
+    "price_cents_monthly": {
+      "en": "Monthly price in cents.",
+      "zh": "月价格（分）。"
+    },
+    "monthly_credits_micros": {
+      "en": "Monthly credit grant in micro-units.",
+      "zh": "每月赠送积分（微单位）。"
+    },
+    "monthly_token_limit": {
+      "en": "Monthly token quota included in the plan.",
+      "zh": "套餐包含的每月 Token 配额。"
+    },
+    "storage_quota_bytes": {
+      "en": "Storage quota in bytes.",
+      "zh": "存储配额（字节）。"
+    },
+    "features": {
+      "en": "Plan feature flags.",
+      "zh": "套餐功能开关。"
+    },
+    "amount_micros": {
+      "en": "Amount in micro-units (1 unit = 1,000,000 micro).",
+      "zh": "金额（微单位，1 单位 = 1,000,000 微单位）。"
+    },
+    "balance_micros": {
+      "en": "Wallet balance in micro-units.",
+      "zh": "钱包余额（微单位）。"
+    },
+    "currency": {
+      "en": "Currency code.",
+      "zh": "货币代码。"
+    },
+    "enforce_balance": {
+      "en": "Require sufficient wallet balance before billable operations.",
+      "zh": "计费操作前是否要求钱包余额充足。"
+    },
+    "credit_usd_micros_rate": {
+      "en": "Conversion rate between credits and USD micro-units.",
+      "zh": "积分与美元微单位之间的换算比例。"
+    },
+    "amount_credits": {
+      "en": "Amount in credits.",
+      "zh": "积分数。"
+    },
+    "amount_cents": {
+      "en": "Amount in cents.",
+      "zh": "金额（分）。"
+    },
+    "interrupt_payload": {
+      "en": "Details of the pending human-in-the-loop interrupt on a paused run.",
+      "zh": "暂停 Run 上待人工处理的中断详情。"
+    },
+    "interrupt_id": {
+      "en": "Identifier of a pending interrupt.",
+      "zh": "待处理中断的标识。"
+    },
+    "tool_call_id": {
+      "en": "Identifier of the tool call awaiting approval.",
+      "zh": "待审批工具调用的标识。"
+    },
+    "confirmed": {
+      "en": "Whether the pending tool call is approved.",
+      "zh": "待执行工具调用是否已获批准。"
+    },
+    "resume": {
+      "en": "Resume entries for human-in-the-loop approvals.",
+      "zh": "用于人工审批恢复的条目。"
+    },
+    "parent_run_id": {
+      "en": "Parent run from which this run was resumed.",
+      "zh": "本 Run 恢复自哪个父 Run。"
+    },
+    "resumed_by_run_id": {
+      "en": "Child run that resumed this run.",
+      "zh": "恢复本 Run 的子 Run。"
+    },
+    "auto_resume_on_crash": {
+      "en": "Automatically recover on worker crash.",
+      "zh": "Worker 崩溃时自动恢复。"
+    },
+    "timeout_seconds": {
+      "en": "Timeout in seconds.",
+      "zh": "超时时间（秒）。"
+    },
+    "ttl_seconds": {
+      "en": "Time-to-live in seconds.",
+      "zh": "存活时间（秒）。"
+    },
+    "url": {
+      "en": "Target URL.",
+      "zh": "目标 URL。"
+    },
+    "secret": {
+      "en": "HMAC signing secret. Stored encrypted and returned only once.",
+      "zh": "HMAC 签名密钥，加密存储且仅返回一次。"
+    },
+    "events": {
+      "en": "Subscribed event types.",
+      "zh": "订阅的事件类型。"
+    },
+    "prompt": {
+      "en": "Prompt text.",
+      "zh": "提示词文本。"
+    },
+    "model": {
+      "en": "Model identifier.",
+      "zh": "模型标识。"
+    },
+    "quality": {
+      "en": "Output quality preset.",
+      "zh": "输出质量档位。"
+    },
+    "resolution": {
+      "en": "Output resolution.",
+      "zh": "输出分辨率。"
+    },
+    "duration": {
+      "en": "Duration in seconds.",
+      "zh": "时长（秒）。"
+    },
+    "aspect_ratio": {
+      "en": "Output aspect ratio.",
+      "zh": "输出宽高比。"
+    },
+    "kind": {
+      "en": "Resource kind, for example tool kind or billing mode.",
+      "zh": "资源类型，例如工具类型或计费模式。"
+    },
+    "chunk_size": {
+      "en": "Maximum size of each text chunk in characters or tokens.",
+      "zh": "每个文本分块的最大长度（字符或 Token）。"
+    },
+    "chunk_overlap": {
+      "en": "Overlap between adjacent chunks.",
+      "zh": "相邻分块的重叠长度。"
+    },
+    "chunk_index": {
+      "en": "Zero-based index of the chunk within its document.",
+      "zh": "分块在文档内的序号（从 0 开始）。"
+    },
+    "chunk_count": {
+      "en": "Number of chunks produced for the document.",
+      "zh": "文档生成的分块数量。"
+    },
+    "source_type": {
+      "en": "Type label of the document source.",
+      "zh": "文档来源类型标签。"
+    },
+    "source_file_id": {
+      "en": "Uploaded file to use as the document source.",
+      "zh": "用作文档来源的已上传文件。"
+    },
+    "deduplicate": {
+      "en": "Skip identical content if already ingested.",
+      "zh": "内容已入库时跳过重复写入。"
+    },
+    "contextual_enrichment": {
+      "en": "Add generated context to chunks before embedding.",
+      "zh": "向量化前为分块添加上下文说明。"
+    },
+    "async_ingest": {
+      "en": "Process ingestion asynchronously in the background.",
+      "zh": "在后台异步入库。"
+    },
+    "reject_unsafe": {
+      "en": "Reject content that fails prompt-injection scanning.",
+      "zh": "拒绝未通过 Prompt 注入扫描的内容。"
+    },
+    "visibility": {
+      "en": "Visibility scope: `app` or `user_private`.",
+      "zh": "可见性范围：`app` 或 `user_private`。"
+    },
+    "cron_expression": {
+      "en": "5-field cron expression.",
+      "zh": "5 字段 Cron 表达式。"
+    },
+    "timezone": {
+      "en": "IANA timezone for schedules.",
+      "zh": "调度使用的 IANA 时区。"
+    },
+    "allowed_secret_keys": {
+      "en": "Secret keys allowed to be exposed to this routine.",
+      "zh": "允许在该定时任务中使用的密钥键。"
+    },
+    "next_run_at": {
+      "en": "Next scheduled execution time.",
+      "zh": "下次计划执行时间。"
+    },
+    "last_run_at": {
+      "en": "Last execution time.",
+      "zh": "最近执行时间。"
+    },
+    "credential_key": {
+      "en": "Key identifying the user's tool credential.",
+      "zh": "标识用户工具凭据的键。"
+    },
+    "auth_type": {
+      "en": "Credential authentication type, such as `oauth2` or `api_key`.",
+      "zh": "凭据认证类型，如 `oauth2` 或 `api_key`。"
+    },
+    "has_refresh_token": {
+      "en": "Whether a refresh token is stored for this credential.",
+      "zh": "该凭据是否已保存 Refresh Token。"
+    },
+    "client_id": {
+      "en": "OAuth client identifier.",
+      "zh": "OAuth 客户端标识。"
+    },
+    "idempotency_key": {
+      "en": "Idempotency key used to deduplicate repeated requests.",
+      "zh": "用于重复请求去重的幂等键。"
+    },
+    "deduplicated": {
+      "en": "True when the request matched an earlier idempotent request.",
+      "zh": "请求命中已有幂等记录时为 true。"
+    },
+    "total_tokens": {
+      "en": "Total tokens consumed.",
+      "zh": "消耗的 Token 总数。"
+    },
+    "prompt_tokens": {
+      "en": "Prompt (input) tokens consumed.",
+      "zh": "输入的 Prompt Token 数。"
+    },
+    "completion_tokens": {
+      "en": "Completion (output) tokens generated.",
+      "zh": "生成的输出 Token 数。"
+    },
+    "cost_usd_micros": {
+      "en": "Cost in USD micro-units.",
+      "zh": "费用（美元微单位）。"
+    },
+    "latency_ms": {
+      "en": "Latency in milliseconds.",
+      "zh": "延迟（毫秒）。"
+    },
+    "run_count": {
+      "en": "Number of runs included in the aggregate.",
+      "zh": "聚合统计包含的 Run 数量。"
+    },
+    "score": {
+      "en": "Relevance or evaluation score.",
+      "zh": "相关性或评估得分。"
+    },
+    "results": {
+      "en": "List of result items.",
+      "zh": "结果项列表。"
+    },
+    "data": {
+      "en": "Arbitrary data payload.",
+      "zh": "任意数据载荷。"
+    },
+    "ok": {
+      "en": "Whether the operation succeeded.",
+      "zh": "操作是否成功。"
+    },
+    "detail": {
+      "en": "Additional human-readable detail.",
+      "zh": "补充的可读详情。"
+    },
+    "type": {
+      "en": "Resource or event type.",
+      "zh": "资源或事件类型。"
+    },
+    "value": {
+      "en": "Value.",
+      "zh": "值。"
+    },
+    "token": {
+      "en": "Verification or reset token.",
+      "zh": "验证或重置令牌。"
+    },
+    "password": {
+      "en": "Account password.",
+      "zh": "账号密码。"
+    },
+    "new_password": {
+      "en": "New account password.",
+      "zh": "新账号密码。"
+    },
+    "reset_token": {
+      "en": "Password reset token.",
+      "zh": "密码重置令牌。"
+    },
+    "modality": {
+      "en": "Media modality: `image` or `video`.",
+      "zh": "媒体模态：`image` 或 `video`。"
+    },
+    "model_key": {
+      "en": "Media model key.",
+      "zh": "媒体模型键。"
+    },
+    "billing_mode": {
+      "en": "Billing mode for the model, for example per image or per resolution-second.",
+      "zh": "模型计费模式，例如按张或按分辨率×秒数。"
+    },
+    "credits_per_unit": {
+      "en": "Credits charged per billing unit.",
+      "zh": "每个计费单位收取的积分数。"
+    },
+    "scope": {
+      "en": "Scope of the resource or credential.",
+      "zh": "资源或凭据的作用域。"
+    },
+    "target": {
+      "en": "Target identifier to probe or configure.",
+      "zh": "要探测或配置的目标标识。"
+    },
+    "backend_type": {
+      "en": "Sandbox backend implementation type.",
+      "zh": "沙箱后端实现类型。"
+    },
+    "working_dir": {
+      "en": "Working directory inside the sandbox.",
+      "zh": "沙箱内的工作目录。"
+    },
+    "resource_limits": {
+      "en": "CPU, memory, and time limits applied to the sandbox.",
+      "zh": "沙箱的 CPU、内存与时间限制。"
+    },
+    "policy_snapshot": {
+      "en": "Security policy snapshot applied when the sandbox was created.",
+      "zh": "创建沙箱时应用的安全策略快照。"
+    },
+    "worker_id": {
+      "en": "Identifier of the worker executing the run.",
+      "zh": "执行该 Run 的 Worker 标识。"
+    },
+    "checkpoint_seq": {
+      "en": "Latest persisted checkpoint sequence for the run.",
+      "zh": "Run 最新持久化的检查点序号。"
+    },
+    "last_event_seq": {
+      "en": "Latest AG-UI event sequence emitted for the run.",
+      "zh": "Run 已发出的最新 AG-UI 事件序号。"
+    },
+    "started_at": {
+      "en": "Start time (ISO 8601).",
+      "zh": "开始时间（ISO 8601）。"
+    },
+    "finished_at": {
+      "en": "Finish time (ISO 8601).",
+      "zh": "结束时间（ISO 8601）。"
+    },
+    "last_active_at": {
+      "en": "Last activity time (ISO 8601).",
+      "zh": "最近活跃时间（ISO 8601）。"
+    },
+    "adk_session_id": {
+      "en": "ADK session identifier bound to the conversation.",
+      "zh": "绑定到会话的 ADK Session 标识。"
+    },
+    "active_adk_session_id": {
+      "en": "Currently active ADK session identifier.",
+      "zh": "当前活跃的 ADK Session 标识。"
+    },
+    "session_generation": {
+      "en": "Incremented each time the underlying ADK session is rotated.",
+      "zh": "底层 ADK Session 每轮换一次递增。"
+    },
+    "agent_slug": {
+      "en": "Slug of the Agent.",
+      "zh": "Agent 的 slug。"
+    },
+    "agent_name": {
+      "en": "Name of the Agent.",
+      "zh": "Agent 名称。"
+    },
+    "ticket": {
+      "en": "Short-lived single-use WebSocket ticket.",
+      "zh": "短期一次性 WebSocket 票据。"
+    },
+    "revoke_all": {
+      "en": "Also revoke all refresh tokens for the account.",
+      "zh": "同时吊销该账号的全部 Refresh Token。"
+    },
+    "delegated": {
+      "en": "True when an App API key is acting on behalf of an end user.",
+      "zh": "App API Key 代表终端用户执行时为 true。"
+    },
+    "headless": {
+      "en": "Run in headless isolation mode without client-supplied trusted keys.",
+      "zh": "以无头隔离模式运行，不采信客户端传入的受信任键。"
+    },
+    "queued_documents": {
+      "en": "Number of documents queued for asynchronous ingestion.",
+      "zh": "排队等待异步入库的文档数量。"
+    },
+    "embedding_provider": {
+      "en": "Embedding provider name.",
+      "zh": "向量化供应商名称。"
+    },
+    "embedding_model": {
+      "en": "Embedding model name.",
+      "zh": "向量化模型名称。"
+    },
+    "embedding_dim": {
+      "en": "Embedding vector dimension.",
+      "zh": "向量维度。"
+    },
+    "actor_user_id": {
+      "en": "Identifier of the user who initiated the action.",
+      "zh": "发起该操作的用户标识。"
+    },
+    "activityType": {
+      "en": "AG-UI activity message type (for example `a2ui-surface` or `PROGRESS`).",
+      "zh": "AG-UI 活动消息类型（如 `a2ui-surface` 或 `PROGRESS`）。"
+    },
+    "adapter_config": {
+      "en": "Provider-specific adapter configuration options.",
+      "zh": "特定供应商适配器的附加配置项。"
+    },
+    "adk_app_name": {
+      "en": "Namespaced ADK application identifier (`app_<app>_a_<agent>`).",
+      "zh": "带命名空间隔离的 ADK 应用标识（`app_<app>_a_<agent>`）。"
+    },
+    "adk_invocation_id": {
+      "en": "ADK invocation identifier used for rewind and crash recovery checkpoints.",
+      "zh": "用于会话回滚与崩溃恢复检查点的 ADK 调用标识。"
+    },
+    "adk_user_id": {
+      "en": "Namespaced ADK user identifier (`app_<app>_u_<user>`).",
+      "zh": "带命名空间隔离的 ADK 用户标识（`app_<app>_u_<user>`）。"
+    },
+    "agent_owner_app_id": {
+      "en": "Identifier of the App that owns the original Agent definition.",
+      "zh": "原始 Agent 定义所属的 App 标识。"
+    },
+    "allowed_tools_override": {
+      "en": "Optional tool allow-list overriding the Agent's default enabled tools for this binding.",
+      "zh": "可选工具白名单，用于在此绑定中覆盖 Agent 默认启用的工具。"
+    },
+    "allowed_values": {
+      "en": "Enumerated allowed values when the setting is constrained.",
+      "zh": "配置项受限时的可选枚举值列表。"
+    },
+    "answer": {
+      "en": "Synthesized answer text generated from the retrieved chunks, if requested.",
+      "zh": "启用综合回答时基于检索分块生成的答案文本。"
+    },
+    "apps_count": {
+      "en": "Number of non-deleted Apps owned by this platform user.",
+      "zh": "该平台用户拥有的未删除 App 数量。"
+    },
+    "args": {
+      "en": "Expected tool call arguments object.",
+      "zh": "期望的工具调用参数对象。"
+    },
+    "arguments": {
+      "en": "JSON-encoded arguments string for a tool function call.",
+      "zh": "工具函数调用的 JSON 字符串参数。"
+    },
+    "attempt_count": {
+      "en": "Number of delivery attempts made so far.",
+      "zh": "已执行的投递尝试次数。"
+    },
+    "balance_after_micros": {
+      "en": "Wallet balance immediately after this ledger entry (micro-units).",
+      "zh": "本条流水记账后的钱包余额（微单位）。"
+    },
+    "batch_size": {
+      "en": "Number of evaluation cases evaluated per optimizer batch.",
+      "zh": "优化器每批次评估的用例数量。"
+    },
+    "byok_allowed_models": {
+      "en": "Model allow-list configured on the App's BYOK credential for this provider.",
+      "zh": "App 在该供应商 BYOK 凭据上配置的模型白名单。"
+    },
+    "byok_configured": {
+      "en": "Whether the App has configured its own BYOK credential for this provider.",
+      "zh": "App 是否已为该供应商配置自有 BYOK 凭据。"
+    },
+    "cancel_url": {
+      "en": "URL to redirect the user to when checkout is cancelled.",
+      "zh": "用户取消结账时跳转的 URL。"
+    },
+    "canonical_uri": {
+      "en": "Canonical storage URI for the artifact.",
+      "zh": "Artifact 的规范存储 URI。"
+    },
+    "capabilities": {
+      "en": "Model capability flags and supported parameter constraints.",
+      "zh": "模型能力标记与支持的参数约束。"
+    },
+    "cases": {
+      "en": "Evaluation or optimization test cases.",
+      "zh": "评估或优化测试用例列表。"
+    },
+    "categories": {
+      "en": "Gateway setting category descriptors.",
+      "zh": "网关配置分类描述列表。"
+    },
+    "checkout_url": {
+      "en": "Hosted checkout URL to redirect the user to.",
+      "zh": "引导用户跳转的托管结账页面 URL。"
+    },
+    "citations": {
+      "en": "Source chunk citations supporting the synthesized answer.",
+      "zh": "支撑综合回答的来源分块引用列表。"
+    },
+    "closed_at": {
+      "en": "Timestamp when the sandbox was closed (ISO 8601).",
+      "zh": "沙箱关闭时间（ISO 8601）。"
+    },
+    "compaction_count": {
+      "en": "Total number of context compaction events recorded in this session.",
+      "zh": "该会话已记录的上下文压缩事件总数。"
+    },
+    "compactions": {
+      "en": "Chronological list of compaction summaries for this session.",
+      "zh": "该会话的上下文压缩摘要列表。"
+    },
+    "config_override": {
+      "en": "Optional configuration fields overriding the Agent's base config for this binding.",
+      "zh": "用于在此绑定中覆盖 Agent 基础配置的可选配置对象。"
+    },
+    "conversation_scenario": {
+      "en": "Optional multi-turn simulated user scenario for ADK evaluation.",
+      "zh": "用于 ADK 评估的可选多轮模拟用户场景。"
+    },
+    "count": {
+      "en": "Total number of returned items.",
+      "zh": "返回的条目总数。"
+    },
+    "create_if_missing": {
+      "en": "When `true`, auto-provision the end user if `external_sub` does not exist yet.",
+      "zh": "为 `true` 时，若 `external_sub` 不存在则自动创建终端用户。"
+    },
+    "credential_provider": {
+      "en": "BYOK credential provider key used to authenticate gateway requests.",
+      "zh": "用于认证网关请求的 BYOK 凭据供应商键。"
+    },
+    "criterion": {
+      "en": "Optional custom evaluation criterion specification.",
+      "zh": "可选的自定义评估标准定义。"
+    },
+    "ctx": {
+      "en": "Optional extra context object describing the validation failure.",
+      "zh": "描述校验失败详情的可选附加上下文对象。"
+    },
+    "current_period_end": {
+      "en": "End timestamp of the current billing period (ISO 8601).",
+      "zh": "当前计费周期结束时间（ISO 8601）。"
+    },
+    "current_period_start": {
+      "en": "Start timestamp of the current billing period (ISO 8601).",
+      "zh": "当前计费周期开始时间（ISO 8601）。"
+    },
+    "custom_metadata": {
+      "en": "Arbitrary JSON metadata attached to the artifact.",
+      "zh": "附加到 Artifact 的自定义 JSON 元数据。"
+    },
+    "default_credits_per_image": {
+      "en": "Default credit cost per image when auto-registering newly discovered models.",
+      "zh": "自动注册新发现模型时的默认每张图片积分单价。"
+    },
+    "default_model": {
+      "en": "Default model name used when an Agent omits one.",
+      "zh": "未显式指定时使用的默认模型名称。"
+    },
+    "default_provider": {
+      "en": "Default model provider used when an Agent omits one.",
+      "zh": "未显式指定时使用的默认模型供应商。"
+    },
+    "delivered_at": {
+      "en": "Timestamp when the webhook delivery succeeded (ISO 8601).",
+      "zh": "Webhook 投递成功时间（ISO 8601）。"
+    },
+    "details": {
+      "en": "Structured audit event details (secrets redacted).",
+      "zh": "结构化审计事件详情（敏感信息已脱敏）。"
+    },
+    "discovered_models": {
+      "en": "Model IDs discovered during the gateway probe.",
+      "zh": "网关探测过程中发现的模型 ID 列表。"
+    },
+    "document_id": {
+      "en": "Parent knowledge document identifier.",
+      "zh": "所属知识文档标识。"
+    },
+    "document_ids": {
+      "en": "Identifiers of documents included in the operation.",
+      "zh": "本次操作涉及的文档标识列表。"
+    },
+    "encryptedValue": {
+      "en": "Optional encrypted reasoning payload when supported and enabled by the provider.",
+      "zh": "供应商支持且启用时的可选加密推理载荷。"
+    },
+    "end_timestamp": {
+      "en": "Unix timestamp marking the end of the compacted event range.",
+      "zh": "被压缩事件范围结束的 Unix 时间戳。"
+    },
+    "entry_type": {
+      "en": "Ledger entry type (for example `topup`, `charge`, `refund`, or `adjustment`).",
+      "zh": "流水类型（如 `topup`、`charge`、`refund` 或 `adjustment`）。"
+    },
+    "env_key": {
+      "en": "Environment variable or key name associated with the sandbox.",
+      "zh": "与沙箱关联的环境配置键。"
+    },
+    "env_var": {
+      "en": "Corresponding server environment variable name.",
+      "zh": "对应的服务端环境变量名称。"
+    },
+    "error_type": {
+      "en": "Machine-readable error classification returned by the probe.",
+      "zh": "探测返回的机器可读错误分类。"
+    },
+    "eval_id": {
+      "en": "Unique identifier for the evaluation case.",
+      "zh": "评估用例唯一标识。"
+    },
+    "eval_set_id": {
+      "en": "Identifier grouping related evaluation cases.",
+      "zh": "对相关评估用例分组的集合标识。"
+    },
+    "event_count": {
+      "en": "Total number of ADK events stored in the active session.",
+      "zh": "当前活跃 ADK Session 已存储的事件总数。"
+    },
+    "event_type": {
+      "en": "Event type name (for example `run.completed` or `expense.submitted`).",
+      "zh": "事件类型名称（如 `run.completed` 或 `expense.submitted`）。"
+    },
+    "expected_response": {
+      "en": "Expected assistant response text for reference-based scoring.",
+      "zh": "用于参考比对评分的期望回复文本。"
+    },
+    "expected_tool_calls": {
+      "en": "Expected sequence of tool calls for trajectory scoring.",
+      "zh": "用于轨迹评分的期望工具调用序列。"
+    },
+    "external_sandbox_id": {
+      "en": "Upstream provider identifier of the running sandbox instance.",
+      "zh": "上游供应商侧的沙箱实例标识。"
+    },
+    "extra_rules": {
+      "en": "Additional tiered pricing rule parameters (JSON).",
+      "zh": "附加阶梯定价规则参数（JSON）。"
+    },
+    "file": {
+      "en": "Binary file payload uploaded via `multipart/form-data`.",
+      "zh": "通过 `multipart/form-data` 上传的二进制文件。"
+    },
+    "file_ids": {
+      "en": "Uploaded file IDs to attach as multimodal context.",
+      "zh": "作为多模态上下文附加的已上传文件 ID 列表。"
+    },
+    "first_frame_version": {
+      "en": "Optional version number of the `first_frame_artifact`.",
+      "zh": "`first_frame_artifact` 的可选版本号。"
+    },
+    "forwarded_props": {
+      "en": "Arbitrary properties forwarded to tools, A2UI negotiation, and the client UI.",
+      "zh": "透传给工具、A2UI 协商及客户端 UI 的任意属性。"
+    },
+    "function": {
+      "en": "Function call descriptor (`name` and JSON `arguments`).",
+      "zh": "函数调用描述符（含 `name` 与 JSON `arguments`）。"
+    },
+    "gateway_provider": {
+      "en": "Media gateway adapter provider (for example `openai_images` or `apimart`).",
+      "zh": "媒体网关适配器供应商（如 `openai_images` 或 `apimart`）。"
+    },
+    "generation": {
+      "en": "Monotonic ADK session generation counter within the conversation.",
+      "zh": "会话内单调递增的 ADK Session 代数计数器。"
+    },
+    "image": {
+      "en": "Container or sandbox image identifier.",
+      "zh": "容器或沙箱镜像标识。"
+    },
+    "imported_keys": {
+      "en": "Gateway setting keys imported from the environment.",
+      "zh": "从环境变量成功导入的网关配置键列表。"
+    },
+    "initial_events": {
+      "en": "Optional seed events loaded before running the evaluation case.",
+      "zh": "运行评估用例前预加载的可选初始事件列表。"
+    },
+    "initial_state": {
+      "en": "Optional initial session state dictionary for the evaluation case.",
+      "zh": "评估用例的可选初始会话状态字典。"
+    },
+    "input": {
+      "en": "Invalid input value that failed validation.",
+      "zh": "未通过校验的输入值。"
+    },
+    "interruptId": {
+      "en": "Identifier of the AG-UI interrupt being resumed.",
+      "zh": "要恢复的 AG-UI 中断标识。"
+    },
+    "is_app_client": {
+      "en": "True when authenticated as an App service identity holding `app:manage` or `*`.",
+      "zh": "以持有 `app:manage` 或 `*` 的 App 服务身份认证时为 true。"
+    },
+    "is_configured": {
+      "en": "Whether the setting currently has a non-empty value.",
+      "zh": "该配置项当前是否已设置非空值。"
+    },
+    "is_secret": {
+      "en": "Whether the setting value is stored encrypted and masked in responses.",
+      "zh": "该配置项是否加密存储并在响应中脱敏。"
+    },
+    "items": {
+      "en": "List of configuration items.",
+      "zh": "配置项列表。"
+    },
+    "jsonrpc": {
+      "en": "JSON-RPC protocol version (always `2.0`).",
+      "zh": "JSON-RPC 协议版本（固定为 `2.0`）。"
+    },
+    "kb_ids": {
+      "en": "Knowledge base IDs to search; pass `[\"*\"]` to search all accessible bases.",
+      "zh": "要检索的知识库 ID 列表；传 `[\"*\"]` 表示检索全部可访问知识库。"
+    },
+    "key": {
+      "en": "Unique setting or category key.",
+      "zh": "配置项或分类的唯一键名。"
+    },
+    "knowledge_base_id": {
+      "en": "Owning knowledge base identifier.",
+      "zh": "所属知识库标识。"
+    },
+    "label": {
+      "en": "Human-readable display label.",
+      "zh": "可读显示标签。"
+    },
+    "last_frame_artifact": {
+      "en": "Conversation artifact filename to use as the video's last frame.",
+      "zh": "用作视频尾帧的会话 Artifact 文件名。"
+    },
+    "last_frame_version": {
+      "en": "Optional version number of the `last_frame_artifact`.",
+      "zh": "`last_frame_artifact` 的可选版本号。"
+    },
+    "last_run_id": {
+      "en": "Identifier of the most recent Run triggered by this routine.",
+      "zh": "该定时任务最近一次触发的 Run 标识。"
+    },
+    "last_status": {
+      "en": "Status of the most recent routine execution.",
+      "zh": "最近一次定时任务执行的状态。"
+    },
+    "last_status_code": {
+      "en": "HTTP status code received on the most recent webhook delivery attempt.",
+      "zh": "最近一次 Webhook 投递尝试收到的 HTTP 状态码。"
+    },
+    "live_model_config": {
+      "en": "Optional Live BIDI model configuration for voice evaluation runs.",
+      "zh": "用于语音评估运行的可选 Live BIDI 模型配置。"
+    },
+    "loc": {
+      "en": "Path of fields locating the validation error.",
+      "zh": "定位校验错误的字段路径数组。"
+    },
+    "masked_value": {
+      "en": "Masked display value for a secret setting.",
+      "zh": "密钥类配置项的脱敏显示值。"
+    },
+    "max_attempts": {
+      "en": "Maximum number of webhook delivery attempts before marking failed.",
+      "zh": "标记为失败前的最大 Webhook 投递次数。"
+    },
+    "max_concurrent_candidates": {
+      "en": "Maximum optimizer candidates evaluated concurrently.",
+      "zh": "优化器允许并发评估的最大候选数。"
+    },
+    "max_value": {
+      "en": "Maximum allowed numeric value for this setting.",
+      "zh": "该配置项允许的最大数值。"
+    },
+    "memory_ids": {
+      "en": "Identifiers of existing memories to merge.",
+      "zh": "要合并的已有记忆标识列表。"
+    },
+    "merged_content": {
+      "en": "Optional consolidated content overriding automatic merge text.",
+      "zh": "可选的合并后正文，用于覆盖自动合并文本。"
+    },
+    "metadata_json": {
+      "en": "Optional JSON-encoded metadata string sent with the multipart upload.",
+      "zh": "随 `multipart` 上传附带的可选 JSON 字符串元数据。"
+    },
+    "method": {
+      "en": "A2A JSON-RPC method (`message/send`, `message/stream`, `tasks/get`, or `tasks/cancel`).",
+      "zh": "A2A JSON-RPC 方法（`message/send`、`message/stream`、`tasks/get` 或 `tasks/cancel`）。"
+    },
+    "metric_name": {
+      "en": "ADK evaluation metric name.",
+      "zh": "ADK 评估指标名称。"
+    },
+    "metrics": {
+      "en": "List of evaluation metrics to compute.",
+      "zh": "需要计算的评估指标列表。"
+    },
+    "mimeType": {
+      "en": "MIME type of the multimodal content part.",
+      "zh": "多模态内容分片的 MIME 类型。"
+    },
+    "min_value": {
+      "en": "Minimum allowed numeric value for this setting.",
+      "zh": "该配置项允许的最小数值。"
+    },
+    "mode": {
+      "en": "Checkout session mode (for example `stripe` or `dev`).",
+      "zh": "结账会话模式（如 `stripe` 或 `dev`）。"
+    },
+    "model_ids": {
+      "en": "Optional subset of discovered model IDs to register.",
+      "zh": "可选的待注册模型 ID 子集。"
+    },
+    "models": {
+      "en": "Models offered by this provider.",
+      "zh": "该供应商提供的模型列表。"
+    },
+    "msg": {
+      "en": "Human-readable validation error message.",
+      "zh": "可读的参数校验错误信息。"
+    },
+    "num_iterations": {
+      "en": "Number of optimization iterations to execute.",
+      "zh": "执行的优化迭代轮数。"
+    },
+    "num_runs": {
+      "en": "Number of repeated inference runs per evaluation case.",
+      "zh": "每条评估用例重复执行的推理次数。"
+    },
+    "optimizer_model": {
+      "en": "Model identifier used by the prompt optimizer.",
+      "zh": "提示词优化器使用的模型标识。"
+    },
+    "overwrite": {
+      "en": "When `true`, overwrite existing database gateway settings with environment values.",
+      "zh": "为 `true` 时使用环境变量值覆盖数据库中已有的网关配置。"
+    },
+    "owner_email": {
+      "en": "Email address of the platform developer who owns this App.",
+      "zh": "拥有该 App 的平台开发者邮箱。"
+    },
+    "parallelism": {
+      "en": "Maximum concurrent evaluation workers.",
+      "zh": "评估任务的最大并发度。"
+    },
+    "param_grid": {
+      "en": "Parameter search space for `GridSearchAgentOptimizer`.",
+      "zh": "`GridSearchAgentOptimizer` 的参数搜索空间。"
+    },
+    "parameters": {
+      "en": "JSON Schema describing the client tool's parameters.",
+      "zh": "描述客户端工具参数的 JSON Schema。"
+    },
+    "parameters_schema": {
+      "en": "JSON Schema describing configurable parameters accepted by the preset.",
+      "zh": "描述预设所接受可配置参数的 JSON Schema。"
+    },
+    "params": {
+      "en": "JSON-RPC method parameters object.",
+      "zh": "JSON-RPC 方法参数对象。"
+    },
+    "parentRunId": {
+      "en": "Optional client parent AG-UI run identifier.",
+      "zh": "可选的客户端父 AG-UI Run 标识。"
+    },
+    "plan": {
+      "en": "Subscribed billing plan details.",
+      "zh": "已订阅计费套餐的详情。"
+    },
+    "platform_configured": {
+      "en": "Whether the platform has configured default credentials for this provider.",
+      "zh": "平台是否已为该供应商配置默认凭据。"
+    },
+    "priority": {
+      "en": "Routing priority (lower values are tried first).",
+      "zh": "路由优先级（数值越小越先尝试）。"
+    },
+    "probe_url": {
+      "en": "Exact upstream endpoint URL used for the connectivity probe.",
+      "zh": "执行连通性探测的上游接口 URL。"
+    },
+    "protocolVersion": {
+      "en": "AG-UI protocol version declared by the client.",
+      "zh": "客户端声明的 AG-UI 协议版本。"
+    },
+    "providers": {
+      "en": "Available model providers and their capabilities.",
+      "zh": "可用模型供应商及其能力列表。"
+    },
+    "published_by_user_id": {
+      "en": "Identifier of the user who published this Agent version.",
+      "zh": "发布该 Agent 版本的用户标识。"
+    },
+    "purpose": {
+      "en": "Upload purpose label (for example `attachment` or `knowledge`).",
+      "zh": "上传用途标签（如 `attachment` 或 `knowledge`）。"
+    },
+    "recovery_count": {
+      "en": "Number of times this sandbox was automatically recovered.",
+      "zh": "该沙箱被自动恢复的次数。"
+    },
+    "reference_id": {
+      "en": "Optional external business reference ID for reconciliation.",
+      "zh": "用于对账的可选外部业务关联 ID。"
+    },
+    "reference_type": {
+      "en": "Type of the entity referenced by this ledger entry.",
+      "zh": "本条流水所关联业务实体的类型。"
+    },
+    "register_missing": {
+      "en": "When `true`, create catalog entries for newly discovered models automatically.",
+      "zh": "为 `true` 时自动为新发现的模型创建目录项。"
+    },
+    "reindex": {
+      "en": "Whether to re-chunk and re-embed the document after updating.",
+      "zh": "更新后是否重新分块并向量化文档。"
+    },
+    "required": {
+      "en": "Whether this setting must be configured for the gateway to operate.",
+      "zh": "网关正常运行是否必须配置该项。"
+    },
+    "resource_id": {
+      "en": "Identifier of the affected resource.",
+      "zh": "受影响资源的标识。"
+    },
+    "resource_type": {
+      "en": "Type of the affected resource.",
+      "zh": "受影响资源的类型。"
+    },
+    "rewind_before_invocation_id": {
+      "en": "ADK invocation ID before which session state and artifacts are restored.",
+      "zh": "会话状态与 Artifact 将恢复到该 ADK 调用标识之前。"
+    },
+    "rubrics": {
+      "en": "Optional rubric items for LLM-as-judge evaluation.",
+      "zh": "用于 LLM 评分器的可选评分细则列表。"
+    },
+    "scheduler": {
+      "en": "Optimization scheduling strategy.",
+      "zh": "优化任务调度策略。"
+    },
+    "secret_count": {
+      "en": "Number of configured secret values (for multi-secret settings).",
+      "zh": "已配置的密钥数量（用于多密钥配置项）。"
+    },
+    "seed": {
+      "en": "Optional random seed for reproducible optimization.",
+      "zh": "用于可复现优化的可选随机种子。"
+    },
+    "service_display_name": {
+      "en": "Display name for the App's default service user.",
+      "zh": "App 默认服务用户的显示名称。"
+    },
+    "service_email": {
+      "en": "Optional email for the App's default service user.",
+      "zh": "App 默认服务用户的可选邮箱。"
+    },
+    "service_external_sub": {
+      "en": "External identifier for the App's default service user (default `app-service`).",
+      "zh": "App 默认服务用户的外部标识（默认 `app-service`）。"
+    },
+    "session_id": {
+      "en": "Checkout session identifier.",
+      "zh": "结账会话标识。"
+    },
+    "settings": {
+      "en": "App-level settings object (for example OIDC, media policy, or Live quota overrides).",
+      "zh": "App 级设置对象（如 OIDC、媒体策略或 Live 配额覆盖）。"
+    },
+    "sha256": {
+      "en": "Hex-encoded SHA-256 checksum of the stored file content.",
+      "zh": "已存储文件内容的十六进制 SHA-256 校验和。"
+    },
+    "signing_secret": {
+      "en": "HMAC-SHA256 webhook signing secret, returned only once upon creation.",
+      "zh": "Webhook 的 HMAC-SHA256 签名密钥，仅创建时返回一次。"
+    },
+    "skipped_keys": {
+      "en": "Gateway setting keys skipped during environment import.",
+      "zh": "环境变量导入过程中跳过的网关配置键列表。"
+    },
+    "sort_order": {
+      "en": "Ascending display sort order in model catalogs.",
+      "zh": "模型目录中的升序展示权重。"
+    },
+    "start_timestamp": {
+      "en": "Unix timestamp marking the start of the compacted event range.",
+      "zh": "被压缩事件范围开始的 Unix 时间戳。"
+    },
+    "status_code": {
+      "en": "HTTP status code returned by the probed upstream endpoint.",
+      "zh": "被探测上游端点返回的 HTTP 状态码。"
+    },
+    "stripe_checkout_enabled": {
+      "en": "Whether live Stripe Checkout is configured on the server.",
+      "zh": "服务端是否已启用真实 Stripe Checkout。"
+    },
+    "subagentRunId": {
+      "en": "Identifier of the child subagent run that emitted this message.",
+      "zh": "发出该消息的子 Agent Run 标识。"
+    },
+    "success_url": {
+      "en": "URL to redirect the user to after completing checkout.",
+      "zh": "用户完成结账后跳转的 URL。"
+    },
+    "supports_byok": {
+      "en": "Whether this provider supports App-supplied BYOK credentials.",
+      "zh": "该供应商是否支持 App 自带 BYOK 凭据。"
+    },
+    "supports_live_bidi": {
+      "en": "Whether this provider supports Live BIDI real-time audio streaming.",
+      "zh": "该供应商是否支持 Live BIDI 实时双工语音流。"
+    },
+    "sync_global_media_bindings": {
+      "en": "When `true`, synchronize updated platform gateway keys into global media bindings.",
+      "zh": "为 `true` 时将更新后的平台网关密钥同步到全局媒体绑定。"
+    },
+    "synced_media_bindings": {
+      "en": "Number of global media bindings updated during gateway reload.",
+      "zh": "网关重载期间更新的全局媒体绑定数量。"
+    },
+    "synthesize_answer": {
+      "en": "When `true`, synthesize a cited answer from the retrieved chunks.",
+      "zh": "为 `true` 时基于检索分块生成带引用的综合回答。"
+    },
+    "synthesized": {
+      "en": "True when the response contains an LLM-synthesized answer.",
+      "zh": "响应中包含 LLM 生成的综合回答时为 true。"
+    },
+    "text": {
+      "en": "Plain text content of the message part.",
+      "zh": "消息分片的纯文本内容。"
+    },
+    "threshold": {
+      "en": "Minimum score required for the metric to pass.",
+      "zh": "指标判定通过所需的最低分值。"
+    },
+    "timestamp": {
+      "en": "Event timestamp (Unix seconds).",
+      "zh": "事件时间戳（Unix 秒）。"
+    },
+    "token_estimate": {
+      "en": "Estimated token count of the chunk text.",
+      "zh": "分块文本的估算 Token 数。"
+    },
+    "toolCallId": {
+      "en": "Identifier of the tool call that produced this tool result message.",
+      "zh": "产生该工具结果消息的工具调用标识。"
+    },
+    "toolCalls": {
+      "en": "Tool calls requested by the assistant in this message.",
+      "zh": "助手在该消息中发起的工具调用列表。"
+    },
+    "tool_trajectory_threshold": {
+      "en": "Minimum tool-trajectory match threshold for evaluation.",
+      "zh": "评估所需的最低工具轨迹匹配阈值。"
+    },
+    "total_billed_runs": {
+      "en": "Total number of billed runs included in the usage summary.",
+      "zh": "用量汇总中包含的计费 Run 总数。"
+    },
+    "upstream_cost_spec": {
+      "en": "Optional upstream cost metadata used for margin tracking.",
+      "zh": "用于成本核算的可选上游计价元数据。"
+    },
+    "upstream_model_name": {
+      "en": "Exact model identifier sent to the upstream media gateway.",
+      "zh": "发送给上游媒体网关的实际模型标识。"
+    },
+    "user": {
+      "en": "Authenticated platform developer profile.",
+      "zh": "当前登录的平台开发者资料。"
+    },
+    "user_query": {
+      "en": "Simulated user prompt for the evaluation case.",
+      "zh": "评估用例中的模拟用户提问。"
+    },
+    "user_simulator_config": {
+      "en": "Optional ADK user simulator configuration for multi-turn evaluation.",
+      "zh": "用于多轮评估的可选 ADK 用户模拟器配置。"
+    },
+    "value_type": {
+      "en": "Expected value type (`string`, `int`, `float`, `bool`, or `list`).",
+      "zh": "配置项期望的值类型（`string`、`int`、`float`、`bool` 或 `list`）。"
+    },
+    "values": {
+      "en": "Mapping of gateway setting keys to their new values.",
+      "zh": "网关配置键到新值的映射对象。"
+    },
+    "verified_payment_required": {
+      "en": "Whether direct wallet top-ups/plan switches require verified Stripe payments.",
+      "zh": "直接充值或切换套餐是否要求已验证的 Stripe 支付。"
+    },
+    "webhook_id": {
+      "en": "Identifier of the target webhook endpoint.",
+      "zh": "目标 Webhook 端点标识。"
+    },
+    "weight": {
+      "en": "Relative load-balancing weight among bindings of equal priority.",
+      "zh": "同优先级绑定之间的相对负载均衡权重。"
+    }
   }
 }

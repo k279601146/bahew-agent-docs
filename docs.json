@@ -36,12 +36,21 @@
                 ]
               },
               {
+                "group": "SDKs & Integration",
+                "pages": [
+                  "guides/sdks",
+                  "guides/sdk-typescript",
+                  "guides/sdk-android",
+                  "guides/sdk-python"
+                ]
+              },
+              {
                 "group": "Guides",
                 "pages": [
                   "guides/memory-knowledge",
                   "guides/tools-and-sandboxes",
                   "guides/media-billing",
-                  "guides/sdks"
+                  "guides/realtime-and-a2ui"
                 ]
               }
             ]
@@ -82,12 +91,21 @@
                 ]
               },
               {
+                "group": "SDK 快速接入",
+                "pages": [
+                  "zh/guides/sdks",
+                  "zh/guides/sdk-typescript",
+                  "zh/guides/sdk-android",
+                  "zh/guides/sdk-python"
+                ]
+              },
+              {
                 "group": "使用指南",
                 "pages": [
                   "zh/guides/memory-knowledge",
                   "zh/guides/tools-and-sandboxes",
                   "zh/guides/media-billing",
-                  "zh/guides/sdks"
+                  "zh/guides/realtime-and-a2ui"
                 ]
               }
             ]
