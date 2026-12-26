@@ -14,15 +14,54 @@ description: "在原生 Kotlin、Jetpack Compose 与 ViewModel 应用中接入 :
 
 ## Gradle 引入
 
+### 方式一：托管 Maven 仓库（推荐）
+
+直接指向 `agent.bahew.com` 托管的 Maven 仓库，Gradle 会自动拉取 `:saas-agent-android`、`:saas-agent-core`、源码包及全部传递依赖：
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven {
+            url = uri("https://agent.bahew.com/downloads/sdk/android/maven")
+        }
+    }
+}
+
+// app/build.gradle.kts
+dependencies {
+    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+    // 若仅使用纯 Kotlin/JVM 核心层：
+    // implementation("com.saasagent.sdk:saas-agent-core:0.1.0")
+}
+```
+
+### 方式二：下载离线 SDK 包
+
+可从 `agent.bahew.com` 直接下载正式版 `0.1.0`（Apache-2.0）产物：
+
+| 文件 | 下载链接 |
+| --- | --- |
+| 完整离线 ZIP 包（含本地 Maven 仓库、AAR/JAR、源码与文档） | [saas-agent-android-sdk-0.1.0.zip](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip) |
+| 仅 Android AAR 包 | [saas-agent-android-0.1.0.aar](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-0.1.0.aar) |
+| 仅 Core JVM JAR 包 | [saas-agent-core-0.1.0.jar](https://agent.bahew.com/downloads/sdk/android/saas-agent-core-0.1.0.jar) |
+| SHA-256 校验文件 | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt) |
+
 <CodeGroup>
-  ```kotlin Composite Build（推荐联调）
+  ```kotlin 本地 Maven 目录（推荐离线构建）
+  // 解压 saas-agent-android-sdk-0.1.0.zip 到工程根目录后：
   // settings.gradle.kts
-  includeBuild("../path/to/saasagent/sdk/android") {
-      dependencySubstitution {
-          substitute(module("com.saasagent.sdk:saas-agent-core"))
-              .using(project(":saas-agent-core"))
-          substitute(module("com.saasagent.sdk:saas-agent-android"))
-              .using(project(":saas-agent-android"))
+  dependencyResolutionManagement {
+      repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+      repositories {
+          google()
+          mavenCentral()
+          maven {
+              url = uri("${rootDir}/saas-agent-android-sdk-0.1.0/maven-repo")
+          }
       }
   }
 
@@ -32,13 +71,26 @@ description: "在原生 Kotlin、Jetpack Compose 与 ViewModel 应用中接入 :
   }
   ```
 
-  ```powershell 打包本地 AAR / JAR
-  cd sdk/android
-  .\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease --no-daemon
+  ```kotlin 直接放入 app/libs/
+  // 若将 saas-agent-android-0.1.0.aar 与 saas-agent-core-0.1.0.jar 放入 app/libs/，
+  // 需显式补齐传递依赖：
+  dependencies {
+      implementation(files("libs/saas-agent-core-0.1.0.jar"))
+      implementation(files("libs/saas-agent-android-0.1.0.aar"))
+      implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+      implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
+      implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
+      implementation("com.squareup.okhttp3:okhttp:4.12.0")
+      implementation("androidx.core:core-ktx:1.15.0")
+      implementation("androidx.annotation:annotation:1.8.1")
+  }
+  ```
 
-  # 产物位置：
-  # saas-agent-core/build/libs/saas-agent-core-0.1.0.jar
-  # saas-agent-android/build/outputs/aar/saas-agent-android-release.aar
+  ```bash 下载并校验 SHA-256
+  curl -LO https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip
+  curl -LO https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt
+  grep saas-agent-android-sdk-0.1.0.zip SHA256SUMS.txt | sha256sum -c -
+  unzip saas-agent-android-sdk-0.1.0.zip
   ```
 </CodeGroup>
 

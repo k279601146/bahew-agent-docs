@@ -3,7 +3,7 @@ title: "Python SDK"
 description: "异步 Python 3.11+ 客户端（saas-agent-sdk），适用于后端自动化、知识库入库、计费分析与 Webhook 验签。"
 ---
 
-`saas-agent-sdk` 是带类型标注的异步 Python 客户端，仅要求 **Python 3.11+** 与 `httpx>=0.27.0`，适合服务端自动化、CI / 管理脚本、评估流水线、知识库入库、计费查询与 Webhook 签名校验。
+`saas-agent-sdk`（`0.2.0`，Apache-2.0）是带类型标注的异步 Python 客户端，要求 **Python 3.11+**、`httpx>=0.27.0` 与 `websockets>=13.0`，适合服务端自动化、CI / 管理脚本、评估流水线、知识库入库、计费查询、Live 实时语音与 Webhook 签名校验。
 
 <Note>
   首次接入请先阅读 [SDK 总览与完整接入流程](/zh/guides/sdks)，了解双端凭据边界。
@@ -11,20 +11,19 @@ description: "异步 Python 3.11+ 客户端（saas-agent-sdk），适用于后�
 
 ## 安装
 
-直接从服务端仓库的 `sdk/python` 目录安装：
+直接从公共 PyPI 仓库安装 `saas-agent-sdk`：
 
 <CodeGroup>
-  ```bash pip（可编辑安装）
-  pip install -e ./sdk/python
+  ```bash pip
+  pip install saas-agent-sdk
   ```
 
   ```bash uv
-  uv add --editable ./sdk/python
+  uv add saas-agent-sdk
   ```
 
-  ```bash 构建 Wheel 包
-  cd sdk/python
-  python -m build
+  ```bash 查看可用版本
+  pip index versions saas-agent-sdk
   ```
 </CodeGroup>
 

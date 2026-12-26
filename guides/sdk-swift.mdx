@@ -1,0 +1,138 @@
+---
+title: "iOS / macOS (Swift) SDK"
+description: "Download and integrate SaasAgentSDK (iOS 15+ / macOS 12+, Swift 5.9+) with Keychain auth, resilient Runs, A2UI surfaces, and Live BIDI voice."
+---
+
+`SaasAgentSDK` (`0.1.0`, Apache-2.0) is a zero-third-party-dependency Swift Package Manager SDK for **iOS 15+**, **macOS 12+**, and **Linux** (core module). It exposes three library products:
+
+- `SaasAgentCore` — cross-platform REST client, single-flight token rotation, AG-UI 1.0 parser and reducer, RFC 6902 JSON Patch, A2UI v1.0 / v0.9 engine, resilient decoupled Run controller, WebSocket ticket auth, 8-byte binary PCM16 codec, Live BIDI voice controller, and pure-Swift HMAC-SHA256 webhook verifier.
+- `SaasAgentApple` — native Apple adapters: `KeychainTokenStore`, atomic `FileRunCheckpointStore`, `AppleNetworkMonitor` (`NWPathMonitor`), `AppleAttachmentProcessor`, `AppleLiveAudioEngine` (`AVAudioEngine`), and `SaasAgentApple.create(...)`.
+- `SaasAgentSDK` — umbrella product bundling both `SaasAgentCore` and `SaasAgentApple`.
+
+<Note>
+  New to Bahew Agent? Read the [SDK overview & integration flow](/guides/sdks) first to set up your App API key and backend `POST /v1/apps/users/exchange-token` endpoint.
+</Note>
+
+## Download and install
+
+### Requirements
+
+- Swift 5.9+ (Xcode 15+ recommended).
+- iOS 15.0+ or macOS 12.0+ (`SaasAgentCore` also supports Linux).
+- Zero third-party dependencies.
+
+### Download the Swift Package archive
+
+| Artifact | Download URL |
+| --- | --- |
+| Swift Package ZIP (`SaasAgentSDK-0.1.0`) | [saas-agent-swift-sdk-0.1.0.zip](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip) |
+| SHA-256 checksums | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt) |
+
+```bash
+curl -LO https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip
+curl -LO https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt
+unzip saas-agent-swift-sdk-0.1.0.zip
+```
+
+### Add to Xcode or `Package.swift`
+
+<CodeGroup>
+  ```text Xcode
+  1. Unzip saas-agent-swift-sdk-0.1.0.zip to a stable folder in your workspace.
+  2. In Xcode, click File → Add Package Dependencies… → Add Local….
+  3. Select the extracted SaasAgentSDK-0.1.0 directory.
+  4. Add SaasAgentCore and SaasAgentApple (or SaasAgentSDK) to your app target.
+  ```
+
+  ```swift Package.swift
+  dependencies: [
+      .package(path: "./SaasAgentSDK-0.1.0"),
+  ],
+  targets: [
+      .target(
+          name: "MyApp",
+          dependencies: [
+              .product(name: "SaasAgentCore", package: "SaasAgentSDK"),
+              .product(name: "SaasAgentApple", package: "SaasAgentSDK"),
+          ]
+      ),
+  ]
+  ```
+</CodeGroup>
+
+## Authenticate and initialize
+
+<Warning>
+  Never embed an `sk-app-*` App API key in an iOS or macOS binary. Exchange your user's identity on your own backend (`POST /v1/apps/users/exchange-token`) and store the returned short-lived JWT and refresh token in `KeychainTokenStore`.
+</Warning>
+
+```swift
+import SaasAgentCore
+import SaasAgentApple
+
+let sdk = SaasAgentApple.create(baseUrl: "https://agent.bahew.com")
+
+await sdk.client.setTokenSession(TokenSession(
+    accessToken: accessTokenFromYourBackend,
+    refreshToken: refreshTokenFromYourBackend,
+    expiresIn: 3600
+))
+```
+
+Concurrent `401` responses are serialized behind `AuthCoordinator`'s single-flight lock so `POST /v1/auth/refresh` never triggers reuse revocation. Call `try await sdk.client.auth.logout()` when signing out to revoke the refresh token and clear Keychain storage.
+
+## Decoupled chat and A2UI streaming
+
+```swift
+let conv = try await sdk.client.conversations.create(agentId: agentId, title: "Assistant")
+let frames = sdk.client.runs.sendMessageAndStream(
+    conversationId: conv.id,
+    message: "Summarize my week",
+    forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+    autoResumeOnCrash: true
+)
+
+for try await uiState in sdk.client.runs.observeUiState(frames) {
+    print("Phase:", uiState.phase, "Text:", uiState.messages.last?.text ?? "")
+    for surface in uiState.parsedA2uiSurfaces {
+        print("Surface:", surface.surfaceId, "Root:", surface.rootId)
+    }
+}
+```
+
+## Real-time voice (Live BIDI)
+
+Add `NSMicrophoneUsageDescription` to your app's `Info.plist`, then open a live session:
+
+```swift
+let live = sdk.openLiveVoiceSession(conversationId: conv.id)
+let unsub = live.subscribe { state in
+    print("Voice phase:", state.phase, "Captions:", state.captions.count)
+}
+try await live.start()
+```
+
+`AppleLiveAudioEngine` enables hardware echo cancellation (`AVAudioSession.Mode.voiceChat`) on iOS, streams 16 kHz PCM16 over binary WebSocket frames, flushes playback immediately on barge-in, and handles `adk_live_session_resumption`.
+
+## Namespaced resource APIs
+
+- `client.auth`: `refresh`, `logout`, `createWsTicket`
+- `client.users`: `getMyProfile`, `updateMyProfile`, `issueMyToken`, `getMyUsageSummary`, `listMyUsageRecords`, `getMyCredits`, `getMyCreditLedger`
+- `client.apps`: `getMyApp`, `listBoundAgents`, `listModels`, `getAgentCapabilities`, `listA2uiCatalogs`, `getA2uiCatalog`, `triggerAgent`
+- `client.conversations`: `create`, `list`, `get`, `update`, `delete`, `getMessages`, `getState`, `rotateSession`, `rewind`, `listAdkSessions`, `saveArtifact`, `listArtifacts`, `listArtifactVersions`, `getArtifact`, `deleteArtifact`
+- `client.runs`: `create`, `list`, `get`, `getEventsHistory`, `getSteps`, `cancel`, `resume`, `streamEventsRaw`, `sendMessageAndStream`, `streamWithReconnect`, `followRunChain`, `resumeAndStream`, `observeUiState`, `reconcilePending`
+- `client.files`: `upload`, `list`, `getMetadata`, `downloadBytes`, `delete`
+- `client.media`: `listModels`, `generateImages`, `generateVideo`, `getTask`, `cancelTask`
+- `client.memories`: `upsert`, `list`, `search`, `merge`, `update`, `delete`, `getProfile`, `updateProfile`, `runDreamReview`
+- `client.knowledge`: `list`, `get`, `listDocuments`, `getDocument`, `listDocumentChunks`, `search`, `searchMulti`
+- `client.routines`: `create`, `list`, `get`, `update`, `delete`, `triggerNow`
+- `client.sandboxes`: `list`, `get`, `renew`, `delete`, `listAuditLogs`
+- `client.userCredentials`: `list`, `upsert`, `delete`
+
+## Go-live checklist
+
+- Confirm your IPA / app bundle contains zero `sk-app-*` or `X-Platform-Admin-Key` strings.
+- Add `NSMicrophoneUsageDescription` to `Info.plist` if Live voice is enabled.
+- Call `reconcilePending` when the app returns to the foreground to resume active runs.
+- Release live voice sessions cleanly when navigating away or signing out.

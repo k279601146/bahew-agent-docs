@@ -1,21 +1,33 @@
 ---
 title: "SDK overview & integration flow"
-description: "Complete end-to-end onboarding workflow for integrating Web, Android, and Python clients with Bahew Agent."
+description: "Complete end-to-end onboarding workflow and download links for TypeScript, Android, iOS/Swift, and Python SDKs."
 ---
 
 Every endpoint in Bahew Agent works over standard HTTP, SSE, and WebSocket, but the official SDKs handle the production-hard parts for you: single-flight refresh-token rotation, idempotent run creation, `after_seq` reconnection and replay, process-death checkpoint recovery, AG-UI 1.0 event reduction, A2UI surface parsing, and binary PCM Live voice.
 
-<CardGroup cols={3}>
+<CardGroup cols={2}>
   <Card title="TypeScript / Web SDK" icon="js" href="/guides/sdk-typescript">
-    `@saas-agent/sdk` for React, Vue, Next.js, Electron, and Node.js 20+.
+    `@saas-agent/sdk` (`0.1.0`, Apache-2.0) for React, Vue, Next.js, Electron, and Node.js 20+.
   </Card>
   <Card title="Android (Kotlin) SDK" icon="mobile" href="/guides/sdk-android">
-    `:saas-agent-core` and `:saas-agent-android` for Kotlin, Compose, and ViewModel.
+    `:saas-agent-core` and `:saas-agent-android` (`0.1.0`, Apache-2.0) for Kotlin, Compose, and ViewModel.
+  </Card>
+  <Card title="iOS / macOS (Swift) SDK" icon="apple" href="/guides/sdk-swift">
+    `SaasAgentSDK` (`0.1.0`, Apache-2.0) for SwiftUI, UIKit, iOS 15+, and macOS 12+.
   </Card>
   <Card title="Python SDK" icon="python" href="/guides/sdk-python">
-    `saas-agent-sdk` async client for backends, routines, evals, and webhooks.
+    `saas-agent-sdk` (`0.2.0`, Apache-2.0) async client for backends, routines, evals, and webhooks.
   </Card>
 </CardGroup>
+
+## SDK installation & downloads
+
+| Platform | Version | License | Install or download |
+| --- | --- | --- | --- |
+| TypeScript / Web | `0.1.0` | Apache-2.0 | `npm install @saas-agent/sdk` |
+| Python | `0.2.0` | Apache-2.0 | `pip install saas-agent-sdk` or `uv add saas-agent-sdk` |
+| Android (Kotlin) | `0.1.0` | Apache-2.0 | Maven repo: `https://agent.bahew.com/downloads/sdk/android/maven` or [download offline ZIP](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip) ([SHA-256](https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt)) |
+| iOS / macOS (Swift) | `0.1.0` | Apache-2.0 | [Download Swift Package ZIP](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip) ([SHA-256](https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt)) |
 
 ## Integration architecture
 
@@ -126,6 +138,7 @@ Every endpoint in Bahew Agent works over standard HTTP, SSE, and WebSocket, but 
 
     - [TypeScript / Web SDK](/guides/sdk-typescript#installation-and-setup) — `SaasAgentBrowser.create({ baseUrl: "https://agent.bahew.com" })`
     - [Android (Kotlin) SDK](/guides/sdk-android#gradle-setup) — `SaasAgentAndroid.create(context = this, baseUrl = "https://agent.bahew.com")`
+    - [iOS / macOS (Swift) SDK](/guides/sdk-swift#download-and-install) — `SaasAgentApple.create(baseUrl: "https://agent.bahew.com")`
     - [Python SDK](/guides/sdk-python#installation) — `SaasAgentAsyncClient("https://agent.bahew.com", token=api_key)`
   </Step>
 
@@ -158,19 +171,20 @@ Every endpoint in Bahew Agent works over standard HTTP, SSE, and WebSocket, but 
 
 ## SDK capability matrix
 
-| Capability | TypeScript / Web (`@saas-agent/sdk`) | Android / Kotlin (`:saas-agent-android`) | Python (`saas-agent-sdk`) |
-| --- | --- | --- | --- |
-| Runtime | Browser, Electron, Node.js 20+, Deno, Bun | Android API 26+, Java 17, Kotlin 2.0+ | Python 3.11+ (`httpx`) |
-| Runtime dependencies | Zero | OkHttp, Coroutines, `kotlinx.serialization` | `httpx` |
-| Single-flight token refresh | Yes (`AuthCoordinator`) | Yes (`AuthCoordinator` + `Mutex`) | Manual / `set_token()` |
-| Token storage | `sessionStorage` (default) / `localStorage` | `AndroidKeystoreTokenStore` (AES-256-GCM) | In-memory (backend use) |
-| Resilient Run checkpoints | `localStorage` (`BrowserStorageRunCheckpointStore`) | SQLite (`AndroidSQLiteRunCheckpointStore`) | `after_seq` SSE streaming |
-| AG-UI 1.0 reducer (`RunUiState`) | Yes (33ms coalescing) | Yes (33ms coalescing) | Raw `{id, data}` SSE frames |
-| A2UI v1.0 / v0.9 engine | Yes (`A2uiSurfaceEngine`) | Yes (`A2uiSurfaceEngine`) | — |
-| Live BIDI binary PCM voice | Yes (`BrowserLiveAudioEngine`) | Yes (`AndroidLiveAudioEngine`) | — |
-| Attachment resize & pre-flight | Yes (`BrowserAttachmentProcessor`) | Yes (`AndroidAttachmentProcessor`) | `upload_file()` |
-| Webhook HMAC verification | Yes (`verifyWebhookSignature`, Web Crypto) | — | Yes (`verify_webhook_signature`) |
-| Platform / Billing / Dashboard APIs | Partial legacy helpers | Runtime only | Full (`create_app`, `subscribe_plan`, `get_dashboard_overview`, etc.) |
+| Capability | TypeScript / Web (`@saas-agent/sdk`) | Android / Kotlin (`:saas-agent-android`) | iOS / macOS (`SaasAgentSDK`) | Python (`saas-agent-sdk`) |
+| --- | --- | --- | --- | --- |
+| Distribution | Public npm (`0.1.0`) | Hosted Maven / ZIP (`0.1.0`) | Swift Package ZIP (`0.1.0`) | Public PyPI (`0.2.0`) |
+| Runtime | Browser, Electron, Node.js 20+, Deno, Bun | Android API 26+, Java 17, Kotlin 2.0+ | iOS 15+, macOS 12+, Swift 5.9+ | Python 3.11+ |
+| Runtime dependencies | Zero | OkHttp, Coroutines, `kotlinx.serialization` | Zero | `httpx`, `websockets` |
+| Single-flight token refresh | Yes (`AuthCoordinator`) | Yes (`AuthCoordinator` + `Mutex`) | Yes (`AuthCoordinator`) | Yes (`AuthCoordinator`) |
+| Token storage | `sessionStorage` (default) / `localStorage` | `AndroidKeystoreTokenStore` (AES-256-GCM) | `KeychainTokenStore` | In-memory (customizable `TokenStore`) |
+| Resilient Run checkpoints | `localStorage` (`BrowserStorageRunCheckpointStore`) | SQLite (`AndroidSQLiteRunCheckpointStore`) | Atomic file (`FileRunCheckpointStore`) | SQLite (`SQLiteRunCheckpointStore`) |
+| AG-UI 1.0 reducer (`RunUiState`) | Yes (33ms coalescing) | Yes (33ms coalescing) | Yes (`AguiEventReducer`) | Yes (`AguiEventReducer`) |
+| A2UI v1.0 / v0.9 engine | Yes (`A2uiSurfaceEngine`) | Yes (`A2uiSurfaceEngine`) | Yes (`A2uiSurfaceEngine`) | Yes (`A2uiSurfaceEngine`) |
+| Live BIDI binary PCM voice | Yes (`BrowserLiveAudioEngine`) | Yes (`AndroidLiveAudioEngine`) | Yes (`AppleLiveAudioEngine`) | Yes (`LiveVoiceSessionController`) |
+| Attachment resize & pre-flight | Yes (`BrowserAttachmentProcessor`) | Yes (`AndroidAttachmentProcessor`) | Yes (`AppleAttachmentProcessor`) | `upload_file()` |
+| Webhook HMAC verification | Yes (`verifyWebhookSignature`, Web Crypto) | — | Yes (pure-Swift HMAC-SHA256) | Yes (`verify_webhook_signature`) |
+| Platform / Billing / Dashboard APIs | Partial legacy helpers | Runtime only | Runtime only | Full (`create_app`, `subscribe_plan`, `get_dashboard_overview`, etc.) |
 
 ## Choosing a credential per client
 
@@ -183,14 +197,17 @@ Every endpoint in Bahew Agent works over standard HTTP, SSE, and WebSocket, but 
 
 ## Next steps
 
-<CardGroup cols={3}>
+<CardGroup cols={2}>
   <Card title="TypeScript / Web guide" icon="js" href="/guides/sdk-typescript">
-    React, Vue, SSR, attachments, reload recovery, and Live voice.
+    Install via npm; React, Vue, SSR, attachments, reload recovery, and Live voice.
   </Card>
   <Card title="Android (Kotlin) guide" icon="mobile" href="/guides/sdk-android">
-    Gradle setup, `ChatViewModel`, SQLite recovery, and Bluetooth audio.
+    Hosted Maven repo or offline ZIP; `ChatViewModel`, SQLite recovery, and Bluetooth audio.
+  </Card>
+  <Card title="iOS / macOS (Swift) guide" icon="apple" href="/guides/sdk-swift">
+    Download Swift Package ZIP; Keychain auth, A2UI streaming, and Live voice.
   </Card>
   <Card title="Python guide" icon="python" href="/guides/sdk-python">
-    Backend automation, RAG ingestion, billing, and FastAPI webhook verification.
+    Install via PyPI; backend automation, RAG ingestion, billing, and FastAPI webhook verification.
   </Card>
 </CardGroup>

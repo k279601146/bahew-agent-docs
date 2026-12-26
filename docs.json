@@ -41,6 +41,7 @@
                   "guides/sdks",
                   "guides/sdk-typescript",
                   "guides/sdk-android",
+                  "guides/sdk-swift",
                   "guides/sdk-python"
                 ]
               },
@@ -96,6 +97,7 @@
                   "zh/guides/sdks",
                   "zh/guides/sdk-typescript",
                   "zh/guides/sdk-android",
+                  "zh/guides/sdk-swift",
                   "zh/guides/sdk-python"
                 ]
               },

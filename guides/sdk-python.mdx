@@ -3,7 +3,7 @@ title: "Python SDK"
 description: "Async Python 3.11+ client (saas-agent-sdk) for server-side automation, RAG ingestion, billing, analytics, and webhook verification."
 ---
 
-`saas-agent-sdk` is a typed asynchronous Python client requiring **Python 3.11+** and only `httpx>=0.27.0`. Use it for backend automations, CI/admin scripts, evaluation pipelines, Knowledge Base ingestion, billing checks, and webhook signature verification.
+`saas-agent-sdk` (`0.2.0`, Apache-2.0) is a typed asynchronous Python client requiring **Python 3.11+**, `httpx>=0.27.0`, and `websockets>=13.0`. Use it for backend automations, CI/admin scripts, evaluation pipelines, Knowledge Base ingestion, billing checks, Live BIDI voice, and webhook signature verification.
 
 <Note>
   New to Bahew Agent? Read the [SDK overview & integration flow](/guides/sdks) first to understand the credential model.
@@ -11,20 +11,19 @@ description: "Async Python 3.11+ client (saas-agent-sdk) for server-side automat
 
 ## Installation
 
-Install directly from the server repository's `sdk/python` directory:
+Install `saas-agent-sdk` from the public PyPI registry:
 
 <CodeGroup>
-  ```bash pip (editable)
-  pip install -e ./sdk/python
+  ```bash pip
+  pip install saas-agent-sdk
   ```
 
   ```bash uv
-  uv add --editable ./sdk/python
+  uv add saas-agent-sdk
   ```
 
-  ```bash Build wheel
-  cd sdk/python
-  python -m build
+  ```bash Check available version
+  pip index versions saas-agent-sdk
   ```
 </CodeGroup>
 

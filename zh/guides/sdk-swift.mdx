@@ -1,0 +1,138 @@
+---
+title: "iOS / macOS（Swift）SDK"
+description: "下载并接入 SaasAgentSDK（iOS 15+ / macOS 12+，Swift 5.9+），内置 Keychain 认证、断线恢复、A2UI 卡片与 Live 实时语音。"
+---
+
+`SaasAgentSDK`（`0.1.0`，Apache-2.0）是零第三方依赖的 Swift Package Manager SDK，支持 **iOS 15+**、**macOS 12+** 与 **Linux**（核心模块），提供三个库产物：
+
+- `SaasAgentCore` — 跨平台 REST 客户端、单飞 Token 刷新、AG-UI 1.0 解析与归约器、RFC 6902 JSON Patch、A2UI v1.0 / v0.9 引擎、断线恢复 Run 控制器、WebSocket 票据鉴权、8 字节二进制 PCM16 编解码、Live BIDI 语音控制器与纯 Swift HMAC-SHA256 Webhook 验签。
+- `SaasAgentApple` — 原生 Apple 适配层：`KeychainTokenStore`、原子写入 `FileRunCheckpointStore`、`AppleNetworkMonitor`（`NWPathMonitor`）、`AppleAttachmentProcessor`、`AppleLiveAudioEngine`（`AVAudioEngine`）与 `SaasAgentApple.create(...)`。
+- `SaasAgentSDK` — 聚合包，同时导出 `SaasAgentCore` 与 `SaasAgentApple`。
+
+<Note>
+  首次接入请先阅读 [SDK 总览与完整接入流程](/zh/guides/sdks)，完成 App API Key 配置与后端 `POST /v1/apps/users/exchange-token` 换票接口。
+</Note>
+
+## 下载与安装
+
+### 运行要求
+
+- Swift 5.9+（建议使用 Xcode 15+）。
+- iOS 15.0+ 或 macOS 12.0+（`SaasAgentCore` 同时支持 Linux）。
+- 零第三方依赖。
+
+### 下载 Swift Package 压缩包
+
+| 文件 | 下载链接 |
+| --- | --- |
+| Swift Package ZIP 包（`SaasAgentSDK-0.1.0`） | [saas-agent-swift-sdk-0.1.0.zip](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip) |
+| SHA-256 校验文件 | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt) |
+
+```bash
+curl -LO https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip
+curl -LO https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt
+unzip saas-agent-swift-sdk-0.1.0.zip
+```
+
+### 在 Xcode 或 `Package.swift` 中引入
+
+<CodeGroup>
+  ```text Xcode
+  1. 将 saas-agent-swift-sdk-0.1.0.zip 解压到工程目录中的固定路径。
+  2. 在 Xcode 中点击 File → Add Package Dependencies… → Add Local…。
+  3. 选择解压后的 SaasAgentSDK-0.1.0 目录。
+  4. 将 SaasAgentCore 与 SaasAgentApple（或 SaasAgentSDK）添加到你的 App Target。
+  ```
+
+  ```swift Package.swift
+  dependencies: [
+      .package(path: "./SaasAgentSDK-0.1.0"),
+  ],
+  targets: [
+      .target(
+          name: "MyApp",
+          dependencies: [
+              .product(name: "SaasAgentCore", package: "SaasAgentSDK"),
+              .product(name: "SaasAgentApple", package: "SaasAgentSDK"),
+          ]
+      ),
+  ]
+  ```
+</CodeGroup>
+
+## 认证与初始化
+
+<Warning>
+  严禁在 iOS 或 macOS 二进制包中内置 `sk-app-*` App API Key。请始终通过自有业务后端调用 `POST /v1/apps/users/exchange-token` 换取短期终端用户 JWT 与 Refresh Token，再存入 `KeychainTokenStore`。
+</Warning>
+
+```swift
+import SaasAgentCore
+import SaasAgentApple
+
+let sdk = SaasAgentApple.create(baseUrl: "https://agent.bahew.com")
+
+await sdk.client.setTokenSession(TokenSession(
+    accessToken: accessTokenFromYourBackend,
+    refreshToken: refreshTokenFromYourBackend,
+    expiresIn: 3600
+))
+```
+
+并发 `401` 请求会通过 `AuthCoordinator` 单飞锁串行刷新，避免触发 `POST /v1/auth/refresh` 复用吊销。退出登录时调用 `try await sdk.client.auth.logout()` 以远端吊销 Refresh Token 并清理 Keychain。
+
+## 解耦对话与 A2UI 流式渲染
+
+```swift
+let conv = try await sdk.client.conversations.create(agentId: agentId, title: "Assistant")
+let frames = sdk.client.runs.sendMessageAndStream(
+    conversationId: conv.id,
+    message: "总结我本周的重点事项",
+    forwardedProps: A2uiProtocolConstants.defaultV10ForwardedProps(),
+    autoResumeOnCrash: true
+)
+
+for try await uiState in sdk.client.runs.observeUiState(frames) {
+    print("Phase:", uiState.phase, "Text:", uiState.messages.last?.text ?? "")
+    for surface in uiState.parsedA2uiSurfaces {
+        print("Surface:", surface.surfaceId, "Root:", surface.rootId)
+    }
+}
+```
+
+## Live BIDI 实时语音
+
+使用实时语音前，请在 `Info.plist` 中添加 `NSMicrophoneUsageDescription` 权限说明：
+
+```swift
+let live = sdk.openLiveVoiceSession(conversationId: conv.id)
+let unsub = live.subscribe { state in
+    print("Voice phase:", state.phase, "Captions:", state.captions.count)
+}
+try await live.start()
+```
+
+`AppleLiveAudioEngine` 在 iOS 上自动启用硬件回声消除（`AVAudioSession.Mode.voiceChat`），通过二进制 WebSocket 帧传输 16 kHz PCM16 音频，支持打断（barge-in）即时清槽与 `adk_live_session_resumption` 会话续传。
+
+## 命名空间 API 一览
+
+- `client.auth`: `refresh`、`logout`、`createWsTicket`
+- `client.users`: `getMyProfile`、`updateMyProfile`、`issueMyToken`、`getMyUsageSummary`、`listMyUsageRecords`、`getMyCredits`、`getMyCreditLedger`
+- `client.apps`: `getMyApp`、`listBoundAgents`、`listModels`、`getAgentCapabilities`、`listA2uiCatalogs`、`getA2uiCatalog`、`triggerAgent`
+- `client.conversations`: `create`、`list`、`get`、`update`、`delete`、`getMessages`、`getState`、`rotateSession`、`rewind`、`listAdkSessions`、`saveArtifact`、`listArtifacts`、`listArtifactVersions`、`getArtifact`、`deleteArtifact`
+- `client.runs`: `create`、`list`、`get`、`getEventsHistory`、`getSteps`、`cancel`、`resume`、`streamEventsRaw`、`sendMessageAndStream`、`streamWithReconnect`、`followRunChain`、`resumeAndStream`、`observeUiState`、`reconcilePending`
+- `client.files`: `upload`、`list`、`getMetadata`、`downloadBytes`、`delete`
+- `client.media`: `listModels`、`generateImages`、`generateVideo`、`getTask`、`cancelTask`
+- `client.memories`: `upsert`、`list`、`search`、`merge`、`update`、`delete`、`getProfile`、`updateProfile`、`runDreamReview`
+- `client.knowledge`: `list`、`get`、`listDocuments`、`getDocument`、`listDocumentChunks`、`search`、`searchMulti`
+- `client.routines`: `create`、`list`、`get`、`update`、`delete`、`triggerNow`
+- `client.sandboxes`: `list`、`get`、`renew`、`delete`、`listAuditLogs`
+- `client.userCredentials`: `list`、`upsert`、`delete`
+
+## 上线检查清单
+
+- 确认 IPA / App 包内不含任何 `sk-app-*` 或 `X-Platform-Admin-Key`。
+- 如启用实时语音，确保 `Info.plist` 已配置 `NSMicrophoneUsageDescription`。
+- App 回到前台时调用 `reconcilePending` 以恢复未终结的 Run。
+- 页面销毁或退出登录时及时释放实时语音会话。

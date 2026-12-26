@@ -14,29 +14,32 @@ description: "在 React、Vue、Next.js、Electron 与 Node.js 20+ 中接入 @sa
 ### 运行要求
 
 - 浏览器：现代 Chromium / Safari / Firefox（启用麦克风实时语音需 HTTPS 或 `localhost`）。
-- 工具链 / 服务端：Node.js 20+（或 Deno / Bun）与 TypeScript 5.7+。
+- 工具链 / 服务端：Node.js 20+（或 Deno / Bun）与 TypeScript 5.8+。
 - 导出入口：
   - `@saas-agent/sdk` — 核心层 + 浏览器适配层全量导出。
   - `@saas-agent/sdk/browser` — 仅浏览器适配层（SSR 安全，Node/SSR 导入时不访问 `window` 或 `localStorage`）。
 
-### 构建与本地引用
+### 通过 npm 安装
 
-```bash
-cd sdk/typescript
-npm run typecheck   # 严格类型检查
-npm run test        # Node 原生测试
-npm run build       # 输出 ESM + .d.ts 到 dist/
-```
+`@saas-agent/sdk`（`0.1.0`，Apache-2.0）已发布至公共 npm 仓库，零运行时依赖：
 
-在 monorepo 或本地宿主项目中通过 workspace 或 `file:` 引用：
+<CodeGroup>
+  ```bash npm
+  npm install @saas-agent/sdk
+  ```
 
-```json
-{
-  "dependencies": {
-    "@saas-agent/sdk": "file:../path/to/saasagent/sdk/typescript"
-  }
-}
-```
+  ```bash pnpm
+  pnpm add @saas-agent/sdk
+  ```
+
+  ```bash yarn
+  yarn add @saas-agent/sdk
+  ```
+
+  ```bash bun
+  bun add @saas-agent/sdk
+  ```
+</CodeGroup>
 
 ## 初始化客户端
 

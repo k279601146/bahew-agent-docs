@@ -14,15 +14,54 @@ The native Kotlin SDK targets Android API 26+ (`minSdk = 26`, `compileSdk = 36`)
 
 ## Gradle setup
 
+### Option 1: Hosted Maven repository (recommended)
+
+Point Gradle at the Bahew-hosted Maven repository to resolve `:saas-agent-android`, `:saas-agent-core`, sources JARs, and all transitive dependencies automatically:
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven {
+            url = uri("https://agent.bahew.com/downloads/sdk/android/maven")
+        }
+    }
+}
+
+// app/build.gradle.kts
+dependencies {
+    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+    // Or use only the pure Kotlin/JVM core module:
+    // implementation("com.saasagent.sdk:saas-agent-core:0.1.0")
+}
+```
+
+### Option 2: Download offline SDK files
+
+Download the official `0.1.0` (Apache-2.0) release artifacts directly from `agent.bahew.com`:
+
+| Artifact | Download URL |
+| --- | --- |
+| Full offline ZIP bundle (local Maven repo + AAR/JAR + sources + docs) | [saas-agent-android-sdk-0.1.0.zip](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip) |
+| Android AAR only | [saas-agent-android-0.1.0.aar](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-0.1.0.aar) |
+| Core JVM JAR only | [saas-agent-core-0.1.0.jar](https://agent.bahew.com/downloads/sdk/android/saas-agent-core-0.1.0.jar) |
+| SHA-256 checksums | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt) |
+
 <CodeGroup>
-  ```kotlin Composite build (recommended for dev)
+  ```kotlin Offline Maven repo (recommended for offline builds)
+  // After unzipping saas-agent-android-sdk-0.1.0.zip into your project root:
   // settings.gradle.kts
-  includeBuild("../path/to/saasagent/sdk/android") {
-      dependencySubstitution {
-          substitute(module("com.saasagent.sdk:saas-agent-core"))
-              .using(project(":saas-agent-core"))
-          substitute(module("com.saasagent.sdk:saas-agent-android"))
-              .using(project(":saas-agent-android"))
+  dependencyResolutionManagement {
+      repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+      repositories {
+          google()
+          mavenCentral()
+          maven {
+              url = uri("${rootDir}/saas-agent-android-sdk-0.1.0/maven-repo")
+          }
       }
   }
 
@@ -32,13 +71,26 @@ The native Kotlin SDK targets Android API 26+ (`minSdk = 26`, `compileSdk = 36`)
   }
   ```
 
-  ```powershell Build AAR / JAR artifacts
-  cd sdk/android
-  .\gradlew.bat :saas-agent-core:jar :saas-agent-android:assembleRelease --no-daemon
+  ```kotlin Direct AAR / JAR in libs/
+  // If you copy saas-agent-android-0.1.0.aar and saas-agent-core-0.1.0.jar into app/libs/,
+  // declare transitive dependencies explicitly:
+  dependencies {
+      implementation(files("libs/saas-agent-core-0.1.0.jar"))
+      implementation(files("libs/saas-agent-android-0.1.0.aar"))
+      implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+      implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
+      implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
+      implementation("com.squareup.okhttp3:okhttp:4.12.0")
+      implementation("androidx.core:core-ktx:1.15.0")
+      implementation("androidx.annotation:annotation:1.8.1")
+  }
+  ```
 
-  # Outputs:
-  # saas-agent-core/build/libs/saas-agent-core-0.1.0.jar
-  # saas-agent-android/build/outputs/aar/saas-agent-android-release.aar
+  ```bash Download & verify checksum
+  curl -LO https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip
+  curl -LO https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt
+  grep saas-agent-android-sdk-0.1.0.zip SHA256SUMS.txt | sha256sum -c -
+  unzip saas-agent-android-sdk-0.1.0.zip
   ```
 </CodeGroup>
 
