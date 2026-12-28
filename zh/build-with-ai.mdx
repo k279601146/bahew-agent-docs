@@ -1,0 +1,172 @@
+---
+title: "用 AI 编程工具一键接入"
+description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给 AI 编程工具，自动完成 Bahew Agent 完整功能接入。"
+---
+
+将下方任一提示词复制并发送给你正在使用的 AI 编程工具（如 Claude Code、Cursor、Codex、Windsurf、Antigravity 等）。工具会自动读取 `https://docs.bahew.com/llms.txt`，按需抓取对应指南，并在你的项目中搭好完整的 Bahew Agent 接入代码。
+
+## 机器可读文档入口
+
+| 地址 | 说明 |
+| --- | --- |
+| `https://docs.bahew.com/llms.txt` | 轻量文档索引（**推荐默认使用**，AI 会按需抓取所需页面，省上下文且更精准）。 |
+| `https://docs.bahew.com/llms-full.txt` | 单文件全量文档，适合上下文窗口充足的工具一次性通读。 |
+| `https://agent.bahew.com/openapi.json` | 由 Bahew Agent 服务端实时导出的完整 OpenAPI 规范。 |
+
+<Warning>
+  **严禁将真实的 `sk-app-*` App API Key 或 `X-Platform-Admin-Key` 直接粘贴进 AI 对话框。** 请将密钥存入自有后端 `.env` 的 `BAHEW_APP_API_KEY` 中，在提示词里只告诉 AI 环境变量名即可。
+</Warning>
+
+## 通用全栈一键搭建提示词
+
+适合让 AI 在现有仓库中一次性完成换票接口、官方 SDK 安装、会话与 AG-UI 1.0 流式对话、断点恢复以及 402 错误处理：
+
+```text
+请先阅读 https://docs.bahew.com/llms.txt，并按需抓取相关文档（重点阅读 Architecture & business boundary、Authentication、SDK overview & integration flow、Runs & streaming 以及与当前项目技术栈对应的 SDK 指南），帮我在当前项目中完整接入 Bahew Agent（https://agent.bahew.com）。
+
+接入要求：
+1. 严格遵守业务边界：保留当前项目自有后端的注册登录、核心业务接口与支付流程；不要让终端用户调用 /v1/platform/auth/*；严禁在前端/客户端代码包中暴露 sk-app-* 或 X-Platform-Admin-Key。
+2. 检查当前仓库已有的认证与用户模型，在自有后端新增一个受登录态保护的换票接口，使用环境变量 BAHEW_APP_API_KEY 调用 POST https://agent.bahew.com/v1/apps/users/exchange-token，传入稳定的用户标识 external_sub，并返回 access_token、refresh_token 与 expires_in。
+3. 从自托管地址 https://agent.bahew.com/downloads/sdk/ 安装与当前项目匹配的官方 SDK（不要猜测公共 npm/PyPI/Maven 包名）。
+4. 搭好完整的 Agent 对话与流式交互流程：
+   - 支持列出、创建与加载 Conversation（底层 ADK Session 轮换时保持 conversation_id 不变）。
+   - 发送消息时使用 Idempotency-Key 幂等创建 Run。
+   - 通过 AguiEventReducer 消费 AG-UI 1.0 SSE/WebSocket 事件（文本增量、思考步骤、工具调用与状态变化）。
+   - 启用单飞自动刷新 Token、after_seq 断线重连以及刷新/重启后的检查点恢复。
+   - 支持取消 Run 与 HITL 人工审批暂停/恢复。
+   - 正确区分 HTTP 402 错误码：USER_CREDITS_INSUFFICIENT 才提示终端用户充值/获取积分；DEVELOPER_WALLET_EXHAUSTED、APP_WALLET_EXHAUSTED、APP_BUDGET_EXCEEDED、TRIAL_MODEL_RESTRICTED、TRIAL_MEDIA_RESTRICTED 属于服务侧错误，不要误导终端用户付费。
+5. 在 .env.example 中添加安全占位符（BAHEW_BASE_URL=https://agent.bahew.com、BAHEW_APP_API_KEY=、BAHEW_AGENT_ID=），不要硬编码任何真实密钥。
+6. 补充涵盖换票、流式事件归约与 402 错误处理的测试，运行项目测试和类型检查，最后总结改动的文件与需要我手动完成的环境变量/后台配置步骤。
+
+发送前按需填写（可选）：
+- 技术栈与项目结构：[例如 Next.js + FastAPI / Android Kotlin / iOS SwiftUI]
+- Agent 角色与业务需求：[例如 AI 日记教练 / 智能客服 / 学习辅导]
+- 可选扩展能力：[例如 OpenAPI 工具、Live BIDI 实时语音、A2UI 卡片、生图/生视频、长期记忆、知识库 RAG]
+```
+
+## 按端细分提示词
+
+<Tabs>
+  <Tab title="Web / TypeScript">
+    ```text
+    请先阅读 https://docs.bahew.com/llms.txt，并抓取 Architecture & business boundary、Authentication、SDK overview & integration flow 以及 TypeScript / Web SDK 指南。
+
+    请在当前 TypeScript/Web 仓库中接入 Bahew Agent（https://agent.bahew.com）：
+    1. 从 https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz 安装 @saas-agent/sdk。
+    2. 在后端路由/接口层实现受登录态保护的换票接口，使用环境变量 BAHEW_APP_API_KEY 调用 POST https://agent.bahew.com/v1/apps/users/exchange-token（严禁向浏览器暴露 sk-app-*）。
+    3. 在客户端完成 Token 管理与自动刷新、Conversation 管理、基于 AguiEventReducer 的流式 Run 渲染、after_seq 重连与检查点恢复、取消/HITL 恢复以及 402 错误区分。
+    4. 在 .env.example 中添加 BAHEW_BASE_URL、BAHEW_APP_API_KEY 和 BAHEW_AGENT_ID 占位符。
+    5. 运行类型检查、测试与构建，汇报改动内容。
+
+    项目信息：
+    - 框架：[例如 React / Vue / Next.js / Electron]
+    - 功能目标：[简述 Agent 界面与交互需求]
+    ```
+  </Tab>
+
+  <Tab title="Android（Kotlin）">
+    ```text
+    请先阅读 https://docs.bahew.com/llms.txt，并抓取 Architecture & business boundary、Authentication、SDK overview & integration flow 以及 Android (Kotlin) SDK 指南。
+
+    请在当前 Android Kotlin 项目中接入 Bahew Agent（https://agent.bahew.com）：
+    1. 添加自托管 Maven 仓库 https://agent.bahew.com/downloads/sdk/android/maven，引入 :saas-agent-core 与 :saas-agent-android（latest.release）。严禁把 sk-app-* 打进 APK。
+    2. 对接我自有后端的换票接口，仅在客户端使用 Android Keystore 安全保存短期终端用户 JWT 与 Refresh Token。
+    3. 实现 Conversation 列表/创建、幂等创建 Run、在 ViewModel 中用 AguiEventReducer 驱动 AG-UI 1.0 流式状态、杀进程 SQLite 检查点恢复、取消/HITL 恢复与 402 错误区分。
+    4. 构建聊天、流式思考步骤、工具调用状态与重连提示 UI。
+    5. 运行单元测试与 Debug 构建，汇总改动及需要我配置的后端接口地址。
+
+    项目信息：
+    - 自有后端换票接口：[例如 POST https://api.myapp.com/api/agent/token]
+    - 功能目标：[简述 Agent 页面与业务流程]
+    ```
+  </Tab>
+
+  <Tab title="iOS / macOS（Swift）">
+    ```text
+    请先阅读 https://docs.bahew.com/llms.txt，并抓取 Architecture & business boundary、Authentication、SDK overview & integration flow 以及 iOS / macOS (Swift) SDK 指南。
+
+    请在当前 Swift 项目（iOS 15+ / macOS 12+）中接入 Bahew Agent（https://agent.bahew.com）：
+    1. 从 https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-latest.zip 配置 SaasAgentSDK（Apache-2.0 Swift Package）。严禁在 App 二进制中内置 sk-app-*。
+    2. 对接自有后端换票接口，并使用 Keychain 安全持久化终端用户 JWT 与 Refresh Token。
+    3. 实现基于 resilient Run 的 SwiftUI 流式聊天流程：Conversation 创建、AguiEventReducer 状态归约、Token 自动刷新、after_seq 重连与原子文件检查点恢复、取消/HITL 恢复以及 402 错误区分。
+    4. 补充流式状态归约与鉴权/错误处理单元测试，完成目标编译，并列出需要我手动处理的 Xcode 配置步骤。
+
+    项目信息：
+    - 自有后端换票接口：[例如 POST https://api.myapp.com/api/agent/token]
+    - 功能目标：[简述 Agent 页面与业务流程]
+    ```
+  </Tab>
+
+  <Tab title="Python 后端">
+    ```text
+    请先阅读 https://docs.bahew.com/llms.txt，并抓取 Architecture & business boundary、Authentication、SDK overview & integration flow 以及 Python SDK 指南。
+
+    请使用 saas-agent-sdk 在当前 Python 后端接入 Bahew Agent（https://agent.bahew.com）：
+    1. 从 PEP 503 索引 https://agent.bahew.com/downloads/sdk/python/simple/ 安装 saas-agent-sdk，所有密钥均通过环境变量 BAHEW_BASE_URL、BAHEW_APP_API_KEY 读取。
+    2. 新增受登录态保护的换票接口，为当前用户稳定的 external_sub 调用 exchange-token 并返回 access_token、refresh_token 与 expires_in。
+    3. 仅按当前仓库实际需要封装辅助服务：Agent 注册/发布、知识库入库、支付验单后发放终端用户积分（POST /v1/apps/users/{user_id}/credits/grant，带 Idempotency-Key）以及基于 verify_webhook_signature 验签的 Webhook 接收端点。
+    4. 在 .env.example 中添加 BAHEW_BASE_URL、BAHEW_APP_API_KEY、BAHEW_AGENT_ID、BAHEW_WEBHOOK_SECRET 占位符。
+    5. 编写 mock HTTP 的单元测试，运行 pytest 并总结新增接口。
+
+    项目信息：
+    - 框架：[例如 FastAPI / Django / Flask]
+    - 需要的服务端能力：[例如 换票、RAG 同步、积分发放、Webhook]
+    ```
+  </Tab>
+</Tabs>
+
+## 按需追加高级能力提示词
+
+基础对话跑通后，可以直接粘贴以下短提示词增量扩展功能，不改动无关代码：
+
+### 将自有业务接口接入为 OpenAPI Tool 或 MCP Server
+
+```text
+请先阅读 https://docs.bahew.com/llms.txt，并抓取 Architecture & business boundary 与 Tools, MCP, sandboxes & evaluation 指南。
+
+请帮我将自有后端的以下业务接口接入 Bahew Agent 作为 OpenAPI Tool（或 MCP Server）：[填写接口路径或说明]。配置最小权限鉴权（或 /v1/user-credentials 用户级凭据），遵守 SSRF 防护规则，输出注册脚本/请求体并补充测试。
+```
+
+### 接入 Live BIDI 实时语音与 A2UI 动态卡片
+
+```text
+请先阅读 https://docs.bahew.com/llms.txt，并抓取 Real-time voice & A2UI 指南以及当前项目对应的 SDK 指南。
+
+在现有 Bahew Agent 接入基础上增量添加：
+1. 一次性 WebSocket Ticket 握手（POST /v1/auth/ws-ticket）与 /v1/ws/conversations/{id}/live 的 Live BIDI 二进制 PCM 实时语音会话（含麦克风/播放生命周期与清理）。
+2. A2UI 动态界面解析与交互卡片渲染，将用户点击动作回传给 Agent。
+保留现有文本对话功能并补充必要测试。
+```
+
+### 接入图片/视频生成与终端用户积分
+
+```text
+请先阅读 https://docs.bahew.com/llms.txt，并抓取 Media generation & billing 指南以及当前项目对应的 SDK 指南。
+
+请使用 /v1/media/models、/v1/media/images/generate、/v1/media/videos/generate 与任务轮询接口为项目接入多模态生图/生视频。通过 /v1/users/me/credits 展示终端用户积分余额与流水，在自有后端封装支付验单后的积分发放调用（POST /v1/apps/users/{user_id}/credits/grant，带 Idempotency-Key），并正确处理全部 HTTP 402 错误码。
+```
+
+### 接入长期记忆与知识库 RAG
+
+```text
+请先阅读 https://docs.bahew.com/llms.txt，并抓取 Memory, knowledge & files 指南以及当前项目对应的 SDK 指南。
+
+请为项目接入受 App 与终端用户隔离的长期记忆管理（/v1/memories 列表、检索、合并、画像）以及知识库 RAG 文档上传与检索（/v1/knowledge-bases），补充测试并说明新增的 UI 或接口入口。
+```
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="架构与业务边界" icon="sitemap" href="/zh/concepts/architecture-boundary">
+    明确哪些能力留在自有业务后端，哪些交给 Bahew Agent。
+  </Card>
+  <Card title="SDK 总览与接入流程" icon="cube" href="/zh/guides/sdks">
+    四端官方自托管下载地址、校验值与详细接入指南。
+  </Card>
+  <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
+    凭据平面、换票流程、Token 刷新与代理请求头。
+  </Card>
+  <Card title="快速开始" icon="rocket" href="/zh/quickstart">
+    通过 curl 手动体验创建 App 到流式输出第一个 Run。
+  </Card>
+</CardGroup>

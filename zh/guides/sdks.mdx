@@ -5,31 +5,39 @@ description: "面向 Web、Android、iOS/Swift 与 Python 客户端接入 Bahew 
 
 Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 调用，但官方 SDK 已经帮你封装了生产环境最复杂的部分：并发刷新 Token 单飞锁、幂等创建 Run、`after_seq` 断线重连重放、刷新或杀进程检查点恢复、AG-UI 1.0 事件归约、A2UI 动态卡片解析以及二进制 PCM 实时语音。
 
+<Tip>
+  想让 AI 编程工具自动把 SDK 接入到当前项目？直接复制 [用 AI 编程工具一键接入](/zh/build-with-ai) 中基于 `https://docs.bahew.com/llms.txt` 的提示词即可。
+</Tip>
+
 <CardGroup cols={2}>
   <Card title="TypeScript / Web SDK" icon="js" href="/zh/guides/sdk-typescript">
-    `@saas-agent/sdk`（`0.1.0`，Apache-2.0），适用于 React、Vue、Next.js、Electron 与 Node.js 20+。
+    `@saas-agent/sdk`（`Apache-2.0`），适用于 React、Vue、Next.js、Electron 与 Node.js 20+。
   </Card>
   <Card title="Android（Kotlin）SDK" icon="mobile" href="/zh/guides/sdk-android">
-    `:saas-agent-core` 与 `:saas-agent-android`（`0.1.0`，Apache-2.0），适用于原生 Kotlin、Compose 与 ViewModel。
+    `:saas-agent-core` 与 `:saas-agent-android`（`Apache-2.0`），适用于原生 Kotlin、Compose 与 ViewModel。
   </Card>
   <Card title="iOS / macOS（Swift）SDK" icon="apple" href="/zh/guides/sdk-swift">
-    `SaasAgentSDK`（`0.1.0`，Apache-2.0），适用于 SwiftUI、UIKit、iOS 15+ 与 macOS 12+。
+    `SaasAgentSDK`（`Apache-2.0`），适用于 SwiftUI、UIKit、iOS 15+ 与 macOS 12+。
   </Card>
   <Card title="Python SDK" icon="python" href="/zh/guides/sdk-python">
-    `saas-agent-sdk`（`0.2.0`，Apache-2.0）异步客户端，适用于自有后端、定时任务、评估与 Webhook 验签。
+    `saas-agent-sdk`（`Apache-2.0`）异步客户端，适用于自有后端、定时任务、评估与 Webhook 验签。
   </Card>
 </CardGroup>
 
 ## SDK 安装与下载速查
 
-| 平台 | 版本 | 协议 | 安装或下载方式 |
-| --- | --- | --- | --- |
-| TypeScript / Web | `0.1.0` | Apache-2.0 | `npm install @saas-agent/sdk` |
-| Python | `0.2.0` | Apache-2.0 | `pip install saas-agent-sdk` 或 `uv add saas-agent-sdk` |
-| Android（Kotlin） | `0.1.0` | Apache-2.0 | Maven 仓库：`https://agent.bahew.com/downloads/sdk/android/maven` 或 [下载离线 ZIP 包](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip)（[SHA-256 校验](https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt)） |
-| iOS / macOS（Swift） | `0.1.0` | Apache-2.0 | [下载 Swift Package ZIP 包](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip)（[SHA-256 校验](https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt)） |
+四端官方 SDK 均自托管在 `https://agent.bahew.com/downloads/sdk/`，提供稳定无版本号的入口地址（不依赖公共 npm、PyPI 或 Maven Central）。当前发布版本与 SHA-256 校验值见 [manifest.json](https://agent.bahew.com/downloads/sdk/manifest.json)。
+
+| 平台 | 协议 | 安装或下载方式（始终指向最新版） |
+| --- | --- | --- |
+| TypeScript / Web | Apache-2.0 | `npm install https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz`（[latest.json](https://agent.bahew.com/downloads/sdk/typescript/latest.json)，[SHA-256 校验](https://agent.bahew.com/downloads/sdk/typescript/SHA256SUMS.txt)） |
+| Python | Apache-2.0 | PEP 503 索引 `https://agent.bahew.com/downloads/sdk/python/simple/` 或 [最新源码包](https://agent.bahew.com/downloads/sdk/python/saas-agent-python-sdk-latest.tar.gz)（[latest.json](https://agent.bahew.com/downloads/sdk/python/latest.json)，[SHA-256 校验](https://agent.bahew.com/downloads/sdk/python/SHA256SUMS.txt)） |
+| Android（Kotlin） | Apache-2.0 | Maven 仓库 `https://agent.bahew.com/downloads/sdk/android/maven`（`latest.release`）或 [最新离线 ZIP 包](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-latest.zip)（[latest.json](https://agent.bahew.com/downloads/sdk/android/latest.json)，[SHA-256 校验](https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt)） |
+| iOS / macOS（Swift） | Apache-2.0 | [下载最新 Swift Package ZIP 包](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-latest.zip)（[latest.json](https://agent.bahew.com/downloads/sdk/swift/latest.json)，[SHA-256 校验](https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt)） |
 
 ## 双端安全接入架构
+
+自有业务后端（注册登录、业务接口、支付）与 Bahew Agent 的完整职责分工见 [架构与业务边界](/zh/concepts/architecture-boundary)。
 
 <Warning>
   **安全红线：严禁将 `sk-app-*` App API Key 或 `X-Platform-Admin-Key` 写入浏览器代码包、移动端 APK/IPA 或桌面端二进制中。** 客户端 SDK 只能持有由自有业务后端换取的短期终端用户 JWT 与 Refresh Token。
@@ -173,7 +181,7 @@ Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 
 
 | 能力 | TypeScript / Web（`@saas-agent/sdk`） | Android / Kotlin（`:saas-agent-android`） | iOS / macOS（`SaasAgentSDK`） | Python（`saas-agent-sdk`） |
 | --- | --- | --- | --- | --- |
-| 分发渠道 | 公共 npm（`0.1.0`） | 托管 Maven / ZIP（`0.1.0`） | Swift Package ZIP（`0.1.0`） | 公共 PyPI（`0.2.0`） |
+| 分发渠道 | 自托管 `.tgz` 包（`agent.bahew.com`） | 托管 Maven 与 ZIP（`agent.bahew.com`） | 托管 Swift Package ZIP（`agent.bahew.com`） | 自托管 PEP 503 与源码包（`agent.bahew.com`） |
 | 运行环境 | 浏览器、Electron、Node.js 20+、Deno、Bun | Android API 26+、Java 17、Kotlin 2.0+ | iOS 15+、macOS 12+、Swift 5.9+ | Python 3.11+ |
 | 运行时依赖 | 零依赖 | OkHttp、Coroutines、`kotlinx.serialization` | 零依赖 | `httpx`、`websockets` |
 | 单飞 Token 自动刷新 | 支持（`AuthCoordinator`） | 支持（`AuthCoordinator` + `Mutex`） | 支持（`AuthCoordinator`） | 支持（`AuthCoordinator`） |
@@ -199,7 +207,7 @@ Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 
 
 <CardGroup cols={2}>
   <Card title="TypeScript / Web 指南" icon="js" href="/zh/guides/sdk-typescript">
-    通过 npm 安装；React、Vue、SSR、附件预处理、刷新恢复与浏览器实时语音。
+    从 `agent.bahew.com` 自托管包安装；React、Vue、SSR、附件预处理、刷新恢复与浏览器实时语音。
   </Card>
   <Card title="Android（Kotlin）指南" icon="mobile" href="/zh/guides/sdk-android">
     托管 Maven 仓库或离线 ZIP；`ChatViewModel`、SQLite 断点恢复与蓝牙音频路由。
@@ -208,6 +216,6 @@ Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 
     下载 Swift Package ZIP；Keychain 认证、A2UI 流式卡片与实时语音。
   </Card>
   <Card title="Python 指南" icon="python" href="/zh/guides/sdk-python">
-    通过 PyPI 安装；后端自动化、知识库入库、计费查询与 FastAPI Webhook 验签。
+    从 `agent.bahew.com` PEP 503 索引或源码包安装；后端自动化、知识库入库、计费查询与 FastAPI Webhook 验签。
   </Card>
 </CardGroup>

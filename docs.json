@@ -24,12 +24,14 @@
                 "group": "Getting Started",
                 "pages": [
                   "index",
-                  "quickstart"
+                  "quickstart",
+                  "build-with-ai"
                 ]
               },
               {
                 "group": "Core Concepts",
                 "pages": [
+                  "concepts/architecture-boundary",
                   "concepts/authentication",
                   "concepts/isolation-and-entities",
                   "concepts/runs-and-streaming"
@@ -80,12 +82,14 @@
                 "group": "开始使用",
                 "pages": [
                   "zh/index",
-                  "zh/quickstart"
+                  "zh/quickstart",
+                  "zh/build-with-ai"
                 ]
               },
               {
                 "group": "核心概念",
                 "pages": [
+                  "zh/concepts/architecture-boundary",
                   "zh/concepts/authentication",
                   "zh/concepts/isolation-and-entities",
                   "zh/concepts/runs-and-streaming"

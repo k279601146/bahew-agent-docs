@@ -19,27 +19,48 @@ description: "Integrate @saas-agent/sdk into React, Vue, Next.js, Electron, or N
   - `@saas-agent/sdk` — full core client plus browser adapters.
   - `@saas-agent/sdk/browser` — browser adapters only (SSR-safe; never touches `window` or `localStorage` during import).
 
-### Install from npm
+### Option 1: Install from Bahew-hosted tarball (recommended)
 
-`@saas-agent/sdk` (`0.1.0`, Apache-2.0) is published to the public npm registry with zero runtime dependencies:
+`@saas-agent/sdk` (`Apache-2.0`) is self-hosted directly on `agent.bahew.com` with zero runtime dependencies and no dependency on the public npm registry. Install using the stable `latest` URL and re-run the same command to upgrade:
 
 <CodeGroup>
   ```bash npm
-  npm install @saas-agent/sdk
+  npm install https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz
   ```
 
   ```bash pnpm
-  pnpm add @saas-agent/sdk
+  pnpm add https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz
   ```
 
   ```bash yarn
-  yarn add @saas-agent/sdk
+  yarn add https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz
   ```
 
   ```bash bun
-  bun add @saas-agent/sdk
+  bun add https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz
   ```
 </CodeGroup>
+
+The package installs under the `@saas-agent/sdk` name, so all imports remain unchanged.
+
+### Option 2: Offline download & SHA-256 verification
+
+| Artifact | Download URL |
+| --- | --- |
+| Latest tarball (`@saas-agent/sdk`) | [saas-agent-sdk-latest.tgz](https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz) |
+| Release metadata & versioned URL | [latest.json](https://agent.bahew.com/downloads/sdk/typescript/latest.json) |
+| SHA-256 checksums | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/typescript/SHA256SUMS.txt) |
+
+```bash
+curl -LO https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz
+curl -LO https://agent.bahew.com/downloads/sdk/typescript/SHA256SUMS.txt
+grep saas-agent-sdk-latest.tgz SHA256SUMS.txt | sha256sum -c -
+npm install ./saas-agent-sdk-latest.tgz
+```
+
+<Note>
+  Need strict version pinning? Read `versioned_url` from [latest.json](https://agent.bahew.com/downloads/sdk/typescript/latest.json) and pass that immutable `.tgz` URL to your package manager.
+</Note>
 
 ## Initialize the client
 

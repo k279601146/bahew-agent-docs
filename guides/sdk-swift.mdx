@@ -3,7 +3,7 @@ title: "iOS / macOS (Swift) SDK"
 description: "Download and integrate SaasAgentSDK (iOS 15+ / macOS 12+, Swift 5.9+) with Keychain auth, resilient Runs, A2UI surfaces, and Live BIDI voice."
 ---
 
-`SaasAgentSDK` (`0.1.0`, Apache-2.0) is a zero-third-party-dependency Swift Package Manager SDK for **iOS 15+**, **macOS 12+**, and **Linux** (core module). It exposes three library products:
+`SaasAgentSDK` (`Apache-2.0`) is a zero-third-party-dependency Swift Package Manager SDK for **iOS 15+**, **macOS 12+**, and **Linux** (core module). It exposes three library products:
 
 - `SaasAgentCore` — cross-platform REST client, single-flight token rotation, AG-UI 1.0 parser and reducer, RFC 6902 JSON Patch, A2UI v1.0 / v0.9 engine, resilient decoupled Run controller, WebSocket ticket auth, 8-byte binary PCM16 codec, Live BIDI voice controller, and pure-Swift HMAC-SHA256 webhook verifier.
 - `SaasAgentApple` — native Apple adapters: `KeychainTokenStore`, atomic `FileRunCheckpointStore`, `AppleNetworkMonitor` (`NWPathMonitor`), `AppleAttachmentProcessor`, `AppleLiveAudioEngine` (`AVAudioEngine`), and `SaasAgentApple.create(...)`.
@@ -25,29 +25,30 @@ description: "Download and integrate SaasAgentSDK (iOS 15+ / macOS 12+, Swift 5.
 
 | Artifact | Download URL |
 | --- | --- |
-| Swift Package ZIP (`SaasAgentSDK-0.1.0`) | [saas-agent-swift-sdk-0.1.0.zip](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip) |
+| Swift Package ZIP (`SaasAgentSDK`, latest) | [saas-agent-swift-sdk-latest.zip](https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-latest.zip) |
+| Release metadata & versioned URL | [latest.json](https://agent.bahew.com/downloads/sdk/swift/latest.json) |
 | SHA-256 checksums | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt) |
 
 ```bash
-curl -LO https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-0.1.0.zip
+curl -LO https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-latest.zip
 curl -LO https://agent.bahew.com/downloads/sdk/swift/SHA256SUMS.txt
-shasum -a 256 -c SHA256SUMS.txt
-unzip saas-agent-swift-sdk-0.1.0.zip
+grep saas-agent-swift-sdk-latest.zip SHA256SUMS.txt | shasum -a 256 -c -
+unzip saas-agent-swift-sdk-latest.zip
 ```
 
 ### Add to Xcode or `Package.swift`
 
 <CodeGroup>
   ```text Xcode
-  1. Unzip saas-agent-swift-sdk-0.1.0.zip to a stable folder in your workspace.
+  1. Unzip saas-agent-swift-sdk-latest.zip to a stable folder in your workspace.
   2. In Xcode, click File → Add Package Dependencies… → Add Local….
-  3. Select the extracted SaasAgentSDK-0.1.0 directory.
+  3. Select the extracted SaasAgentSDK directory.
   4. Add SaasAgentCore and SaasAgentApple (or SaasAgentSDK) to your app target.
   ```
 
   ```swift Package.swift
   dependencies: [
-      .package(path: "./SaasAgentSDK-0.1.0"),
+      .package(path: "./SaasAgentSDK"),
   ],
   targets: [
       .target(

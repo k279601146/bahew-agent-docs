@@ -7,9 +7,16 @@ description: "Bahew Agent 是基于 Google ADK 与 AG-UI 协议构建、可独�
 
 客户端只需关注 UI 与业务交互，服务端统一提供对话管理、Agent 编排、工具调用、流式事件、长期记忆、动态界面卡片、实时语音、安全沙箱、多模态媒体生成以及终端用户积分计费等能力。
 
-<CardGroup cols={2}>
+<Note>
+  **业务边界说明：** 终端用户注册登录、核心业务接口与支付仍保留在你自己的业务后端；Bahew Agent 专注承载 AI Agent 相关能力。详见 [架构与业务边界](/zh/concepts/architecture-boundary)。
+</Note>
+
+<CardGroup cols={3}>
   <Card title="快速开始" icon="rocket" href="/zh/quickstart">
     创建应用、注册 Agent，并在几分钟内跑通第一个 AG-UI 流式 Run。
+  </Card>
+  <Card title="用 AI 一键接入" icon="wand-magic-sparkles" href="/zh/build-with-ai">
+    复制基于 `llms.txt` 的提示词，让 AI 编程工具自动完成集成。
   </Card>
   <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
     平台 JWT、App API Key、终端用户 Token 与完整鉴权规则。
@@ -69,7 +76,7 @@ description: "Bahew Agent 是基于 Google ADK 与 AG-UI 协议构建、可独�
 | 本地开发 | `http://localhost:8080` |
 | 管理后台 | `https://agent.bahew.com/admin/` |
 
-所有 REST 接口均位于 `/v1` 前缀下。OpenAPI 描述文件：`https://agent.bahew.com/openapi.json`。健康检查：`/healthz` 与 `/readyz`。
+所有 REST 接口均位于 `/v1` 前缀下。OpenAPI 描述文件：`https://agent.bahew.com/openapi.json`。LLM 文档索引：`https://docs.bahew.com/llms.txt`。健康检查：`/healthz` 与 `/readyz`。
 
 ## 下一步
 

@@ -1,0 +1,106 @@
+---
+title: "Architecture & business boundary"
+description: "How Bahew Agent works alongside your own application backend, what each layer owns, and how they integrate."
+---
+
+**Bahew Agent** is a dedicated AI Agent runtime and orchestration backend — **not** a replacement for your product's own application backend. A Web, Android, iOS, or desktop product keeps its own backend for end-user accounts and core business APIs, while delegating Agent execution, streaming, memory, tools, and media generation to Bahew Agent.
+
+## Responsibility matrix
+
+Use this table to decide where each feature belongs:
+
+| Domain | Owner | How the two layers collaborate |
+| --- | --- | --- |
+| End-user registration, login, SMS/email OTP, OAuth, WeChat/Apple Sign-In, password & profile management | **Your Business Backend** | After login, your backend exchanges your stable `external_sub` for a short-lived Bahew runtime JWT via `POST /v1/apps/users/exchange-token` (or configures external OIDC verification). |
+| Core business APIs (orders, diaries, courses, feeds, permissions, CMS, settings) | **Your Business Backend** | When an Agent needs live business data or actions, expose those endpoints as OpenAPI Tools or MCP Servers. |
+| Commercial checkout & payments (WeChat Pay, Alipay, Apple/Google IAP, Stripe) | **Your Business Backend** | After verifying payment, your backend grants end-user media credits via `POST /v1/apps/users/{user_id}/credits/grant` (with `Idempotency-Key`). |
+| AI Agent orchestration, Conversations, ADK Sessions, decoupled Runs, AG-UI 1.0 SSE/WS streaming, HITL pause/resume | **Bahew Agent** | Clients connect with a short-lived end-user JWT (`Bearer <user_jwt>`). |
+| Long-term memory, Knowledge Bases / RAG, chat files & artifacts, Sandboxes, Routines | **Bahew Agent** | Scoped automatically by `(app_id, user_id)` and enforced with PostgreSQL `FORCE ROW LEVEL SECURITY`. |
+| Live BIDI real-time voice, A2UI dynamic UI cards, multimodal image/video generation | **Bahew Agent** | Exposed over `/v1/ws/conversations/{id}/live`, AG-UI events, and `/v1/media/*`. |
+
+<Warning>
+  **Do not point end users at `/v1/platform/auth/register` or `/v1/platform/auth/login`.** Those endpoints are strictly for platform developers managing Apps in the Dashboard (`https://agent.bahew.com/admin/`). End users of your product must always register and sign in through your own backend.
+</Warning>
+
+## Dual-backend topology
+
+```text
++-----------------------------------+
+|  Client (Web / Android / iOS /    |
+|  Desktop)                         |
++--------+-----------------+--------+
+         |                 |
+         | 1. Login,       | 2. Bearer <user_jwt>
+         |    business     |    Conversations, Runs,
+         |    CRUD,        |    SSE / WS, Live voice,
+         |    payments     |    Memory, Files, Media
+         v                 v
++-----------------+   +-------------------------------------+
+| Your Business   |   | Bahew Agent (agent.bahew.com)       |
+| Backend         |   |                                     |
+| (Holds sk-app-*)<-->| Server-to-server:                   |
++-----------------+   | - POST /v1/apps/users/exchange-token|
+                      | - POST /v1/apps/users/{id}/credits/ |
+                      |   grant                             |
+                      | - OpenAPI Tools / MCP Servers       |
+                      | - Webhooks (run.completed, etc.)    |
+                      +-------------------------------------+
+```
+
+## Two recommended integration patterns
+
+### 1. Hybrid direct mode (recommended)
+
+Your client talks to **Your Business Backend** for login, business CRUD, payments, and token exchange, and talks directly to **Bahew Agent** with a short-lived end-user JWT for low-latency SSE streaming, WebSocket, and Live BIDI voice.
+
+- **Pros:** Lowest streaming latency, no proxy bottleneck on your backend, full support for official client SDK reconnect and checkpoint recovery.
+- **Security:** Keep `sk-app-*` strictly on your backend. Clients only receive short-lived `access_token` + `refresh_token` pairs returned by `exchange-token`.
+
+### 2. Full backend proxy mode
+
+For strict intranet, firewall, or compliance environments where clients may only reach your own domain, your backend proxies runtime requests to Bahew Agent using `X-API-Key: sk-app-*` together with `X-User-Sub: <external_sub>` (or the user's short-lived JWT).
+
+- **Pros:** Single client-facing domain and centralized request auditing.
+- **Trade-off:** Your reverse proxy or backend must pass through SSE frames without buffering (`X-Accel-Buffering: no`) and forward WebSocket upgrades for Live voice.
+
+## Typical collaboration flows
+
+### Auth handoff
+
+1. The end user registers or logs in through your backend.
+2. Your backend calls `POST /v1/apps/users/exchange-token` with `X-API-Key: $APP_API_KEY` and your stable `external_sub`.
+3. Return the issued `access_token` and `refresh_token` to the client.
+4. When the access token approaches expiry, the client rotates it directly via `POST /v1/auth/refresh` (handled automatically by the official SDKs).
+
+### Agent reading or updating business data
+
+1. Define an internal or authenticated REST endpoint on your backend (for example, `GET /internal/orders` or `POST /internal/diary-entries`).
+2. Register it in Bahew Agent as an OpenAPI Tool or MCP Server, configured with scoped tool credentials or per-user credentials (`/v1/user-credentials`).
+3. During a Run, the Agent invokes your API on demand and streams structured `TOOL_CALL_*` events back to the client.
+
+### Payments to end-user media credits
+
+1. The user buys a credit pack or subscription through your own payment gateway (WeChat Pay, Alipay, Apple IAP, Google Play Billing, or Stripe).
+2. Your backend verifies the payment callback and records the order in your database.
+3. Your backend calls `POST /v1/apps/users/{user_id}/credits/grant` with an `Idempotency-Key` tied to your order ID so credits are never double-granted.
+
+### Async event delivery (Webhooks)
+
+Configure a webhook in Bahew Agent (`/v1/webhooks`) to notify your backend when background Runs finish, fail, or require human approval — for example, to trigger push notifications or sync derived summaries into your product database.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/concepts/authentication">
+    Credential planes, token exchange, refresh rotation, and delegation headers.
+  </Card>
+  <Card title="Core entities & isolation" icon="layer-group" href="/concepts/isolation-and-entities">
+    How Apps, Users, Agents, Conversations, ADK Sessions, Runs, and Events isolate data.
+  </Card>
+  <Card title="Tools, MCP & sandboxes" icon="screwdriver-wrench" href="/guides/tools-and-sandboxes">
+    Connect your business APIs to Agents via OpenAPI Tools and MCP Servers.
+  </Card>
+  <Card title="SDK overview & integration flow" icon="cube" href="/guides/sdks">
+    Drop-in client SDKs for TypeScript, Android, iOS/Swift, and Python.
+  </Card>
+</CardGroup>

@@ -1,0 +1,172 @@
+---
+title: "Build with AI coding agents"
+description: "Copy-paste prompts powered by https://docs.bahew.com/llms.txt so AI coding agents can integrate Bahew Agent end to end."
+---
+
+Paste any prompt below into your AI coding agent (Claude Code, Cursor, Codex, Windsurf, Antigravity, and similar tools). The agent reads `https://docs.bahew.com/llms.txt`, fetches only the guides it needs, and builds your Bahew Agent integration end to end.
+
+## Machine-readable documentation endpoints
+
+| URL | Purpose |
+| --- | --- |
+| `https://docs.bahew.com/llms.txt` | Lightweight documentation index (**recommended default** so the agent loads only the pages it needs). |
+| `https://docs.bahew.com/llms-full.txt` | Complete single-file documentation dump for tools with large context windows. |
+| `https://agent.bahew.com/openapi.json` | Live OpenAPI specification exported directly by the Bahew Agent server. |
+
+<Warning>
+  **Never paste your real `sk-app-*` App API key or `X-Platform-Admin-Key` into an AI chat.** Store it in your backend `.env` file as `BAHEW_APP_API_KEY` and reference only the environment variable name in your prompt.
+</Warning>
+
+## All-in-one full-stack prompt
+
+Use this prompt to wire a complete Agent feature (token exchange, official SDK setup, conversations, AG-UI 1.0 streaming, reconnect/recovery, and error handling) into an existing repo:
+
+```text
+Read https://docs.bahew.com/llms.txt first, then follow the relevant guides—especially Architecture & business boundary, Authentication, SDK overview & integration flow, Runs & streaming, and the SDK guide matching this repository's stack—to integrate Bahew Agent (https://agent.bahew.com) end to end.
+
+Requirements:
+1. Respect the business boundary: keep existing user registration/login, core business APIs, and payments in this project's own backend. Never call /v1/platform/auth/* for end users, and never expose sk-app-* keys or X-Platform-Admin-Key in client bundles.
+2. Inspect this repository's existing auth/user model and add a backend token-exchange endpoint that calls POST https://agent.bahew.com/v1/apps/users/exchange-token using process.env/os.environ BAHEW_APP_API_KEY and the authenticated user's stable external_sub, returning access_token, refresh_token, and expires_in.
+3. Install the official self-hosted SDK from https://agent.bahew.com/downloads/sdk/ matching this project (never guess public npm/PyPI/Maven packages).
+4. Build the full Agent chat and streaming flow:
+   - List, create, and load Conversations (keep conversation_id stable across ADK Session rotations).
+   - Send messages with idempotent Run creation (Idempotency-Key).
+   - Consume AG-UI 1.0 SSE/WebSocket events through AguiEventReducer (text deltas, thinking steps, tool calls, and status transitions).
+   - Enable automatic single-flight refresh-token rotation, after_seq reconnection, and checkpoint recovery on reload/process restart.
+   - Support Run cancel and HITL approval pause/resume.
+   - Handle HTTP 402 errors clearly: distinguish USER_CREDITS_INSUFFICIENT (prompt the end user to earn/buy credits) from DEVELOPER_WALLET_EXHAUSTED, APP_WALLET_EXHAUSTED, APP_BUDGET_EXCEEDED, TRIAL_MODEL_RESTRICTED, and TRIAL_MEDIA_RESTRICTED (service-side errors—do not prompt end users to pay).
+5. Add safe placeholders to .env.example (BAHEW_BASE_URL=https://agent.bahew.com, BAHEW_APP_API_KEY=, BAHEW_AGENT_ID=) without hardcoding secrets.
+6. Add unit/integration tests covering token exchange, streaming event reduction, and 402 error handling, then run the project's tests and type checks and summarize all changed files and any manual setup steps left for me.
+
+Fill in before sending (optional):
+- Tech stack / repo structure: [e.g. Next.js + FastAPI / Android Kotlin / iOS SwiftUI]
+- Agent role & product requirements: [e.g. AI journaling coach / customer support / study tutor]
+- Optional add-ons: [e.g. OpenAPI tools, Live BIDI voice, A2UI cards, image/video generation, long-term memory, Knowledge Base RAG]
+```
+
+## Platform-specific starter prompts
+
+<Tabs>
+  <Tab title="Web / TypeScript">
+    ```text
+    Read https://docs.bahew.com/llms.txt and fetch Architecture & business boundary, Authentication, SDK overview & integration flow, and TypeScript / Web SDK guides.
+
+    Integrate Bahew Agent (https://agent.bahew.com) into this TypeScript/Web repository:
+    1. Install @saas-agent/sdk from https://agent.bahew.com/downloads/sdk/typescript/saas-agent-sdk-latest.tgz.
+    2. On the backend route/handler, add an authenticated token-exchange endpoint calling POST https://agent.bahew.com/v1/apps/users/exchange-token with BAHEW_APP_API_KEY (never expose sk-app-* to the browser).
+    3. On the client, wire up auth token storage + automatic refresh, Conversation management, streaming Run execution via AguiEventReducer, after_seq reconnect & checkpoint recovery, cancel/HITL resume, and 402 error differentiation.
+    4. Add BAHEW_BASE_URL, BAHEW_APP_API_KEY, and BAHEW_AGENT_ID to .env.example.
+    5. Run typecheck, tests, and build, and report what changed.
+
+    Project details:
+    - Framework: [e.g. React / Vue / Next.js / Electron]
+    - Feature goal: [describe your Agent UI and workflow]
+    ```
+  </Tab>
+
+  <Tab title="Android (Kotlin)">
+    ```text
+    Read https://docs.bahew.com/llms.txt and fetch Architecture & business boundary, Authentication, SDK overview & integration flow, and Android (Kotlin) SDK guides.
+
+    Integrate Bahew Agent (https://agent.bahew.com) into this Android Kotlin project:
+    1. Add the self-hosted Maven repository https://agent.bahew.com/downloads/sdk/android/maven and depend on :saas-agent-core and :saas-agent-android (latest.release). Never embed sk-app-* in the APK.
+    2. Connect client authentication to my backend's token-exchange endpoint so the app holds only short-lived end-user JWT and refresh tokens stored securely with Android Keystore.
+    3. Implement Conversation list/create, idempotent Run creation, AG-UI 1.0 streaming via AguiEventReducer in a ViewModel, SQLite checkpoint recovery across process death, cancel/HITL resume, and 402 error handling.
+    4. Build the Compose/UI screens for chat, streaming status/thinking steps, tool calls, and reconnect banners.
+    5. Run unit tests and debug assembly, then summarize changes and required backend URL/config values.
+
+    Project details:
+    - Backend token-exchange endpoint: [e.g. POST https://api.myapp.com/api/agent/token]
+    - Feature goal: [describe your Agent screens and workflow]
+    ```
+  </Tab>
+
+  <Tab title="iOS / macOS (Swift)">
+    ```text
+    Read https://docs.bahew.com/llms.txt and fetch Architecture & business boundary, Authentication, SDK overview & integration flow, and iOS / macOS (Swift) SDK guides.
+
+    Integrate Bahew Agent (https://agent.bahew.com) into this Swift project (iOS 15+ / macOS 12+):
+    1. Guide or configure SaasAgentSDK from https://agent.bahew.com/downloads/sdk/swift/saas-agent-swift-sdk-latest.zip (Apache-2.0 Swift Package). Never embed sk-app-* in the app binary.
+    2. Connect login to my backend's token-exchange endpoint and persist end-user JWT and refresh tokens in Keychain.
+    3. Build a SwiftUI chat flow backed by resilient Runs: Conversation creation, AguiEventReducer streaming state, automatic token refresh, after_seq reconnect & atomic checkpoint recovery, cancel/HITL resume, and 402 error differentiation.
+    4. Add unit tests for stream state reduction and auth/error handling, build the target, and list any Xcode signing or config steps remaining.
+
+    Project details:
+    - Backend token-exchange endpoint: [e.g. POST https://api.myapp.com/api/agent/token]
+    - Feature goal: [describe your Agent screens and workflow]
+    ```
+  </Tab>
+
+  <Tab title="Python Backend">
+    ```text
+    Read https://docs.bahew.com/llms.txt and fetch Architecture & business boundary, Authentication, SDK overview & integration flow, and Python SDK guides.
+
+    Integrate Bahew Agent (https://agent.bahew.com) into this Python backend using saas-agent-sdk:
+    1. Install saas-agent-sdk from the PEP 503 index https://agent.bahew.com/downloads/sdk/python/simple/ (never hardcode secrets; read BAHEW_BASE_URL and BAHEW_APP_API_KEY from environment variables).
+    2. Add an authenticated endpoint that calls exchange-token for the logged-in user's stable external_sub and returns access_token, refresh_token, and expires_in.
+    3. Add helper services only for what this repo needs: Agent provisioning/publish, Knowledge Base ingestion, end-user credit grants (POST /v1/apps/users/{user_id}/credits/grant with Idempotency-Key), and a Webhook receiver verified with verify_webhook_signature.
+    4. Add BAHEW_BASE_URL, BAHEW_APP_API_KEY, BAHEW_AGENT_ID, and BAHEW_WEBHOOK_SECRET placeholders to .env.example.
+    5. Write tests with mocked HTTP calls, run pytest, and summarize the endpoints added.
+
+    Project details:
+    - Framework: [e.g. FastAPI / Django / Flask]
+    - Needed server-side workflows: [e.g. token exchange, RAG sync, credits grant, webhooks]
+    ```
+  </Tab>
+</Tabs>
+
+## Incremental feature prompts
+
+Already have basic chat working? Paste one of these prompts to add advanced capabilities without touching unrelated code:
+
+### Connect your business APIs as OpenAPI Tools or MCP Servers
+
+```text
+Read https://docs.bahew.com/llms.txt and fetch the Architecture & business boundary and Tools, MCP, sandboxes & evaluation guides.
+
+Help me expose these existing business endpoints from my backend to Bahew Agent as OpenAPI Tools (or an MCP Server): [list endpoints or paths]. Configure scoped auth (or per-user credentials via /v1/user-credentials), keep SSRF rules intact, provide registration payloads/scripts for Bahew Agent, and add tests.
+```
+
+### Add Live BIDI real-time voice and A2UI dynamic cards
+
+```text
+Read https://docs.bahew.com/llms.txt and fetch the Real-time voice & A2UI guide (plus the matching SDK guide for this repo).
+
+Extend my existing Bahew Agent integration with:
+1. One-time WebSocket ticket handshake (POST /v1/auth/ws-ticket) and Live BIDI binary PCM voice session over /v1/ws/conversations/{id}/live, including mic/speaker lifecycle and clean teardown.
+2. A2UI dynamic surface parsing and interactive card rendering that sends user actions back to the Agent.
+Add tests where applicable and keep existing text chat intact.
+```
+
+### Add multimodal image/video generation and end-user credits
+
+```text
+Read https://docs.bahew.com/llms.txt and fetch the Media generation & billing guide (plus the matching SDK guide for this repo).
+
+Add image/video generation to my app using /v1/media/models, /v1/media/images/generate, /v1/media/videos/generate, and task polling. Display the end user's credit balance/ledger from /v1/users/me/credits, add a backend helper that grants credits after verified payment via POST /v1/apps/users/{user_id}/credits/grant with Idempotency-Key, and handle all HTTP 402 error codes properly.
+```
+
+### Add long-term memory and Knowledge Base RAG
+
+```text
+Read https://docs.bahew.com/llms.txt and fetch the Memory, knowledge & files guide (plus the matching SDK guide for this repo).
+
+Wire up long-term memory inspection/management (/v1/memories, search, merge, profile) and Knowledge Base RAG document upload/search (/v1/knowledge-bases) scoped strictly to the authenticated App and end user. Add tests and document the UI/API entry points added.
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Architecture & business boundary" icon="sitemap" href="/concepts/architecture-boundary">
+    What stays in your own backend versus what Bahew Agent owns.
+  </Card>
+  <Card title="SDK overview & integration flow" icon="cube" href="/guides/sdks">
+    Self-hosted download links, checksums, and platform SDK guides.
+  </Card>
+  <Card title="Authentication" icon="key" href="/concepts/authentication">
+    Credential planes, token exchange, refresh rotation, and delegation headers.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Manual curl walkthrough from creating an App to streaming your first Run.
+  </Card>
+</CardGroup>

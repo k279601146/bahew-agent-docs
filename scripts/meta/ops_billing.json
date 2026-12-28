@@ -8,8 +8,8 @@
     "zh": ["创建自定义套餐（超管）", "创建自定义计费套餐（价格、月度积分、配额与功能开关）。需要平台超级管理员或 `X-Platform-Admin-Key`。"]
   },
   "GET /v1/billing/subscription": {
-    "en": ["Get App subscription", "Return the authenticated App's current plan, status, period, and effective quotas."],
-    "zh": ["获取 App 订阅", "返回当前 App 的套餐、状态、周期与生效配额。"]
+    "en": ["Get App subscription", "Return the authenticated App's current plan, status, period, and effective quotas, or `null` if the App has not yet subscribed to a plan."],
+    "zh": ["获取 App 订阅", "返回当前 App 的套餐、状态、周期与生效配额；若当前 App 尚未订阅套餐则返回 `null`。"]
   },
   "POST /v1/billing/subscription": {
     "en": ["Subscribe or change plan", "Subscribe the authenticated App to a plan (`plan_slug`) or switch plans, syncing quotas and monthly credits. Optional `enforce_balance` (superadmin only). Free plan credits do not stack on top of the developer's $1.00 trial grant in strict billing mode."],
