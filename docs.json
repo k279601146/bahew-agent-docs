@@ -24,7 +24,8 @@
                 "group": "Getting Started",
                 "pages": [
                   "index",
-                  "quickstart"
+                  "quickstart",
+                  "build-with-ai"
                 ]
               },
               {
@@ -81,7 +82,8 @@
                 "group": "开始使用",
                 "pages": [
                   "zh/index",
-                  "zh/quickstart"
+                  "zh/quickstart",
+                  "zh/build-with-ai"
                 ]
               },
               {

@@ -11,9 +11,12 @@ Client apps focus on UI and product logic. The server takes care of conversation
   **Business boundary:** Keep your own application backend for end-user registration/login, core business APIs, and payments. Bahew Agent focuses strictly on AI Agent workloads. See [Architecture & business boundary](/concepts/architecture-boundary).
 </Note>
 
-<CardGroup cols={2}>
+<CardGroup cols={3}>
   <Card title="Quickstart" icon="rocket" href="/quickstart">
     Create an app, register an agent, and stream your first AG-UI run in minutes.
+  </Card>
+  <Card title="Build with AI" icon="wand-magic-sparkles" href="/build-with-ai">
+    Copy ready-made prompts powered by `llms.txt` for AI coding agents.
   </Card>
   <Card title="Core entities & isolation" icon="layer-group" href="/concepts/isolation-and-entities">
     Apps, users, agents, conversations, ADK sessions, runs, and how they stay isolated.
@@ -73,7 +76,7 @@ Read [Core entities & isolation](/concepts/isolation-and-entities) for the owner
 | Local | `http://localhost:8080` |
 | Admin console | `https://agent.bahew.com/admin/` |
 
-All REST endpoints are versioned under `/v1`. OpenAPI schema: `https://agent.bahew.com/openapi.json`. Health probes: `/healthz` and `/readyz`.
+All REST endpoints are versioned under `/v1`. OpenAPI schema: `https://agent.bahew.com/openapi.json`. LLM index: `https://docs.bahew.com/llms.txt`. Health probes: `/healthz` and `/readyz`.
 
 ## Next steps
 

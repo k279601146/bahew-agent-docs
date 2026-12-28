@@ -5,6 +5,10 @@ description: "面向 Web、Android、iOS/Swift 与 Python 客户端接入 Bahew 
 
 Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 调用，但官方 SDK 已经帮你封装了生产环境最复杂的部分：并发刷新 Token 单飞锁、幂等创建 Run、`after_seq` 断线重连重放、刷新或杀进程检查点恢复、AG-UI 1.0 事件归约、A2UI 动态卡片解析以及二进制 PCM 实时语音。
 
+<Tip>
+  想让 AI 编程工具自动把 SDK 接入到当前项目？直接复制 [用 AI 编程工具一键接入](/zh/build-with-ai) 中基于 `https://docs.bahew.com/llms.txt` 的提示词即可。
+</Tip>
+
 <CardGroup cols={2}>
   <Card title="TypeScript / Web SDK" icon="js" href="/zh/guides/sdk-typescript">
     `@saas-agent/sdk`（`Apache-2.0`），适用于 React、Vue、Next.js、Electron 与 Node.js 20+。
