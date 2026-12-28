@@ -130,6 +130,13 @@ try await live.start()
 - `client.sandboxes`: `list`, `get`, `renew`, `delete`, `listAuditLogs`
 - `client.userCredentials`: `list`, `upsert`, `delete`
 
+## 402 billing error triage
+
+When handling `SaasAgentError.api` with `kind == .paymentRequired`, inspect `PaymentErrorCode` helpers to separate end-user credits from service-side billing limits:
+
+- `error.isUserCreditsInsufficient` (`USER_CREDITS_INSUFFICIENT`): the end user's own media credit balance is low — show the user top-up or reward UI.
+- `error.isAppBillingError` (`APP_WALLET_EXHAUSTED`, `DEVELOPER_WALLET_EXHAUSTED`, `APP_BUDGET_EXCEEDED`, `TRIAL_MODEL_RESTRICTED`, `TRIAL_MEDIA_RESTRICTED`): service-side wallet, trial policy, or monthly budget restriction — show a service unavailable notice instead of asking end users to buy credits.
+
 ## Go-live checklist
 
 - Confirm your IPA / app bundle contains zero `sk-app-*` or `X-Platform-Admin-Key` strings.

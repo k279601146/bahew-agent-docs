@@ -99,6 +99,30 @@
     "en": ["Delete tool", "Delete a registered tool from the App."],
     "zh": ["删除工具", "从当前 App 删除已注册的工具。"]
   },
+  "GET /v1/tools/skills/builtin": {
+    "en": ["List builtin skills", "List whitelisted platform-hosted builtin skills without exposing host paths."],
+    "zh": ["列出内置 Skills", "列出平台白名单内置 Skills（不暴露宿主机路径）。"]
+  },
+  "GET /v1/tools/skills/builtin/{builtin_name}": {
+    "en": ["Export builtin skill", "Export a whitelisted platform builtin skill so developers can copy and customize it."],
+    "zh": ["导出内置 Skill", "导出指定的平台内置 Skill，便于开发者复制与自定义。"]
+  },
+  "POST /v1/tools/skills/parse": {
+    "en": ["Parse skill upload", "Parse and validate a `SKILL.md` or `.zip` Agent Skill archive without persisting it."],
+    "zh": ["解析 Skill 上传包", "解析并校验 `SKILL.md` 或 `.zip` Agent Skill 压缩包（不落库）。"]
+  },
+  "POST /v1/tools/skills/upload": {
+    "en": ["Upload and register skill", "Upload, validate, and register a `SKILL.md` or `.zip` Agent Skill in one step."],
+    "zh": ["上传并注册 Skill", "一步完成 `SKILL.md` 或 `.zip` Agent Skill 的上传、校验与注册。"]
+  },
+  "POST /v1/tools/mcp/discover": {
+    "en": ["Discover MCP tools", "Test connectivity to a remote MCP Server and list the tools it exposes."],
+    "zh": ["发现 MCP 工具", "测试远程 MCP Server 连通性并列出其暴露的工具列表。"]
+  },
+  "POST /v1/tools/openapi/preview": {
+    "en": ["Preview OpenAPI tool", "Parse an OpenAPI specification (JSON, YAML, or URL) and preview the generated ADK tools."],
+    "zh": ["预览 OpenAPI 工具", "解析 OpenAPI 规范（JSON、YAML 或 URL）并预览生成的 ADK 工具。"]
+  },
   "GET /v1/sandboxes": {
     "en": ["List sandboxes", "List managed execution sandboxes visible to the caller, with status, TTL, backend type, and resource limits."],
     "zh": ["列出沙箱", "列出当前调用方可见的托管执行沙箱，包含状态、TTL、后端类型与资源上限。"]

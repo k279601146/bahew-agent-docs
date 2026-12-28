@@ -57,6 +57,7 @@ TAG_ORDER = [
 PUBLIC_OPS = {
     "GET /healthz",
     "GET /readyz",
+    "GET /v1/platform/auth/config",
     "POST /v1/platform/auth/register",
     "POST /v1/platform/auth/login",
     "POST /v1/platform/auth/refresh",
@@ -84,6 +85,8 @@ PLATFORM_ONLY_OPS = {
     "GET /v1/platform/dashboard/overview",
     "GET /v1/platform/dashboard/apps/{app_id}/analytics",
     "GET /v1/platform/dashboard/runs",
+    "GET /v1/platform/billing/wallet",
+    "GET /v1/platform/billing/ledger",
 }
 
 ADMIN_OR_PLATFORM_PREFIXES = (
@@ -95,6 +98,8 @@ ADMIN_OR_PLATFORM_EXACT = {
     "POST /v1/platform/apps/{app_id}/wallet/topup",
     "PATCH /v1/platform/apps/{app_id}/wallet",
     "POST /v1/platform/apps/{app_id}/subscription",
+    "POST /v1/platform/users/{user_id}/wallet/topup",
+    "PATCH /v1/platform/users/{user_id}/wallet",
     "POST /v1/apps",
 }
 

@@ -76,25 +76,75 @@ Bahew Agent 内置媒体生成管线与完整的 C 端商业化计费闭环：�
 
 积分扣减使用行锁（`SELECT ... FOR UPDATE`）与幂等键防止重复入账。媒体生成执行双层防白嫖校验：用户积分充足；若开启 `enforce_balance`，同时校验应用钱包余额充足。
 
-## 套餐与应用钱包
+## 开发者共享主钱包、$1.00 试用金与 BYOK 免扣
+
+Bahew Agent 会将每个 App 解析到以下两类钱包之一：
+
+- **开发者共享主钱包（`wallet_scope: "developer"`）**：同一平台开发者名下的所有 App 共享一个 `developer_credit_wallets` 主钱包，同时包含永久充值余额（`paid_balance_micros`）与限时试用金（`trial_balance_micros`）。
+- **应用独立钱包（`wallet_scope: "app"`）**：无 owner 的存量或管理端直建 App（`owner_user_id: null`）继续使用各自独立的 `credit_wallets` 钱包。
+
+### 注册即赠 $1.00 试用金（30 天有效）
+
+符合条件的新平台开发者通过 `POST /v1/platform/auth/register` 注册后，无需等待邮箱验证即可自动获赠 **$1.00**（`1,000,000` micros，有效期 **30 天**）。计费时优先扣减未过期的试用金，再扣减永久充值余额。
+
+注册阶段内置的防刷策略：
+
+- 拦截常见一次性临时邮箱域名，返回 `400 DISPOSABLE_EMAIL_NOT_ALLOWED`。
+- 对邮箱别名进行归一化去重（例如 Gmail 点号与 `+tag` 后缀），同一归一化邮箱仅发放一次试用金。
+- 生产环境按注册 IP（`register_ip`）限制试用金领取次数。
+- 可选启用 Cloudflare Turnstile 人机验证：前端通过 `GET /v1/platform/auth/config` 动态拉取配置，并在注册时传入 `turnstile_token`。
+
+首次产生真实充值前（`has_paid_topup: false`），试用账号受以下保护限制：
+
+- **文本模型白名单**：仅限低成本经济/Flash 模型（`*flash*`、`*mini*`、`*haiku*`、`*lite*`、`*nano*`、`*small*`、`*turbo*`、`deepseek-chat`、`gemma*`、`mock*`），调用其他模型返回 `402 TRIAL_MODEL_RESTRICTED`。
+- **平台媒体生成拦截**：未充值试用账号禁止消耗平台托管生图/生视频（返回 `402 TRIAL_MEDIA_RESTRICTED`）。
+- **试用限流**：名下所有 App 共享 `10 req/min` RPM 与 `200,000 tokens/day` 日 Token 上限。
+- 严格计费模式下，免费套餐额度不会在 $1.00 试用金之上重复叠加；任意付费充值或超管入账后即解锁全部平台模型与媒体能力。
+
+### BYOK 免检与免扣
+
+当 App 通过 `/v1/credentials` 配置了有效的自有模型或网关密钥，且本次 Run、Live 会话或媒体调用实际走 BYOK 密钥时，Bahew Agent 会**跳过钱包余额拦截、试用模型/媒体限制与单应用月预算检查**，并且从平台钱包扣除 **$0**。RPM、TPM 与并发限流仍正常生效。
+
+### 单应用月预算上限
+
+由于开发者名下所有 App 共享同一个主钱包，你可以在创建 App（`POST /v1/apps`）或后续更新（`PATCH /v1/apps/{app_id}` 的 `settings.monthly_budget_micros`）时设置 `monthly_budget_micros`（`0` 表示不限），防止单个测试应用耗尽全部余额。达到预算上限后，非 BYOK 请求会返回 `402 APP_BUDGET_EXCEEDED`。
+
+## 套餐与计费钱包
 
 | 接口 | 鉴权 | 作用 |
 | --- | --- | --- |
 | `GET /v1/billing/plans` | 公开 | 列出有效套餐（自动初始化 `free`、`pro`、`enterprise`）。 |
 | `GET /v1/billing/subscription` | App 凭据 | 当前 App 订阅信息。 |
-| `POST /v1/billing/subscription` | App 凭据 | 订阅或切换套餐（`plan_slug`，可选 `enforce_balance`），同步配额与月度积分。 |
-| `GET /v1/billing/wallet` | App 凭据 | 钱包余额（微单位 `balance_micros`）、币种、`enforce_balance`、`credit_usd_micros_rate`。 |
-| `PATCH /v1/billing/wallet` | App 凭据 | 切换 `enforce_balance`。 |
-| `POST /v1/billing/wallet/topup` | App 凭据 | 钱包充值：`amount_micros`，可选 `description`。 |
-| `GET /v1/billing/ledger` | App 凭据 | 钱包流水（充值与 Run 扣费）。 |
+| `POST /v1/billing/subscription` | App 凭据 | 订阅或切换套餐（`plan_slug`，可选超管 `enforce_balance`），同步配额与月度积分。 |
+| `GET /v1/billing/wallet` | App 凭据 | 解析后的钱包信息（`wallet_scope`、`balance_micros`、`paid_balance_micros`、`trial_active_micros`、`trial_expires_at`、`is_trial_restricted`、`monthly_budget_micros`、`monthly_spent_micros`、`enforce_balance`）。 |
+| `PATCH /v1/billing/wallet` | 超级管理员 | 切换解析后钱包的 `enforce_balance`。 |
+| `POST /v1/billing/wallet/topup` | App 凭据 / 超管 | 钱包充值：`amount_micros`，可选 `description`。 |
+| `GET /v1/billing/ledger` | App 凭据 | 解析后钱包流水（试用金、充值、退款与 Run 扣费）。 |
+| `GET /v1/platform/billing/wallet` | 平台 JWT | 当前开发者名下所有 App 共享的主钱包信息。 |
+| `GET /v1/platform/billing/ledger` | 平台 JWT | 当前开发者共享主钱包的跨 App 流水（含 `app_id`）。 |
 | `POST /v1/billing/checkout-session` | App 凭据 | 创建 Stripe Checkout 会话（`kind` 为套餐或充值）或开发模式会话。 |
 | `POST /v1/billing/webhooks/stripe` | 验签 | Stripe Webhook（校验 `Stripe-Signature`），幂等完成订阅与充值入账。 |
 
 平台超级管理员接口：
 
 - `POST /v1/platform/plans` — 创建或更新自定义套餐。
-- `POST /v1/platform/apps/{app_id}/wallet/topup` 与 `PATCH /v1/platform/apps/{app_id}/wallet` — 调整任意 App 钱包。
+- `POST /v1/platform/apps/{app_id}/wallet/topup` 与 `PATCH /v1/platform/apps/{app_id}/wallet` — 调整任意 App 解析后的钱包。
+- `POST /v1/platform/users/{user_id}/wallet/topup` 与 `PATCH /v1/platform/users/{user_id}/wallet` — 直接为指定开发者主钱包充值或切换强校验开关。
 - `POST /v1/platform/apps/{app_id}/subscription` — 直接为任意 App 分配套餐。
+- `POST /v1/apps` 支持超管传入 `initial_balance_micros` 与 `enforce_balance`。
+
+### 402 计费错误码速查
+
+所有计费拦截均返回 HTTP `402` 与清晰的 `error.code`。客户端应区分终端用户积分不足与服务侧欠费/限额，避免在 App 或开发者钱包欠费时误导终端用户看广告或充值。
+
+| `error.code` | 作用层级 | 含义 | 推荐处理方式 |
+| --- | --- | --- | --- |
+| `USER_CREDITS_INSUFFICIENT` | 终端用户 | 终端用户个人媒体积分不足 | 引导终端用户充值或获取积分。 |
+| `DEVELOPER_WALLET_EXHAUSTED` | 开发者 | 开发者共享主钱包余额为 0 或试用金已过期 | 配置 BYOK 密钥或为开发者主钱包充值。 |
+| `APP_WALLET_EXHAUSTED` | App | 独立 App 钱包余额为 0 | 配置 BYOK 密钥或为该 App 钱包充值。 |
+| `APP_BUDGET_EXCEEDED` | App | 超出该 App 的 `settings.monthly_budget_micros` 月预算上限 | 调高月预算或切换至 BYOK 密钥。 |
+| `TRIAL_MODEL_RESTRICTED` | 试用限制 | 未充值试用账号调用了非白名单文本模型 | 切换为经济/Flash 模型、配置 BYOK 或充值解锁。 |
+| `TRIAL_MEDIA_RESTRICTED` | 试用限制 | 未充值试用账号调用了平台托管生图/生视频 | 配置自有 BYOK 媒体网关或充值解锁。 |
 
 ## 用量与可观测性
 

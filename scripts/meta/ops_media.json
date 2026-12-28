@@ -35,6 +35,10 @@
     "en": ["Update platform gateway binding (admin)", "Partially update a platform media gateway binding."],
     "zh": ["修改平台网关绑定（超管）", "局部更新平台媒体网关绑定。"]
   },
+  "DELETE /v1/platform/media/gateways/{binding_id}": {
+    "en": ["Delete platform gateway binding (admin)", "Delete a platform-level media gateway binding."],
+    "zh": ["删除平台网关绑定（超管）", "删除平台级媒体网关绑定。"]
+  },
   "POST /v1/platform/media/gateways/sync-openai-models": {
     "en": ["Sync OpenAI image models (admin)", "Discover image models from the configured OpenAI-compatible gateway and upsert them into the platform media model catalog."],
     "zh": ["同步 OpenAI 图片模型（超管）", "从已配置的 OpenAI 兼容网关发现图片模型，并写入平台媒体模型目录。"]
@@ -86,6 +90,10 @@
   "DELETE /v1/apps/media/gateways/{binding_id}": {
     "en": ["Delete App gateway binding", "Delete an App-owned media gateway binding."],
     "zh": ["删除 App 网关绑定", "删除应用自有媒体网关绑定。"]
+  },
+  "POST /v1/apps/media/gateways/{binding_id}/reset-health": {
+    "en": ["Reset App gateway health", "Reset Redis cooldown circuit-breaker state for an App-owned private media gateway binding."],
+    "zh": ["重置 App 网关健康状态", "清除应用私有媒体网关绑定的 Redis 熔断冷却状态。"]
   },
   "POST /v1/apps/media/gateways/probe": {
     "en": ["Probe App media gateway", "Zero-cost connectivity and capability probe that auto-detects the gateway protocol family (image/video) and available models."],

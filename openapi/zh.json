@@ -54,13 +54,36 @@
         "security": []
       }
     },
+    "/v1/platform/auth/config": {
+      "get": {
+        "tags": [
+          "平台认证"
+        ],
+        "summary": "获取注册配置",
+        "description": "返回公开注册配置：是否启用 Cloudflare Turnstile、site key，以及新开发者自动赠送的试用金金额与有效期天数。",
+        "operationId": "get_platform_auth_config_v1_platform_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAuthConfigResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/platform/auth/register": {
       "post": {
         "tags": [
           "平台认证"
         ],
         "summary": "注册平台开发者",
-        "description": "使用邮箱、密码与显示名创建平台开发者账号，并签发平台 JWT 与 Refresh Token。非生产环境会直接返回邮箱验证令牌。",
+        "description": "使用邮箱、密码、显示名与可选 `turnstile_token` 创建平台开发者账号。符合条件的新账号无需等待邮箱验证即可自动获赠 $1.00 共享试用金（30 天有效）。接口会拦截一次性临时邮箱域名（`DISPOSABLE_EMAIL_NOT_ALLOWED`），并对 Gmail 点号/`+` 别名归一化去重以防重复领取试用金。",
         "operationId": "register_platform_user_v1_platform_auth_register_post",
         "requestBody": {
           "content": {
@@ -731,65 +754,6 @@
         ]
       }
     },
-    "/v1/platform/admin/gateways/import-env": {
-      "post": {
-        "tags": [
-          "平台网关"
-        ],
-        "summary": "从环境变量导入平台网关",
-        "description": "将服务器 `.env` 中非空的网关配置导入加密的 PostgreSQL 存储。",
-        "operationId": "import_platform_gateways_from_env_v1_platform_admin_gateways_import_env_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportEnvGatewaysRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportEnvGatewaysResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "凭据缺失、过期、已吊销或无效。"
-          },
-          "403": {
-            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
-          },
-          "429": {
-            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
-          }
-        },
-        "security": [
-          {
-            "platformAdminKey": []
-          },
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
     "/v1/platform/admin/gateways/probe": {
       "post": {
         "tags": [
@@ -849,13 +813,121 @@
         ]
       }
     },
+    "/v1/platform/admin/gateways/media-health": {
+      "get": {
+        "tags": [
+          "平台网关"
+        ],
+        "summary": "查看平台媒体网关健康状态",
+        "description": "返回平台图片/视频网关的实时 Redis 熔断健康状态。",
+        "operationId": "get_media_gateway_health_v1_platform_admin_gateways_media_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaGatewayHealthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/admin/gateways/media-health/reset": {
+      "post": {
+        "tags": [
+          "平台网关"
+        ],
+        "summary": "重置平台媒体网关健康状态",
+        "description": "清除指定或全部平台媒体网关的 Redis 熔断冷却状态。",
+        "operationId": "reset_media_gateway_health_v1_platform_admin_gateways_media_health_reset_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetMediaGatewayHealthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaGatewayHealthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/v1/apps": {
       "post": {
         "tags": [
           "应用与认证"
         ],
         "summary": "创建 App",
-        "description": "注册新的租户 App，一次响应内完成默认服务用户、`sk-app-*` API Key 与管理 JWT 的初始化。",
+        "description": "注册新的租户 App，一次响应内完成默认服务用户、`sk-app-*` API Key 与管理 JWT 的初始化。所有开发者均可传入可选 `monthly_budget_micros` 设置月预算上限；超级管理员还可指定 `initial_balance_micros` 与 `enforce_balance`。",
         "operationId": "create_app_v1_apps_post",
         "requestBody": {
           "required": true,
@@ -4938,6 +5010,569 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Optimize Agent Endpoint V1 Agents  Agent Id  Optimize Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/builtin": {
+      "get": {
+        "tags": [
+          "工具与 MCP 注册表"
+        ],
+        "summary": "列出内置 Skills",
+        "description": "列出平台白名单内置 Skills（不暴露宿主机路径）。",
+        "operationId": "list_platform_builtin_skills_v1_tools_skills_builtin_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BuiltinSkillSummary"
+                  },
+                  "title": "Response List Platform Builtin Skills V1 Tools Skills Builtin Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/builtin/{builtin_name}": {
+      "get": {
+        "tags": [
+          "工具与 MCP 注册表"
+        ],
+        "summary": "导出内置 Skill",
+        "description": "导出指定的平台内置 Skill，便于开发者复制与自定义。",
+        "operationId": "get_platform_builtin_skill_for_copy_v1_tools_skills_builtin__builtin_name__get",
+        "parameters": [
+          {
+            "name": "builtin_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Builtin Name"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillParseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/parse": {
+      "post": {
+        "tags": [
+          "工具与 MCP 注册表"
+        ],
+        "summary": "解析 Skill 上传包",
+        "description": "解析并校验 `SKILL.md` 或 `.zip` Agent Skill 压缩包（不落库）。",
+        "operationId": "parse_skill_upload_v1_tools_skills_parse_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_skill_upload_v1_tools_skills_parse_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillParseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/upload": {
+      "post": {
+        "tags": [
+          "工具与 MCP 注册表"
+        ],
+        "summary": "上传并注册 Skill",
+        "description": "一步完成 `SKILL.md` 或 `.zip` Agent Skill 的上传、校验与注册。",
+        "operationId": "upload_skill_tool_v1_tools_skills_upload_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_skill_tool_v1_tools_skills_upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/mcp/discover": {
+      "post": {
+        "tags": [
+          "工具与 MCP 注册表"
+        ],
+        "summary": "发现 MCP 工具",
+        "description": "测试远程 MCP Server 连通性并列出其暴露的工具列表。",
+        "operationId": "discover_mcp_tools_v1_tools_mcp_discover_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpDiscoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpDiscoverResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/openapi/preview": {
+      "post": {
+        "tags": [
+          "工具与 MCP 注册表"
+        ],
+        "summary": "预览 OpenAPI 工具",
+        "description": "解析 OpenAPI 规范（JSON、YAML 或 URL）并预览生成的 ADK 工具。",
+        "operationId": "preview_openapi_tool_v1_tools_openapi_preview_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenApiPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiPreviewResponse"
                 }
               }
             }
@@ -10382,6 +11017,286 @@
         ]
       }
     },
+    "/v1/memories/profile": {
+      "get": {
+        "tags": [
+          "长期记忆"
+        ],
+        "summary": "获取用户记忆画像",
+        "description": "返回当前用户的跨会话结构化记忆画像 `UserProfileData`。",
+        "operationId": "get_user_memory_profile_v1_memories_profile_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserMemoryProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "长期记忆"
+        ],
+        "summary": "写入用户记忆画像",
+        "description": "安全扫描并写入/更新当前用户的跨会话结构化记忆画像。",
+        "operationId": "upsert_user_memory_profile_v1_memories_profile_put",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertUserMemoryProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserMemoryProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/memories/dream-review": {
+      "post": {
+        "tags": [
+          "长期记忆"
+        ],
+        "summary": "触发记忆整理复盘",
+        "description": "合并整理零散记忆并刷新当前用户的 `UserProfileData` 画像。",
+        "operationId": "trigger_user_dream_review_v1_memories_dream_review_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunDreamReviewRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DreamReviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
     "/v1/memories/{memory_id}": {
       "put": {
         "tags": [
@@ -13401,6 +14316,59 @@
             "bearerAuth": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "媒体与积分"
+        ],
+        "summary": "删除平台网关绑定（超管）",
+        "operationId": "admin_delete_gateway_binding_v1_platform_media_gateways__binding_id__delete",
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Binding Id"
+            },
+            "description": "网关绑定标识。"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "description": "删除平台级媒体网关绑定。",
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/v1/platform/media/gateways/sync-openai-models": {
@@ -14706,6 +15674,104 @@
           }
         },
         "description": "删除应用自有媒体网关绑定。",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/apps/media/gateways/{binding_id}/reset-health": {
+      "post": {
+        "tags": [
+          "媒体与积分"
+        ],
+        "summary": "重置 App 网关健康状态",
+        "description": "清除应用私有媒体网关绑定的 Redis 熔断冷却状态。",
+        "operationId": "app_reset_gateway_binding_health_v1_apps_media_gateways__binding_id__reset_health_post",
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Binding Id"
+            },
+            "description": "网关绑定标识。"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response App Reset Gateway Binding Health V1 Apps Media Gateways  Binding Id  Reset Health Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -18183,7 +19249,7 @@
           "计费与套餐"
         ],
         "summary": "订阅或切换套餐",
-        "description": "为当前 App 订阅套餐（`plan_slug`）或切换套餐，同步配额与月度积分，可选 `enforce_balance`。",
+        "description": "为当前 App 订阅套餐（`plan_slug`）或切换套餐，同步配额与月度积分，可选 `enforce_balance`（仅超管生效）。严格计费模式下，免费套餐额度不会在开发者 $1.00 试用金之上重复叠加。",
         "operationId": "subscribe_or_change_plan_v1_billing_subscription_post",
         "parameters": [
           {
@@ -18281,7 +19347,7 @@
         "tags": [
           "计费与套餐"
         ],
-        "summary": "获取 App 钱包",
+        "summary": "获取计费钱包",
         "operationId": "get_app_wallet_v1_billing_wallet_get",
         "parameters": [
           {
@@ -18350,7 +19416,7 @@
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
           }
         },
-        "description": "返回 App 钱包余额（微单位 `balance_micros`）、币种、余额校验开关与积分换算比例。",
+        "description": "返回当前 App 解析后的钱包（`wallet_scope`：开发者自有 App 共享 `developer` 主钱包，无 owner 的独立 App 使用 `app` 钱包），包含 `balance_micros`、`paid_balance_micros`、`trial_active_micros`、`trial_expires_at`、`is_trial_restricted`、`monthly_budget_micros`、`monthly_spent_micros` 与强校验开关。",
         "security": [
           {
             "bearerAuth": []
@@ -18644,6 +19710,273 @@
               "title": "App Id"
             },
             "description": "App 标识（UUID）。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWalletRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/billing/wallet": {
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "获取开发者共享主钱包",
+        "description": "返回当前平台开发者名下所有 App 共享的主钱包信息，包括永久余额、有效试用金、到期时间与试用限制状态。",
+        "operationId": "get_developer_wallet_v1_platform_billing_wallet_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/billing/ledger": {
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "列出开发者共享钱包流水",
+        "description": "列出当前平台开发者名下所有 App 的共享钱包流水，关联应用的记录会附带 `app_id`。",
+        "operationId": "list_developer_wallet_ledger_v1_platform_billing_ledger_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "返回记录的最大数量。"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "分页跳过的记录数量。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LedgerEntryResponse"
+                  },
+                  "title": "Response List Developer Wallet Ledger V1 Platform Billing Ledger Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/users/{user_id}/wallet/topup": {
+      "post": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "充值开发者主钱包（超管）",
+        "description": "直接为指定平台开发者的共享主钱包入账并解锁付费能力（`has_paid_topup=true`）。需要超级管理员 JWT 或 `X-Platform-Admin-Key`。",
+        "operationId": "platform_admin_topup_developer_wallet_v1_platform_users__user_id__wallet_topup_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            },
+            "description": "终端用户标识（UUID）。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopupWalletRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/users/{user_id}/wallet": {
+      "patch": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "更新开发者主钱包（超管）",
+        "description": "切换指定平台开发者共享主钱包的 `enforce_balance` 开关。需要超级管理员 JWT 或 `X-Platform-Admin-Key`。",
+        "operationId": "platform_admin_update_developer_wallet_v1_platform_users__user_id__wallet_patch",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            },
+            "description": "终端用户标识（UUID）。"
           }
         ],
         "requestBody": {
@@ -19027,7 +20360,7 @@
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
           }
         },
-        "description": "返回 App 钱包流水：充值、调整与 Run 扣费记录。",
+        "description": "返回当前 App 解析后钱包的流水记录（开发者自有 App 返回共享主钱包流水，独立 App 返回应用流水），包括试用金发放、充值、调整、退款与 Run 扣费。",
         "security": [
           {
             "bearerAuth": []
@@ -20647,6 +21980,21 @@
         "title": "BindAgentToAppRequest",
         "description": "将可复用 Agent 绑定到目标 App 并可选覆盖配置。"
       },
+      "Body_parse_skill_upload_v1_tools_skills_parse_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "通过 `multipart/form-data` 上传的二进制文件。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_skill_upload_v1_tools_skills_parse_post"
+      },
       "Body_upload_file_v1_files_post": {
         "properties": {
           "file": {
@@ -20680,6 +22028,142 @@
         ],
         "title": "Body_upload_file_v1_files_post",
         "description": "向 `/v1/files` 上传文件的 `multipart/form-data` 表单。"
+      },
+      "Body_upload_skill_tool_v1_tools_skills_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "通过 `multipart/form-data` 上传的二进制文件。"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "URL 友好的唯一标识。"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "is_enabled": {
+            "type": "boolean",
+            "title": "Is Enabled",
+            "default": true,
+            "description": "记录是否启用。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_skill_tool_v1_tools_skills_upload_post"
+      },
+      "BuiltinSkillSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "compatibility": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatibility"
+          },
+          "allowed_tools": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Tools"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References"
+          },
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "scripts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scripts"
+          },
+          "has_scripts": {
+            "type": "boolean",
+            "title": "Has Scripts",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "BuiltinSkillSummary"
       },
       "CheckoutSessionRequest": {
         "properties": {
@@ -21325,6 +22809,46 @@
             "title": "Max Concurrent Runs",
             "default": 10,
             "description": "App 允许的排队中与运行中 Run 总数上限。"
+          },
+          "monthly_budget_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget Micros",
+            "description": "可选的单 App 月预算上限（微美元，`0` 表示不限）。"
+          },
+          "initial_balance_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Balance Micros",
+            "description": "仅超级管理员可指定的初始入账余额（微美元）。"
+          },
+          "enforce_balance": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforce Balance",
+            "description": "仅超级管理员可指定的余额强拦截开关（`true` 时欠费拦截新 Run）。"
           }
         },
         "type": "object",
@@ -22017,6 +23541,26 @@
         "title": "DeveloperMessage",
         "description": "Instructions from the application developer."
       },
+      "DiscoveredToolItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": "",
+            "description": "可读描述。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DiscoveredToolItem"
+      },
       "DocumentPart": {
         "properties": {
           "type": {
@@ -22079,6 +23623,63 @@
         ],
         "title": "DocumentPart",
         "description": "A document part."
+      },
+      "DreamReviewResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "生命周期状态。"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id",
+            "description": "所属 App 的标识。"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id",
+            "description": "所属终端用户的标识。"
+          },
+          "profile_updated": {
+            "type": "boolean",
+            "title": "Profile Updated",
+            "default": false
+          },
+          "merged": {
+            "type": "integer",
+            "title": "Merged",
+            "default": 0
+          },
+          "deleted": {
+            "type": "integer",
+            "title": "Deleted",
+            "default": 0
+          },
+          "reviewed_count": {
+            "type": "integer",
+            "title": "Reviewed Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "app_id",
+          "user_id"
+        ],
+        "title": "DreamReviewResponse"
       },
       "EvalCaseInputSpec": {
         "properties": {
@@ -22699,11 +24300,6 @@
             "title": "Is Secret",
             "description": "该配置项是否加密存储并在响应中脱敏。"
           },
-          "env_var": {
-            "type": "string",
-            "title": "Env Var",
-            "description": "对应的服务端环境变量名称。"
-          },
           "label": {
             "type": "string",
             "title": "Label",
@@ -22757,7 +24353,6 @@
             "type": "string",
             "enum": [
               "database",
-              "env",
               "default"
             ],
             "title": "Source",
@@ -22821,7 +24416,6 @@
           "category",
           "value_type",
           "is_secret",
-          "env_var",
           "label",
           "description",
           "is_configured",
@@ -22907,51 +24501,6 @@
         ],
         "title": "ImagePart",
         "description": "An image part."
-      },
-      "ImportEnvGatewaysRequest": {
-        "properties": {
-          "overwrite": {
-            "type": "boolean",
-            "title": "Overwrite",
-            "default": false,
-            "description": "为 `true` 时使用环境变量值覆盖数据库中已有的网关配置。"
-          }
-        },
-        "type": "object",
-        "title": "ImportEnvGatewaysRequest",
-        "description": "从服务器环境变量导入平台网关配置的选项。"
-      },
-      "ImportEnvGatewaysResponse": {
-        "properties": {
-          "imported_keys": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Imported Keys",
-            "description": "从环境变量成功导入的网关配置键列表。"
-          },
-          "skipped_keys": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Skipped Keys",
-            "description": "环境变量导入过程中跳过的网关配置键列表。"
-          },
-          "snapshot": {
-            "$ref": "#/components/schemas/PlatformGatewaySettingsResponse",
-            "description": "导入完成后更新的平台网关配置快照。"
-          }
-        },
-        "type": "object",
-        "required": [
-          "imported_keys",
-          "skipped_keys",
-          "snapshot"
-        ],
-        "title": "ImportEnvGatewaysResponse",
-        "description": "列出已导入与已跳过网关配置键的结果摘要。"
       },
       "IngestDocumentRequest": {
         "properties": {
@@ -23655,6 +25204,19 @@
             "title": "Balance After Micros",
             "description": "本条流水记账后的钱包余额（微单位）。"
           },
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id",
+            "description": "所属 App 的标识。"
+          },
           "reference_type": {
             "anyOf": [
               {
@@ -23711,6 +25273,247 @@
         ],
         "title": "LedgerEntryResponse",
         "description": "单条 App 钱包流水记录（充值、调整或 Run 扣费）。"
+      },
+      "McpDiscoverRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Url",
+            "description": "目标 URL。"
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headers"
+          },
+          "timeout": {
+            "type": "number",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Timeout",
+            "default": 10.0
+          },
+          "use_mcp_resources": {
+            "type": "boolean",
+            "title": "Use Mcp Resources",
+            "default": false
+          },
+          "tool_name_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Name Prefix"
+          },
+          "allow_private_network_access": {
+            "type": "boolean",
+            "title": "Allow Private Network Access",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "McpDiscoverRequest"
+      },
+      "McpDiscoverResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "操作是否成功。"
+          },
+          "transport": {
+            "type": "string",
+            "title": "Transport"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms",
+            "description": "延迟（毫秒）。"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredToolItem"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "操作失败时的错误码或错误信息。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "transport",
+          "latency_ms"
+        ],
+        "title": "McpDiscoverResponse"
+      },
+      "MediaGatewayHealthItem": {
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel Id"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Modality",
+            "description": "媒体模态：`image` 或 `video`。"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "platform_primary",
+              "platform_fallback"
+            ],
+            "title": "Source"
+          },
+          "fallback_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Id"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "cooldown"
+            ],
+            "title": "Status",
+            "description": "生命周期状态。"
+          },
+          "cooldown_remaining_seconds": {
+            "type": "integer",
+            "title": "Cooldown Remaining Seconds",
+            "default": 0
+          },
+          "fail_count": {
+            "type": "integer",
+            "title": "Fail Count",
+            "default": 0
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error",
+            "description": "最近一次错误信息（如有）。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel_id",
+          "modality",
+          "name",
+          "source",
+          "status"
+        ],
+        "title": "MediaGatewayHealthItem"
+      },
+      "MediaGatewayHealthResponse": {
+        "properties": {
+          "cooldown_seconds": {
+            "type": "integer",
+            "title": "Cooldown Seconds"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MediaGatewayHealthItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "配置项列表。"
+          },
+          "cleared_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleared Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cooldown_seconds"
+        ],
+        "title": "MediaGatewayHealthResponse"
       },
       "MemoryItemResponse": {
         "properties": {
@@ -23973,6 +25776,129 @@
         ],
         "title": "ModelProviderInfo",
         "description": "模型供应商可用性、支持模型列表、BYOK 状态与 Live BIDI 支持情况。"
+      },
+      "OpenApiPreviewRequest": {
+        "properties": {
+          "spec_dict": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Dict"
+          },
+          "spec_str": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Str"
+          },
+          "spec_str_type": {
+            "type": "string",
+            "enum": [
+              "json",
+              "yaml"
+            ],
+            "title": "Spec Str Type",
+            "default": "json"
+          },
+          "spec_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Url"
+          },
+          "tool_name_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Name Prefix"
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headers"
+          }
+        },
+        "type": "object",
+        "title": "OpenApiPreviewRequest"
+      },
+      "OpenApiPreviewResponse": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "标题。"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "版本号。"
+          },
+          "servers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Servers"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredToolItem"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "spec_dict": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Spec Dict"
+          }
+        },
+        "type": "object",
+        "title": "OpenApiPreviewResponse"
       },
       "OptimizeAgentRequest": {
         "properties": {
@@ -24329,6 +26255,39 @@
         "title": "PlatformAdminUserItemResponse",
         "description": "向超级管理员返回的平台用户摘要，包含名下 App 数量。"
       },
+      "PlatformAuthConfigResponse": {
+        "properties": {
+          "turnstile_enabled": {
+            "type": "boolean",
+            "title": "Turnstile Enabled",
+            "default": false
+          },
+          "turnstile_site_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Site Key"
+          },
+          "trial_credits_micros": {
+            "type": "integer",
+            "title": "Trial Credits Micros",
+            "default": 0
+          },
+          "trial_expire_days": {
+            "type": "integer",
+            "title": "Trial Expire Days",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "title": "PlatformAuthConfigResponse",
+        "description": "公开注册配置：Turnstile 启用状态、site key 以及开发者试用金配置。"
+      },
       "PlatformAuthTokenResponse": {
         "properties": {
           "access_token": {
@@ -24514,6 +26473,18 @@
             "minLength": 1,
             "title": "Display Name",
             "description": "可读显示名称。"
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
           }
         },
         "type": "object",
@@ -24815,6 +26786,17 @@
             "title": "Target",
             "description": "要探测的网关目标标识，例如模型或媒体供应商。"
           },
+          "fallback_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Id"
+          },
           "api_base": {
             "anyOf": [
               {
@@ -25042,6 +27024,23 @@
         "type": "object",
         "title": "RenewSandboxRequest",
         "description": "续期沙箱时指定新 TTL（秒）的请求体。"
+      },
+      "ResetMediaGatewayHealthRequest": {
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          }
+        },
+        "type": "object",
+        "title": "ResetMediaGatewayHealthRequest"
       },
       "RestGenerateImageRequest": {
         "properties": {
@@ -25752,6 +27751,31 @@
         "title": "RunAgentInput",
         "description": "官方 AG-UI 1.0 执行输入信封。"
       },
+      "RunDreamReviewRequest": {
+        "properties": {
+          "lookback_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Lookback Hours",
+            "default": 24
+          },
+          "memory_limit": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Memory Limit",
+            "default": 100
+          },
+          "consolidate": {
+            "type": "boolean",
+            "title": "Consolidate",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "RunDreamReviewRequest"
+      },
       "RunResponse": {
         "properties": {
           "id": {
@@ -26422,6 +28446,121 @@
         ],
         "title": "SearchMemoryRequest",
         "description": "记忆混合检索参数：查询文本、返回数量与可选过滤条件。"
+      },
+      "SkillParseResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "suggested_slug": {
+            "type": "string",
+            "title": "Suggested Slug"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "instructions": {
+            "type": "string",
+            "title": "Instructions"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "compatibility": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatibility"
+          },
+          "allowed_tools": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Tools"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata",
+            "description": "随记录保存的任意 JSON 元数据。"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References"
+          },
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "scripts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scripts"
+          },
+          "has_scripts": {
+            "type": "boolean",
+            "title": "Has Scripts",
+            "default": false
+          },
+          "skipped_binary_assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped Binary Assets"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "自由配置对象。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "suggested_slug",
+          "description",
+          "instructions"
+        ],
+        "title": "SkillParseResponse"
       },
       "SubscribeRequest": {
         "properties": {
@@ -28689,6 +30828,47 @@
         "title": "UpsertUserCredentialRequest",
         "description": "按终端用户存储的第三方工具 OAuth 或 API Key 凭据。"
       },
+      "UpsertUserMemoryProfileRequest": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Summary",
+            "default": ""
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Role",
+            "default": "",
+            "description": "账号角色，如 `developer` 或 `superadmin`。"
+          },
+          "working_style": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Working Style",
+            "default": ""
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Interests"
+          },
+          "durable_facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Durable Facts"
+          }
+        },
+        "type": "object",
+        "title": "UpsertUserMemoryProfileRequest"
+      },
       "UrlSource": {
         "properties": {
           "type": {
@@ -28776,6 +30956,40 @@
         ],
         "title": "UserCredentialSummaryResponse",
         "description": "用户第三方工具凭据的元数据摘要（绝不包含明文令牌）。"
+      },
+      "UserMemoryProfileResponse": {
+        "properties": {
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserProfileData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rendered_markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rendered Markdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exists"
+        ],
+        "title": "UserMemoryProfileResponse"
       },
       "UserMessage": {
         "properties": {
@@ -28890,6 +31104,43 @@
         ],
         "title": "UserMessage",
         "description": "A message from the person using the application."
+      },
+      "UserProfileData": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": "",
+            "description": "账号角色，如 `developer` 或 `superadmin`。"
+          },
+          "working_style": {
+            "type": "string",
+            "title": "Working Style",
+            "default": ""
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interests"
+          },
+          "durable_facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Durable Facts"
+          }
+        },
+        "type": "object",
+        "title": "UserProfileData",
+        "description": "Structured per-(app_id, user_id) cross-session narrative profile."
       },
       "UserProfileResponse": {
         "properties": {
@@ -29415,8 +31666,15 @@
             "description": "唯一标识（UUID）。"
           },
           "app_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "App Id",
             "description": "所属 App 的标识。"
           },
@@ -29458,19 +31716,125 @@
             "title": "Credit Usd Micros Rate",
             "default": 1000,
             "description": "积分与美元微单位之间的换算比例。"
+          },
+          "wallet_scope": {
+            "type": "string",
+            "enum": [
+              "developer",
+              "app"
+            ],
+            "title": "Wallet Scope",
+            "default": "app"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "paid_balance_micros": {
+            "type": "integer",
+            "title": "Paid Balance Micros",
+            "default": 0
+          },
+          "trial_balance_micros": {
+            "type": "integer",
+            "title": "Trial Balance Micros",
+            "default": 0
+          },
+          "trial_active_micros": {
+            "type": "integer",
+            "title": "Trial Active Micros",
+            "default": 0
+          },
+          "trial_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Expires At"
+          },
+          "trial_expired": {
+            "type": "boolean",
+            "title": "Trial Expired",
+            "default": false
+          },
+          "has_paid_topup": {
+            "type": "boolean",
+            "title": "Has Paid Topup",
+            "default": true
+          },
+          "is_trial_restricted": {
+            "type": "boolean",
+            "title": "Is Trial Restricted",
+            "default": false
+          },
+          "monthly_budget_micros": {
+            "type": "integer",
+            "title": "Monthly Budget Micros",
+            "default": 0
+          },
+          "monthly_spent_micros": {
+            "type": "integer",
+            "title": "Monthly Spent Micros",
+            "default": 0
+          },
+          "trial_rpm_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Rpm Limit"
+          },
+          "trial_daily_token_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Daily Token Limit"
+          },
+          "trial_allowed_model_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trial Allowed Model Patterns"
+          },
+          "trial_media_blocked": {
+            "type": "boolean",
+            "title": "Trial Media Blocked",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "id",
-          "app_id",
           "balance_micros",
           "currency",
           "enforce_balance",
           "updated_at"
         ],
         "title": "WalletResponse",
-        "description": "App 钱包余额与计费控制项，金额以微单位存储。"
+        "description": "解析后的计费钱包（开发者自有 App 共享 `developer` 主钱包，独立 App 使用 `app` 钱包），包含永久余额、有效试用金、到期时间、试用限制状态与当月预算消耗。"
       },
       "WebhookDeliveryResponse": {
         "properties": {

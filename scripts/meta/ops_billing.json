@@ -12,12 +12,12 @@
     "zh": ["获取 App 订阅", "返回当前 App 的套餐、状态、周期与生效配额。"]
   },
   "POST /v1/billing/subscription": {
-    "en": ["Subscribe or change plan", "Subscribe the authenticated App to a plan (`plan_slug`) or switch plans, syncing quotas and monthly credits. Optional `enforce_balance`."],
-    "zh": ["订阅或切换套餐", "为当前 App 订阅套餐（`plan_slug`）或切换套餐，同步配额与月度积分，可选 `enforce_balance`。"]
+    "en": ["Subscribe or change plan", "Subscribe the authenticated App to a plan (`plan_slug`) or switch plans, syncing quotas and monthly credits. Optional `enforce_balance` (superadmin only). Free plan credits do not stack on top of the developer's $1.00 trial grant in strict billing mode."],
+    "zh": ["订阅或切换套餐", "为当前 App 订阅套餐（`plan_slug`）或切换套餐，同步配额与月度积分，可选 `enforce_balance`（仅超管生效）。严格计费模式下，免费套餐额度不会在开发者 $1.00 试用金之上重复叠加。"]
   },
   "GET /v1/billing/wallet": {
-    "en": ["Get App wallet", "Return the App's wallet balance in micro-units (`balance_micros`), currency, enforcement flag, and credit conversion rate."],
-    "zh": ["获取 App 钱包", "返回 App 钱包余额（微单位 `balance_micros`）、币种、余额校验开关与积分换算比例。"]
+    "en": ["Get billing wallet", "Return the resolved wallet for the authenticated App (`wallet_scope`: `developer` shared wallet for owned Apps, or `app` standalone wallet when `owner_user_id` is null), including `balance_micros`, `paid_balance_micros`, `trial_active_micros`, `trial_expires_at`, `is_trial_restricted`, `monthly_budget_micros`, `monthly_spent_micros`, and enforcement settings."],
+    "zh": ["获取计费钱包", "返回当前 App 解析后的钱包（`wallet_scope`：开发者自有 App 共享 `developer` 主钱包，无 owner 的独立 App 使用 `app` 钱包），包含 `balance_micros`、`paid_balance_micros`、`trial_active_micros`、`trial_expires_at`、`is_trial_restricted`、`monthly_budget_micros`、`monthly_spent_micros` 与强校验开关。"]
   },
   "PATCH /v1/billing/wallet": {
     "en": ["Update App wallet", "Configure the App wallet's `enforce_balance` flag, which requires sufficient balance before billable operations."],
@@ -48,8 +48,24 @@
     "zh": ["处理 Stripe Webhook", "校验 `Stripe-Signature` HMAC 签名，并幂等地完成订阅或充值入账。"]
   },
   "GET /v1/billing/ledger": {
-    "en": ["List wallet ledger", "Return the App wallet ledger entries: top-ups, adjustments, and Run charges."],
-    "zh": ["列出钱包流水", "返回 App 钱包流水：充值、调整与 Run 扣费记录。"]
+    "en": ["List wallet ledger", "Return ledger entries for the App's resolved wallet (shared developer ledger across owned Apps, or standalone App ledger): trial grants, top-ups, adjustments, refunds, and Run charges."],
+    "zh": ["列出钱包流水", "返回当前 App 解析后钱包的流水记录（开发者自有 App 返回共享主钱包流水，独立 App 返回应用流水），包括试用金发放、充值、调整、退款与 Run 扣费。"]
+  },
+  "GET /v1/platform/billing/wallet": {
+    "en": ["Get developer shared wallet", "Return the authenticated platform developer's shared credit wallet pooled across all owned Apps, including paid balance, active trial balance, expiry, and trial restriction status."],
+    "zh": ["获取开发者共享主钱包", "返回当前平台开发者名下所有 App 共享的主钱包信息，包括永久余额、有效试用金、到期时间与试用限制状态。"]
+  },
+  "GET /v1/platform/billing/ledger": {
+    "en": ["List developer wallet ledger", "List ledger entries across all Apps owned by the authenticated platform developer, tagged with `app_id` when tied to an App."],
+    "zh": ["列出开发者共享钱包流水", "列出当前平台开发者名下所有 App 的共享钱包流水，关联应用的记录会附带 `app_id`。"]
+  },
+  "POST /v1/platform/users/{user_id}/wallet/topup": {
+    "en": ["Top up developer wallet (admin)", "Directly credit a platform developer's shared wallet and unlock paid capabilities (`has_paid_topup=true`). Requires superadmin JWT or `X-Platform-Admin-Key`."],
+    "zh": ["充值开发者主钱包（超管）", "直接为指定平台开发者的共享主钱包入账并解锁付费能力（`has_paid_topup=true`）。需要超级管理员 JWT 或 `X-Platform-Admin-Key`。"]
+  },
+  "PATCH /v1/platform/users/{user_id}/wallet": {
+    "en": ["Update developer wallet (admin)", "Toggle `enforce_balance` on a platform developer's shared wallet. Requires superadmin JWT or `X-Platform-Admin-Key`."],
+    "zh": ["更新开发者主钱包（超管）", "切换指定平台开发者共享主钱包的 `enforce_balance` 开关。需要超级管理员 JWT 或 `X-Platform-Admin-Key`。"]
   },
   "GET /v1/usage/summary": {
     "en": ["Get App usage summary", "Return aggregated token usage and billing summary for the authenticated App."],

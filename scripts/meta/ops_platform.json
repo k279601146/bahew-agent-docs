@@ -7,9 +7,13 @@
     "en": ["Readiness check", "Readiness probe that verifies PostgreSQL and Redis connectivity. Returns `200` when ready and `503` otherwise."],
     "zh": ["就绪检查", "就绪探针，检查 PostgreSQL 与 Redis 连通性。就绪返回 `200`，否则返回 `503`。"]
   },
+  "GET /v1/platform/auth/config": {
+    "en": ["Get registration config", "Return public registration configuration: whether Cloudflare Turnstile is enabled, the site key, and the automatic developer trial credit amount and expiry days."],
+    "zh": ["获取注册配置", "返回公开注册配置：是否启用 Cloudflare Turnstile、site key，以及新开发者自动赠送的试用金金额与有效期天数。"]
+  },
   "POST /v1/platform/auth/register": {
-    "en": ["Register platform user", "Create a platform developer account with email, password, and display name, then issue a platform JWT and refresh token. In non-production environments the email verification token may be returned directly."],
-    "zh": ["注册平台开发者", "使用邮箱、密码与显示名创建平台开发者账号，并签发平台 JWT 与 Refresh Token。非生产环境会直接返回邮箱验证令牌。"]
+    "en": ["Register platform user", "Create a platform developer account with email, password, display name, and optional `turnstile_token`. Eligible new accounts automatically receive a $1.00 shared trial credit (30 days) without waiting for email verification. Disposable email domains are rejected (`DISPOSABLE_EMAIL_NOT_ALLOWED`), and Gmail dot/`+tag` aliases are deduplicated so trial credits are granted once per canonical address."],
+    "zh": ["注册平台开发者", "使用邮箱、密码、显示名与可选 `turnstile_token` 创建平台开发者账号。符合条件的新账号无需等待邮箱验证即可自动获赠 $1.00 共享试用金（30 天有效）。接口会拦截一次性临时邮箱域名（`DISPOSABLE_EMAIL_NOT_ALLOWED`），并对 Gmail 点号/`+` 别名归一化去重以防重复领取试用金。"]
   },
   "POST /v1/platform/auth/login": {
     "en": ["Log in platform user", "Authenticate with email and password and receive a platform access token, refresh token, and profile."],
@@ -67,9 +71,17 @@
     "en": ["Probe platform gateway", "Test connectivity for a built-in platform gateway using provided or saved credentials."],
     "zh": ["探测平台网关", "使用传入或已保存的凭据测试平台内置网关的连通性。"]
   },
+  "GET /v1/platform/admin/gateways/media-health": {
+    "en": ["Get media gateway health", "Return live Redis circuit-breaker health status for platform image and video gateways."],
+    "zh": ["查看平台媒体网关健康状态", "返回平台图片/视频网关的实时 Redis 熔断健康状态。"]
+  },
+  "POST /v1/platform/admin/gateways/media-health/reset": {
+    "en": ["Reset media gateway health", "Clear Redis cooldown circuit-breaker state for one or all platform media gateways."],
+    "zh": ["重置平台媒体网关健康状态", "清除指定或全部平台媒体网关的 Redis 熔断冷却状态。"]
+  },
   "POST /v1/apps": {
-    "en": ["Create App", "Register a new tenant App. Bootstraps its default service user, `sk-app-*` API key, and management JWT in one response."],
-    "zh": ["创建 App", "注册新的租户 App，一次响应内完成默认服务用户、`sk-app-*` API Key 与管理 JWT 的初始化。"]
+    "en": ["Create App", "Register a new tenant App. Bootstraps its default service user, `sk-app-*` API key, and management JWT in one response. All developers can set an optional `monthly_budget_micros` cap; superadmins can additionally set `initial_balance_micros` and `enforce_balance`."],
+    "zh": ["创建 App", "注册新的租户 App，一次响应内完成默认服务用户、`sk-app-*` API Key 与管理 JWT 的初始化。所有开发者均可传入可选 `monthly_budget_micros` 设置月预算上限；超级管理员还可指定 `initial_balance_micros` 与 `enforce_balance`。"]
   },
   "GET /v1/apps": {
     "en": ["List my Apps", "List non-deleted Apps owned by the authenticated platform developer (all Apps for superadmin)."],

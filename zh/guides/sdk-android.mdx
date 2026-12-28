@@ -450,7 +450,7 @@ val chunks = sdk.knowledge.listDocumentChunks(kbId = kbId, documentId = docId, l
 | `error.kind` | HTTP | 含义 | 推荐动作 |
 | --- | --- | --- | --- |
 | `UNAUTHENTICATED` | `401` | JWT 失效且 Refresh 失败 | 清空 Keystore 并引导重新登录 / 向业务后端重新换票。 |
-| `PAYMENT_REQUIRED` | `402` | App 钱包余额不足或用户积分不足 | 提示余额不足 / 引导订阅或充值。 |
+| `PAYMENT_REQUIRED` | `402` | `USER_CREDITS_INSUFFICIENT`（终端用户积分不足）或服务侧钱包/试用/预算拦截（`APP_WALLET_EXHAUSTED`、`DEVELOPER_WALLET_EXHAUSTED`、`APP_BUDGET_EXCEEDED`、`TRIAL_MODEL_RESTRICTED`、`TRIAL_MEDIA_RESTRICTED`） | 先判断 `e.isUserCreditsInsufficient`（展示用户充值/看广告入口）与 `e.isAppBillingError`（提示服务暂不可用，**不要**误导用户看广告或充值）。 |
 | `PERMISSION_DENIED` | `403` | App 已停用、用户被禁用或模型受限 | 展示权限提示，不重试。 |
 | `QUOTA_EXCEEDED` | `429` | 触发 RPM / TPM / 并发限流 | 提示稍后重试并退避。 |
 | `CONFLICT` | `409` | 同一 `Idempotency-Key` 载荷不一致或状态冲突 | 重新生成 `Idempotency-Key` 或刷新状态。 |

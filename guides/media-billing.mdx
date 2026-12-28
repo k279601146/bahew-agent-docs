@@ -76,25 +76,75 @@ End users hold a credit wallet per App.
 
 Credit operations use row locks (`SELECT ... FOR UPDATE`) and idempotency keys to prevent double crediting. Media generation performs a two-layer check to prevent free-riding: sufficient user credits and, when `enforce_balance` is on, a sufficient App wallet balance.
 
-## Plans and App wallet
+## Developer shared wallet, $1.00 trial & BYOK exemption
+
+Bahew Agent resolves every App to a billing wallet in one of two scopes:
+
+- **Developer shared wallet (`wallet_scope: "developer"`)**: All Apps owned by the same platform developer share one `developer_credit_wallets` pool holding both permanent paid balance (`paid_balance_micros`) and expiring trial credit (`trial_balance_micros`).
+- **Standalone App wallet (`wallet_scope: "app"`)**: Legacy or admin-bootstrapped Apps with `owner_user_id: null` continue using their own App-scoped `credit_wallets` balance.
+
+### $1.00 signup trial (30 days)
+
+Eligible new platform developer accounts automatically receive **$1.00** (`1,000,000` micros, valid for **30 days**) immediately upon `POST /v1/platform/auth/register` — no email verification wait required. Usage burns unexpired trial credit before permanent paid balance.
+
+Anti-abuse protections applied at registration:
+
+- Disposable/temporary email domains are rejected with `400 DISPOSABLE_EMAIL_NOT_ALLOWED`.
+- Canonical email aliases (for example Gmail dot variations and `+tag` suffixes) are deduplicated so each canonical address receives the $1.00 trial grant only once.
+- Production deployments limit trial grants per registration IP (`register_ip`).
+- Optional Cloudflare Turnstile verification can be checked dynamically via `GET /v1/platform/auth/config` and submitted as `turnstile_token` on registration.
+
+Before a developer's first paid top-up (`has_paid_topup: false`), trial guardrails apply:
+
+- **Text models**: Economy/flash models only (`*flash*`, `*mini*`, `*haiku*`, `*lite*`, `*nano*`, `*small*`, `*turbo*`, `deepseek-chat`, `gemma*`, `mock*`). Other models return `402 TRIAL_MODEL_RESTRICTED`.
+- **Platform media**: Platform-hosted image/video generation is disabled on unpaid trial credits (`402 TRIAL_MEDIA_RESTRICTED`).
+- **Trial rate caps**: Shared across all owned Apps — `10 req/min` RPM and `200,000 tokens/day`.
+- Free plan credits do not stack on top of the $1.00 trial grant in strict billing mode. Any paid top-up or superadmin credit unlocks all platform models and media.
+
+### BYOK exemption
+
+When an App configures its own active provider credentials via `/v1/credentials` and a Run, Live session, or media call executes with those BYOK credentials, Bahew Agent **skips wallet balance enforcement, trial model/media restrictions, and per-app monthly budget checks**, and deducts **$0** from the platform wallet. RPM, TPM, and concurrency limits still apply.
+
+### Per-App monthly budget
+
+Because owned Apps share a single developer wallet, you can cap any individual App's platform spend by setting `monthly_budget_micros` (`0` means unlimited) when creating the App (`POST /v1/apps`) or later via `PATCH /v1/apps/{app_id}` (`settings.monthly_budget_micros`). When an App's net monthly usage reaches the cap, non-BYOK requests fail with `402 APP_BUDGET_EXCEEDED`.
+
+## Plans and billing wallet
 
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
 | `GET /v1/billing/plans` | Public | List active plans (default plans `free`, `pro`, `enterprise` are seeded automatically). |
 | `GET /v1/billing/subscription` | App credential | Current App subscription. |
-| `POST /v1/billing/subscription` | App credential | Subscribe or switch plan (`plan_slug`, optional `enforce_balance`); quotas and monthly credits sync. |
-| `GET /v1/billing/wallet` | App credential | Wallet balance in micro-units (`balance_micros`), currency, `enforce_balance`, `credit_usd_micros_rate`. |
-| `PATCH /v1/billing/wallet` | App credential | Toggle `enforce_balance`. |
-| `POST /v1/billing/wallet/topup` | App credential | Credit wallet: `amount_micros`, optional `description`. |
-| `GET /v1/billing/ledger` | App credential | Wallet ledger (top-ups and run charges). |
+| `POST /v1/billing/subscription` | App credential | Subscribe or switch plan (`plan_slug`, optional superadmin `enforce_balance`); quotas and monthly credits sync. |
+| `GET /v1/billing/wallet` | App credential | Resolved wallet (`wallet_scope`, `balance_micros`, `paid_balance_micros`, `trial_active_micros`, `trial_expires_at`, `is_trial_restricted`, `monthly_budget_micros`, `monthly_spent_micros`, `enforce_balance`). |
+| `PATCH /v1/billing/wallet` | Superadmin | Toggle `enforce_balance` on the resolved wallet. |
+| `POST /v1/billing/wallet/topup` | App credential / Admin | Credit wallet: `amount_micros`, optional `description`. |
+| `GET /v1/billing/ledger` | App credential | Resolved wallet ledger (trial grants, top-ups, refunds, and Run charges). |
+| `GET /v1/platform/billing/wallet` | Platform JWT | Authenticated developer's shared credit wallet across all owned Apps. |
+| `GET /v1/platform/billing/ledger` | Platform JWT | Authenticated developer's shared ledger across all owned Apps (entries carry `app_id`). |
 | `POST /v1/billing/checkout-session` | App credential | Create a Stripe Checkout Session (`kind`: plan or top-up) or a dev-mode session. |
 | `POST /v1/billing/webhooks/stripe` | Signature | Stripe webhook (verified by `Stripe-Signature`) that fulfills subscriptions and top-ups idempotently. |
 
 Superadmin endpoints for platform operations:
 
 - `POST /v1/platform/plans` — create or update a custom plan.
-- `POST /v1/platform/apps/{app_id}/wallet/topup` and `PATCH /v1/platform/apps/{app_id}/wallet` — adjust any App wallet.
+- `POST /v1/platform/apps/{app_id}/wallet/topup` and `PATCH /v1/platform/apps/{app_id}/wallet` — adjust any App's resolved wallet.
+- `POST /v1/platform/users/{user_id}/wallet/topup` and `PATCH /v1/platform/users/{user_id}/wallet` — credit or toggle enforcement on any developer's shared wallet.
 - `POST /v1/platform/apps/{app_id}/subscription` — assign a plan to any App.
+- `POST /v1/apps` accepts superadmin-only `initial_balance_micros` and `enforce_balance`.
+
+### 402 payment error codes
+
+Every billing rejection returns HTTP `402` with a machine-readable `error.code`. Client apps should distinguish end-user credit errors from service-side billing errors so they never ask end users to watch ads or buy credits when the App/developer wallet is exhausted.
+
+| `error.code` | Scope | Meaning | Recommended action |
+| --- | --- | --- | --- |
+| `USER_CREDITS_INSUFFICIENT` | End user | End user's media credit balance is too low | Prompt the end user to earn or buy credits. |
+| `DEVELOPER_WALLET_EXHAUSTED` | Developer | Shared developer wallet balance is 0 or trial expired | Configure BYOK credentials or top up the developer wallet. |
+| `APP_WALLET_EXHAUSTED` | App | Standalone App wallet balance is 0 | Configure BYOK credentials or top up the App wallet. |
+| `APP_BUDGET_EXCEEDED` | App | App hit its `settings.monthly_budget_micros` cap | Raise `monthly_budget_micros` or switch to BYOK credentials. |
+| `TRIAL_MODEL_RESTRICTED` | Trial | Non-economy text model called on unpaid trial credits | Use an allowlisted flash/mini model, add BYOK credentials, or top up. |
+| `TRIAL_MEDIA_RESTRICTED` | Trial | Platform image/video generation called on unpaid trial credits | Configure a BYOK media gateway or top up the developer wallet. |
 
 ## Usage and observability
 

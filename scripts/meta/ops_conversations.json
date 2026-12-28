@@ -67,6 +67,18 @@
     "en": ["List files", "List files scoped to the App. End users only see files they uploaded; App credentials can list App-scope files."],
     "zh": ["列出文件", "列出当前 App 作用域内的文件；终端用户只看到自己上传的文件，App 凭据可查看应用级文件。"]
   },
+  "GET /v1/memories/profile": {
+    "en": ["Get user memory profile", "Return the structured cross-session `UserProfileData` for the authenticated user."],
+    "zh": ["获取用户记忆画像", "返回当前用户的跨会话结构化记忆画像 `UserProfileData`。"]
+  },
+  "PUT /v1/memories/profile": {
+    "en": ["Upsert user memory profile", "Safety-scan and upsert the authenticated user's structured cross-session profile."],
+    "zh": ["写入用户记忆画像", "安全扫描并写入/更新当前用户的跨会话结构化记忆画像。"]
+  },
+  "POST /v1/memories/dream-review": {
+    "en": ["Run memory dream review", "Consolidate scattered memories and refresh `UserProfileData` for the authenticated user."],
+    "zh": ["触发记忆整理复盘", "合并整理零散记忆并刷新当前用户的 `UserProfileData` 画像。"]
+  },
   "GET /v1/files/{file_id}": {
     "en": ["Get file metadata", "Return filename, MIME type, size, checksum, and timestamps for a file."],
     "zh": ["获取文件元信息", "返回文件的名称、MIME 类型、大小、校验和与时间戳。"]

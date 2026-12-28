@@ -54,13 +54,36 @@
         "security": []
       }
     },
+    "/v1/platform/auth/config": {
+      "get": {
+        "tags": [
+          "Platform Auth"
+        ],
+        "summary": "Get registration config",
+        "description": "Return public registration configuration: whether Cloudflare Turnstile is enabled, the site key, and the automatic developer trial credit amount and expiry days.",
+        "operationId": "get_platform_auth_config_v1_platform_auth_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAuthConfigResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/platform/auth/register": {
       "post": {
         "tags": [
           "Platform Auth"
         ],
         "summary": "Register platform user",
-        "description": "Create a platform developer account with email, password, and display name, then issue a platform JWT and refresh token. In non-production environments the email verification token may be returned directly.",
+        "description": "Create a platform developer account with email, password, display name, and optional `turnstile_token`. Eligible new accounts automatically receive a $1.00 shared trial credit (30 days) without waiting for email verification. Disposable email domains are rejected (`DISPOSABLE_EMAIL_NOT_ALLOWED`), and Gmail dot/`+tag` aliases are deduplicated so trial credits are granted once per canonical address.",
         "operationId": "register_platform_user_v1_platform_auth_register_post",
         "requestBody": {
           "content": {
@@ -731,65 +754,6 @@
         ]
       }
     },
-    "/v1/platform/admin/gateways/import-env": {
-      "post": {
-        "tags": [
-          "Platform Gateways"
-        ],
-        "summary": "Import platform gateways from env",
-        "description": "Import non-empty gateway settings from server `.env` into encrypted PostgreSQL storage.",
-        "operationId": "import_platform_gateways_from_env_v1_platform_admin_gateways_import_env_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportEnvGatewaysRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportEnvGatewaysResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, expired, revoked, or invalid credentials."
-          },
-          "403": {
-            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
-          },
-          "429": {
-            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
-          }
-        },
-        "security": [
-          {
-            "platformAdminKey": []
-          },
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
     "/v1/platform/admin/gateways/probe": {
       "post": {
         "tags": [
@@ -849,13 +813,121 @@
         ]
       }
     },
+    "/v1/platform/admin/gateways/media-health": {
+      "get": {
+        "tags": [
+          "Platform Gateways"
+        ],
+        "summary": "Get media gateway health",
+        "description": "Return live Redis circuit-breaker health status for platform image and video gateways.",
+        "operationId": "get_media_gateway_health_v1_platform_admin_gateways_media_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaGatewayHealthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/admin/gateways/media-health/reset": {
+      "post": {
+        "tags": [
+          "Platform Gateways"
+        ],
+        "summary": "Reset media gateway health",
+        "description": "Clear Redis cooldown circuit-breaker state for one or all platform media gateways.",
+        "operationId": "reset_media_gateway_health_v1_platform_admin_gateways_media_health_reset_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetMediaGatewayHealthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaGatewayHealthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/v1/apps": {
       "post": {
         "tags": [
           "Apps & Auth"
         ],
         "summary": "Create App",
-        "description": "Register a new tenant App. Bootstraps its default service user, `sk-app-*` API key, and management JWT in one response.",
+        "description": "Register a new tenant App. Bootstraps its default service user, `sk-app-*` API key, and management JWT in one response. All developers can set an optional `monthly_budget_micros` cap; superadmins can additionally set `initial_balance_micros` and `enforce_balance`.",
         "operationId": "create_app_v1_apps_post",
         "requestBody": {
           "required": true,
@@ -4938,6 +5010,569 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Optimize Agent Endpoint V1 Agents  Agent Id  Optimize Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/builtin": {
+      "get": {
+        "tags": [
+          "Tools & MCP Registry"
+        ],
+        "summary": "List builtin skills",
+        "description": "List whitelisted platform-hosted builtin skills without exposing host paths.",
+        "operationId": "list_platform_builtin_skills_v1_tools_skills_builtin_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BuiltinSkillSummary"
+                  },
+                  "title": "Response List Platform Builtin Skills V1 Tools Skills Builtin Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/builtin/{builtin_name}": {
+      "get": {
+        "tags": [
+          "Tools & MCP Registry"
+        ],
+        "summary": "Export builtin skill",
+        "description": "Export a whitelisted platform builtin skill so developers can copy and customize it.",
+        "operationId": "get_platform_builtin_skill_for_copy_v1_tools_skills_builtin__builtin_name__get",
+        "parameters": [
+          {
+            "name": "builtin_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Builtin Name"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillParseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/parse": {
+      "post": {
+        "tags": [
+          "Tools & MCP Registry"
+        ],
+        "summary": "Parse skill upload",
+        "description": "Parse and validate a `SKILL.md` or `.zip` Agent Skill archive without persisting it.",
+        "operationId": "parse_skill_upload_v1_tools_skills_parse_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_skill_upload_v1_tools_skills_parse_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillParseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/skills/upload": {
+      "post": {
+        "tags": [
+          "Tools & MCP Registry"
+        ],
+        "summary": "Upload and register skill",
+        "description": "Upload, validate, and register a `SKILL.md` or `.zip` Agent Skill in one step.",
+        "operationId": "upload_skill_tool_v1_tools_skills_upload_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_skill_tool_v1_tools_skills_upload_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/mcp/discover": {
+      "post": {
+        "tags": [
+          "Tools & MCP Registry"
+        ],
+        "summary": "Discover MCP tools",
+        "description": "Test connectivity to a remote MCP Server and list the tools it exposes.",
+        "operationId": "discover_mcp_tools_v1_tools_mcp_discover_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpDiscoverRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpDiscoverResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/tools/openapi/preview": {
+      "post": {
+        "tags": [
+          "Tools & MCP Registry"
+        ],
+        "summary": "Preview OpenAPI tool",
+        "description": "Parse an OpenAPI specification (JSON, YAML, or URL) and preview the generated ADK tools.",
+        "operationId": "preview_openapi_tool_v1_tools_openapi_preview_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenApiPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenApiPreviewResponse"
                 }
               }
             }
@@ -10382,6 +11017,286 @@
         ]
       }
     },
+    "/v1/memories/profile": {
+      "get": {
+        "tags": [
+          "Long-Term Memory"
+        ],
+        "summary": "Get user memory profile",
+        "description": "Return the structured cross-session `UserProfileData` for the authenticated user.",
+        "operationId": "get_user_memory_profile_v1_memories_profile_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserMemoryProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Long-Term Memory"
+        ],
+        "summary": "Upsert user memory profile",
+        "description": "Safety-scan and upsert the authenticated user's structured cross-session profile.",
+        "operationId": "upsert_user_memory_profile_v1_memories_profile_put",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertUserMemoryProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserMemoryProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/memories/dream-review": {
+      "post": {
+        "tags": [
+          "Long-Term Memory"
+        ],
+        "summary": "Run memory dream review",
+        "description": "Consolidate scattered memories and refresh `UserProfileData` for the authenticated user.",
+        "operationId": "trigger_user_dream_review_v1_memories_dream_review_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunDreamReviewRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DreamReviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
     "/v1/memories/{memory_id}": {
       "put": {
         "tags": [
@@ -13401,6 +14316,59 @@
             "bearerAuth": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "Media & Credits"
+        ],
+        "summary": "Delete platform gateway binding (admin)",
+        "operationId": "admin_delete_gateway_binding_v1_platform_media_gateways__binding_id__delete",
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Binding Id"
+            },
+            "description": "Gateway binding identifier."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "description": "Delete a platform-level media gateway binding.",
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/v1/platform/media/gateways/sync-openai-models": {
@@ -14706,6 +15674,104 @@
           }
         },
         "description": "Delete an App-owned media gateway binding.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/apps/media/gateways/{binding_id}/reset-health": {
+      "post": {
+        "tags": [
+          "Media & Credits"
+        ],
+        "summary": "Reset App gateway health",
+        "description": "Reset Redis cooldown circuit-breaker state for an App-owned private media gateway binding.",
+        "operationId": "app_reset_gateway_binding_health_v1_apps_media_gateways__binding_id__reset_health_post",
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Binding Id"
+            },
+            "description": "Gateway binding identifier."
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "Optional with an App API key: act on behalf of this existing end user in the same App."
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "Optional with an App API key: resolve or provision the end user by your own external identifier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response App Reset Gateway Binding Health V1 Apps Media Gateways  Binding Id  Reset Health Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -18183,7 +19249,7 @@
           "Billing & Plans"
         ],
         "summary": "Subscribe or change plan",
-        "description": "Subscribe the authenticated App to a plan (`plan_slug`) or switch plans, syncing quotas and monthly credits. Optional `enforce_balance`.",
+        "description": "Subscribe the authenticated App to a plan (`plan_slug`) or switch plans, syncing quotas and monthly credits. Optional `enforce_balance` (superadmin only). Free plan credits do not stack on top of the developer's $1.00 trial grant in strict billing mode.",
         "operationId": "subscribe_or_change_plan_v1_billing_subscription_post",
         "parameters": [
           {
@@ -18281,7 +19347,7 @@
         "tags": [
           "Billing & Plans"
         ],
-        "summary": "Get App wallet",
+        "summary": "Get billing wallet",
         "operationId": "get_app_wallet_v1_billing_wallet_get",
         "parameters": [
           {
@@ -18350,7 +19416,7 @@
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
           }
         },
-        "description": "Return the App's wallet balance in micro-units (`balance_micros`), currency, enforcement flag, and credit conversion rate.",
+        "description": "Return the resolved wallet for the authenticated App (`wallet_scope`: `developer` shared wallet for owned Apps, or `app` standalone wallet when `owner_user_id` is null), including `balance_micros`, `paid_balance_micros`, `trial_active_micros`, `trial_expires_at`, `is_trial_restricted`, `monthly_budget_micros`, `monthly_spent_micros`, and enforcement settings.",
         "security": [
           {
             "bearerAuth": []
@@ -18644,6 +19710,273 @@
               "title": "App Id"
             },
             "description": "App identifier (UUID)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWalletRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/billing/wallet": {
+      "get": {
+        "tags": [
+          "Billing & Plans"
+        ],
+        "summary": "Get developer shared wallet",
+        "description": "Return the authenticated platform developer's shared credit wallet pooled across all owned Apps, including paid balance, active trial balance, expiry, and trial restriction status.",
+        "operationId": "get_developer_wallet_v1_platform_billing_wallet_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/billing/ledger": {
+      "get": {
+        "tags": [
+          "Billing & Plans"
+        ],
+        "summary": "List developer wallet ledger",
+        "description": "List ledger entries across all Apps owned by the authenticated platform developer, tagged with `app_id` when tied to an App.",
+        "operationId": "list_developer_wallet_ledger_v1_platform_billing_ledger_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Maximum number of records to return."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Number of records to skip for pagination."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LedgerEntryResponse"
+                  },
+                  "title": "Response List Developer Wallet Ledger V1 Platform Billing Ledger Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/users/{user_id}/wallet/topup": {
+      "post": {
+        "tags": [
+          "Billing & Plans"
+        ],
+        "summary": "Top up developer wallet (admin)",
+        "description": "Directly credit a platform developer's shared wallet and unlock paid capabilities (`has_paid_topup=true`). Requires superadmin JWT or `X-Platform-Admin-Key`.",
+        "operationId": "platform_admin_topup_developer_wallet_v1_platform_users__user_id__wallet_topup_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            },
+            "description": "End-user identifier (UUID)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopupWalletRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked, or invalid credentials."
+          },
+          "403": {
+            "description": "Insufficient scope, disabled user, suspended App, or forbidden delegation headers."
+          },
+          "429": {
+            "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/users/{user_id}/wallet": {
+      "patch": {
+        "tags": [
+          "Billing & Plans"
+        ],
+        "summary": "Update developer wallet (admin)",
+        "description": "Toggle `enforce_balance` on a platform developer's shared wallet. Requires superadmin JWT or `X-Platform-Admin-Key`.",
+        "operationId": "platform_admin_update_developer_wallet_v1_platform_users__user_id__wallet_patch",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            },
+            "description": "End-user identifier (UUID)."
           }
         ],
         "requestBody": {
@@ -19027,7 +20360,7 @@
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
           }
         },
-        "description": "Return the App wallet ledger entries: top-ups, adjustments, and Run charges.",
+        "description": "Return ledger entries for the App's resolved wallet (shared developer ledger across owned Apps, or standalone App ledger): trial grants, top-ups, adjustments, refunds, and Run charges.",
         "security": [
           {
             "bearerAuth": []
@@ -20647,6 +21980,21 @@
         "title": "BindAgentToAppRequest",
         "description": "Bind an owned reusable Agent to a target App with optional overrides."
       },
+      "Body_parse_skill_upload_v1_tools_skills_parse_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Binary file payload uploaded via `multipart/form-data`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_parse_skill_upload_v1_tools_skills_parse_post"
+      },
       "Body_upload_file_v1_files_post": {
         "properties": {
           "file": {
@@ -20680,6 +22028,142 @@
         ],
         "title": "Body_upload_file_v1_files_post",
         "description": "Multipart form payload for uploading a file to `/v1/files`."
+      },
+      "Body_upload_skill_tool_v1_tools_skills_upload_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Binary file payload uploaded via `multipart/form-data`."
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug",
+            "description": "URL-safe unique identifier."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Display name."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Human-readable description."
+          },
+          "is_enabled": {
+            "type": "boolean",
+            "title": "Is Enabled",
+            "default": true,
+            "description": "Whether the record is enabled."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_skill_tool_v1_tools_skills_upload_post"
+      },
+      "BuiltinSkillSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "Human-readable description."
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "compatibility": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatibility"
+          },
+          "allowed_tools": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Tools"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References"
+          },
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "scripts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scripts"
+          },
+          "has_scripts": {
+            "type": "boolean",
+            "title": "Has Scripts",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "BuiltinSkillSummary"
       },
       "CheckoutSessionRequest": {
         "properties": {
@@ -21325,6 +22809,46 @@
             "title": "Max Concurrent Runs",
             "default": 10,
             "description": "Maximum queued + running Runs for the App."
+          },
+          "monthly_budget_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget Micros",
+            "description": "Optional monthly spend cap for this App in micro-USD (`0` means unlimited)."
+          },
+          "initial_balance_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Balance Micros",
+            "description": "Superadmin-only initial balance grant in micro-USD."
+          },
+          "enforce_balance": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforce Balance",
+            "description": "Superadmin-only balance enforcement toggle (`true` blocks runs at zero balance)."
           }
         },
         "type": "object",
@@ -22017,6 +23541,26 @@
         "title": "DeveloperMessage",
         "description": "Instructions from the application developer."
       },
+      "DiscoveredToolItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": "",
+            "description": "Human-readable description."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DiscoveredToolItem"
+      },
       "DocumentPart": {
         "properties": {
           "type": {
@@ -22079,6 +23623,63 @@
         ],
         "title": "DocumentPart",
         "description": "A document part."
+      },
+      "DreamReviewResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Lifecycle status."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id",
+            "description": "Owning App identifier."
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id",
+            "description": "Owning end-user identifier."
+          },
+          "profile_updated": {
+            "type": "boolean",
+            "title": "Profile Updated",
+            "default": false
+          },
+          "merged": {
+            "type": "integer",
+            "title": "Merged",
+            "default": 0
+          },
+          "deleted": {
+            "type": "integer",
+            "title": "Deleted",
+            "default": 0
+          },
+          "reviewed_count": {
+            "type": "integer",
+            "title": "Reviewed Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "app_id",
+          "user_id"
+        ],
+        "title": "DreamReviewResponse"
       },
       "EvalCaseInputSpec": {
         "properties": {
@@ -22699,11 +24300,6 @@
             "title": "Is Secret",
             "description": "Whether the setting value is stored encrypted and masked in responses."
           },
-          "env_var": {
-            "type": "string",
-            "title": "Env Var",
-            "description": "Corresponding server environment variable name."
-          },
           "label": {
             "type": "string",
             "title": "Label",
@@ -22757,7 +24353,6 @@
             "type": "string",
             "enum": [
               "database",
-              "env",
               "default"
             ],
             "title": "Source",
@@ -22821,7 +24416,6 @@
           "category",
           "value_type",
           "is_secret",
-          "env_var",
           "label",
           "description",
           "is_configured",
@@ -22907,51 +24501,6 @@
         ],
         "title": "ImagePart",
         "description": "An image part."
-      },
-      "ImportEnvGatewaysRequest": {
-        "properties": {
-          "overwrite": {
-            "type": "boolean",
-            "title": "Overwrite",
-            "default": false,
-            "description": "When `true`, overwrite existing database gateway settings with environment values."
-          }
-        },
-        "type": "object",
-        "title": "ImportEnvGatewaysRequest",
-        "description": "Options for importing platform gateway settings from server environment variables."
-      },
-      "ImportEnvGatewaysResponse": {
-        "properties": {
-          "imported_keys": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Imported Keys",
-            "description": "Gateway setting keys imported from the environment."
-          },
-          "skipped_keys": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Skipped Keys",
-            "description": "Gateway setting keys skipped during environment import."
-          },
-          "snapshot": {
-            "$ref": "#/components/schemas/PlatformGatewaySettingsResponse",
-            "description": "Updated platform gateway settings snapshot after importing."
-          }
-        },
-        "type": "object",
-        "required": [
-          "imported_keys",
-          "skipped_keys",
-          "snapshot"
-        ],
-        "title": "ImportEnvGatewaysResponse",
-        "description": "Result summary listing imported and skipped gateway setting keys."
       },
       "IngestDocumentRequest": {
         "properties": {
@@ -23655,6 +25204,19 @@
             "title": "Balance After Micros",
             "description": "Wallet balance immediately after this ledger entry (micro-units)."
           },
+          "app_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id",
+            "description": "Owning App identifier."
+          },
           "reference_type": {
             "anyOf": [
               {
@@ -23711,6 +25273,247 @@
         ],
         "title": "LedgerEntryResponse",
         "description": "Single App wallet ledger record (top-up, adjustment, or run charge)."
+      },
+      "McpDiscoverRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Url",
+            "description": "Target URL."
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transport"
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headers"
+          },
+          "timeout": {
+            "type": "number",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Timeout",
+            "default": 10.0
+          },
+          "use_mcp_resources": {
+            "type": "boolean",
+            "title": "Use Mcp Resources",
+            "default": false
+          },
+          "tool_name_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Name Prefix"
+          },
+          "allow_private_network_access": {
+            "type": "boolean",
+            "title": "Allow Private Network Access",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "McpDiscoverRequest"
+      },
+      "McpDiscoverResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "Whether the operation succeeded."
+          },
+          "transport": {
+            "type": "string",
+            "title": "Transport"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms",
+            "description": "Latency in milliseconds."
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredToolItem"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Error code or message when the operation failed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "transport",
+          "latency_ms"
+        ],
+        "title": "McpDiscoverResponse"
+      },
+      "MediaGatewayHealthItem": {
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel Id"
+          },
+          "modality": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video"
+            ],
+            "title": "Modality",
+            "description": "Media modality: `image` or `video`."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "platform_primary",
+              "platform_fallback"
+            ],
+            "title": "Source"
+          },
+          "fallback_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Id"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "cooldown"
+            ],
+            "title": "Status",
+            "description": "Lifecycle status."
+          },
+          "cooldown_remaining_seconds": {
+            "type": "integer",
+            "title": "Cooldown Remaining Seconds",
+            "default": 0
+          },
+          "fail_count": {
+            "type": "integer",
+            "title": "Fail Count",
+            "default": 0
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error",
+            "description": "Most recent error message, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel_id",
+          "modality",
+          "name",
+          "source",
+          "status"
+        ],
+        "title": "MediaGatewayHealthItem"
+      },
+      "MediaGatewayHealthResponse": {
+        "properties": {
+          "cooldown_seconds": {
+            "type": "integer",
+            "title": "Cooldown Seconds"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MediaGatewayHealthItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "List of configuration items."
+          },
+          "cleared_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleared Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cooldown_seconds"
+        ],
+        "title": "MediaGatewayHealthResponse"
       },
       "MemoryItemResponse": {
         "properties": {
@@ -23973,6 +25776,129 @@
         ],
         "title": "ModelProviderInfo",
         "description": "Model provider availability, supported models, BYOK status, and Live BIDI support."
+      },
+      "OpenApiPreviewRequest": {
+        "properties": {
+          "spec_dict": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Dict"
+          },
+          "spec_str": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Str"
+          },
+          "spec_str_type": {
+            "type": "string",
+            "enum": [
+              "json",
+              "yaml"
+            ],
+            "title": "Spec Str Type",
+            "default": "json"
+          },
+          "spec_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec Url"
+          },
+          "tool_name_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Name Prefix"
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headers"
+          }
+        },
+        "type": "object",
+        "title": "OpenApiPreviewRequest"
+      },
+      "OpenApiPreviewResponse": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Title."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Version number."
+          },
+          "servers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Servers"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/DiscoveredToolItem"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "spec_dict": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Spec Dict"
+          }
+        },
+        "type": "object",
+        "title": "OpenApiPreviewResponse"
       },
       "OptimizeAgentRequest": {
         "properties": {
@@ -24329,6 +26255,39 @@
         "title": "PlatformAdminUserItemResponse",
         "description": "Platform user account summary returned to superadmins, including owned App count."
       },
+      "PlatformAuthConfigResponse": {
+        "properties": {
+          "turnstile_enabled": {
+            "type": "boolean",
+            "title": "Turnstile Enabled",
+            "default": false
+          },
+          "turnstile_site_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Site Key"
+          },
+          "trial_credits_micros": {
+            "type": "integer",
+            "title": "Trial Credits Micros",
+            "default": 0
+          },
+          "trial_expire_days": {
+            "type": "integer",
+            "title": "Trial Expire Days",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "title": "PlatformAuthConfigResponse",
+        "description": "Public registration configuration: Turnstile enablement, site key, and developer trial credit settings."
+      },
       "PlatformAuthTokenResponse": {
         "properties": {
           "access_token": {
@@ -24514,6 +26473,18 @@
             "minLength": 1,
             "title": "Display Name",
             "description": "Human-readable display name."
+          },
+          "turnstile_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
           }
         },
         "type": "object",
@@ -24815,6 +26786,17 @@
             "title": "Target",
             "description": "Gateway target key to probe, for example a model or media provider identifier."
           },
+          "fallback_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Id"
+          },
           "api_base": {
             "anyOf": [
               {
@@ -25042,6 +27024,23 @@
         "type": "object",
         "title": "RenewSandboxRequest",
         "description": "Payload specifying the new TTL in seconds when renewing a sandbox."
+      },
+      "ResetMediaGatewayHealthRequest": {
+        "properties": {
+          "channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel Id"
+          }
+        },
+        "type": "object",
+        "title": "ResetMediaGatewayHealthRequest"
       },
       "RestGenerateImageRequest": {
         "properties": {
@@ -25752,6 +27751,31 @@
         "title": "RunAgentInput",
         "description": "Official AG-UI 1.0 input envelope for Agent execution."
       },
+      "RunDreamReviewRequest": {
+        "properties": {
+          "lookback_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Lookback Hours",
+            "default": 24
+          },
+          "memory_limit": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Memory Limit",
+            "default": 100
+          },
+          "consolidate": {
+            "type": "boolean",
+            "title": "Consolidate",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "RunDreamReviewRequest"
+      },
       "RunResponse": {
         "properties": {
           "id": {
@@ -26422,6 +28446,121 @@
         ],
         "title": "SearchMemoryRequest",
         "description": "Hybrid memory search parameters: query text, result count, and optional filters."
+      },
+      "SkillParseResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Display name."
+          },
+          "suggested_slug": {
+            "type": "string",
+            "title": "Suggested Slug"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "Human-readable description."
+          },
+          "instructions": {
+            "type": "string",
+            "title": "Instructions"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "compatibility": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatibility"
+          },
+          "allowed_tools": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Tools"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata",
+            "description": "Arbitrary JSON metadata stored with the record."
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References"
+          },
+          "assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assets"
+          },
+          "scripts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scripts"
+          },
+          "has_scripts": {
+            "type": "boolean",
+            "title": "Has Scripts",
+            "default": false
+          },
+          "skipped_binary_assets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped Binary Assets"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "Free-form configuration object."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "suggested_slug",
+          "description",
+          "instructions"
+        ],
+        "title": "SkillParseResponse"
       },
       "SubscribeRequest": {
         "properties": {
@@ -28689,6 +30828,47 @@
         "title": "UpsertUserCredentialRequest",
         "description": "Per-user OAuth or API-key credential for a third-party tool."
       },
+      "UpsertUserMemoryProfileRequest": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Summary",
+            "default": ""
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Role",
+            "default": "",
+            "description": "Account role, for example `developer` or `superadmin`."
+          },
+          "working_style": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Working Style",
+            "default": ""
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Interests"
+          },
+          "durable_facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Durable Facts"
+          }
+        },
+        "type": "object",
+        "title": "UpsertUserMemoryProfileRequest"
+      },
       "UrlSource": {
         "properties": {
           "type": {
@@ -28776,6 +30956,40 @@
         ],
         "title": "UserCredentialSummaryResponse",
         "description": "Metadata summary of a user's stored third-party tool credential (never includes plaintext tokens)."
+      },
+      "UserMemoryProfileResponse": {
+        "properties": {
+          "exists": {
+            "type": "boolean",
+            "title": "Exists"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserProfileData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rendered_markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rendered Markdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exists"
+        ],
+        "title": "UserMemoryProfileResponse"
       },
       "UserMessage": {
         "properties": {
@@ -28890,6 +31104,43 @@
         ],
         "title": "UserMessage",
         "description": "A message from the person using the application."
+      },
+      "UserProfileData": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "default": "",
+            "description": "Account role, for example `developer` or `superadmin`."
+          },
+          "working_style": {
+            "type": "string",
+            "title": "Working Style",
+            "default": ""
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interests"
+          },
+          "durable_facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Durable Facts"
+          }
+        },
+        "type": "object",
+        "title": "UserProfileData",
+        "description": "Structured per-(app_id, user_id) cross-session narrative profile."
       },
       "UserProfileResponse": {
         "properties": {
@@ -29415,8 +31666,15 @@
             "description": "Unique identifier (UUID)."
           },
           "app_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "App Id",
             "description": "Owning App identifier."
           },
@@ -29458,19 +31716,125 @@
             "title": "Credit Usd Micros Rate",
             "default": 1000,
             "description": "Conversion rate between credits and USD micro-units."
+          },
+          "wallet_scope": {
+            "type": "string",
+            "enum": [
+              "developer",
+              "app"
+            ],
+            "title": "Wallet Scope",
+            "default": "app"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
+          },
+          "paid_balance_micros": {
+            "type": "integer",
+            "title": "Paid Balance Micros",
+            "default": 0
+          },
+          "trial_balance_micros": {
+            "type": "integer",
+            "title": "Trial Balance Micros",
+            "default": 0
+          },
+          "trial_active_micros": {
+            "type": "integer",
+            "title": "Trial Active Micros",
+            "default": 0
+          },
+          "trial_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Expires At"
+          },
+          "trial_expired": {
+            "type": "boolean",
+            "title": "Trial Expired",
+            "default": false
+          },
+          "has_paid_topup": {
+            "type": "boolean",
+            "title": "Has Paid Topup",
+            "default": true
+          },
+          "is_trial_restricted": {
+            "type": "boolean",
+            "title": "Is Trial Restricted",
+            "default": false
+          },
+          "monthly_budget_micros": {
+            "type": "integer",
+            "title": "Monthly Budget Micros",
+            "default": 0
+          },
+          "monthly_spent_micros": {
+            "type": "integer",
+            "title": "Monthly Spent Micros",
+            "default": 0
+          },
+          "trial_rpm_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Rpm Limit"
+          },
+          "trial_daily_token_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Daily Token Limit"
+          },
+          "trial_allowed_model_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trial Allowed Model Patterns"
+          },
+          "trial_media_blocked": {
+            "type": "boolean",
+            "title": "Trial Media Blocked",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "id",
-          "app_id",
           "balance_micros",
           "currency",
           "enforce_balance",
           "updated_at"
         ],
         "title": "WalletResponse",
-        "description": "App wallet balance and billing controls, amount stored in micro-units."
+        "description": "Resolved billing wallet (`developer` shared wallet for owned Apps, or `app` standalone wallet), including permanent balance, active trial credit, expiry, trial restriction flags, and monthly budget spend."
       },
       "WebhookDeliveryResponse": {
         "properties": {

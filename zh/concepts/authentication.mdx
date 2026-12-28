@@ -25,7 +25,8 @@ Bahew Agent 将**控制面**认证（平台开发者管理应用）与**运行�
 
 | 接口 | 作用 |
 | --- | --- |
-| `POST /v1/platform/auth/register` | 使用邮箱、密码与显示名注册开发者账号。 |
+| `GET /v1/platform/auth/config` | 返回公开注册配置（Turnstile 开关、site key 与自动试用金配置）。 |
+| `POST /v1/platform/auth/register` | 使用邮箱、密码、显示名与可选 `turnstile_token` 注册；符合条件的账号自动获赠 $1.00 共享试用金（30 天有效）。 |
 | `POST /v1/platform/auth/verify-email` | 使用邮件中的验证令牌完成邮箱验证。 |
 | `POST /v1/platform/auth/login` | 使用邮箱与密码换取平台 JWT 与 Refresh Token。 |
 | `POST /v1/platform/auth/refresh` | 轮换 Refresh Token 并签发新的一对令牌。 |
@@ -144,11 +145,11 @@ curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
 
 | HTTP | `error.code` | 含义 |
 | --- | --- | --- |
-| `400` | `BAD_REQUEST` / 校验错误 | 请求格式错误或请求头冲突 |
+| `400` | `BAD_REQUEST` / `DISPOSABLE_EMAIL_NOT_ALLOWED` / `TURNSTILE_REQUIRED` / `INVALID_EMAIL` | 请求格式错误、请求头冲突或注册防刷拦截 |
 | `401` | `UNAUTHENTICATED` | 凭据缺失、过期、已吊销或无效 |
 | `403` | `PERMISSION_DENIED` | Scope 不足、用户已禁用、App 已停用或尝试身份冒充 |
 | `404` | `NOT_FOUND` | 资源不存在或不属于当前 App |
 | `409` | `CONFLICT` | 幂等载荷不一致、slug 重复或状态非法 |
-| `402` | `PAYMENT_REQUIRED` | 积分或钱包余额不足 |
+| `402` | `PAYMENT_REQUIRED` / `USER_CREDITS_INSUFFICIENT` / `DEVELOPER_WALLET_EXHAUSTED` / `APP_WALLET_EXHAUSTED` / `APP_BUDGET_EXCEEDED` / `TRIAL_MODEL_RESTRICTED` / `TRIAL_MEDIA_RESTRICTED` | 用户积分不足、钱包余额耗尽、超出月预算或触发试用限制（详见[媒体生成与计费](/zh/guides/media-billing#402-计费错误码速查)） |
 | `429` | `QUOTA_EXCEEDED` | RPM、TPM、并发或积分配额超限 |
 | `503` | `UPSTREAM_*` | 上游模型或网关异常 |

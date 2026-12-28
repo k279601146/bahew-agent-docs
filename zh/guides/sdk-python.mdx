@@ -172,12 +172,21 @@ async with SaasAgentAsyncClient("https://agent.bahew.com", token=app_api_key) as
 # 使用 App 凭据
 sub = await client.subscribe_plan(plan_slug="pro", enforce_balance=True)
 wallet = await client.get_wallet()
+ledger = await client.list_wallet_ledger(limit=20, offset=0)
 await client.topup_wallet(amount_micros=10_000_000, description="充值 $10.00")
 analytics = await client.get_usage_analytics(days=30, group_by="model")
 
-# 使用平台 JWT
+# 使用平台 JWT（开发者名下所有 App 共享主钱包）
+auth_cfg = await client.get_platform_auth_config()
+dev_wallet = await client.get_developer_wallet()
+dev_ledger = await client.list_developer_wallet_ledger(limit=20, offset=0)
 overview = await client.get_dashboard_overview(days=30)
 ```
+
+针对 HTTP `402`（`ApiErrorKind.PAYMENT_REQUIRED`）错误，可通过 `SaasAgentApiError` 提供的属性快速分流：
+
+- `exc.is_user_credits_insufficient`（`USER_CREDITS_INSUFFICIENT`）：终端用户个人媒体积分不足，展示 C 端充值/奖励入口。
+- `exc.is_app_billing_error`（`APP_WALLET_EXHAUSTED`、`DEVELOPER_WALLET_EXHAUSTED`、`APP_BUDGET_EXCEEDED`、`TRIAL_MODEL_RESTRICTED`、`TRIAL_MEDIA_RESTRICTED`）：服务侧钱包、试用限制或单应用月预算拦截，引导配置 BYOK 或为开发者/应用钱包充值。
 
 ## Webhook 签名校验
 
@@ -216,10 +225,11 @@ async def receive_webhook(
 
 | 方法 | 对应接口 | 用途 |
 | --- | --- | --- |
-| `register_platform_user(email, password, display_name)` | `POST /v1/platform/auth/register` | 注册平台开发者账号。 |
+| `get_platform_auth_config()` | `GET /v1/platform/auth/config` | 获取公开注册与试用金配置（Turnstile、试用金额与天数）。 |
+| `register_platform_user(email, password, display_name, turnstile_token=None)` | `POST /v1/platform/auth/register` | 注册平台开发者账号。 |
 | `login_platform_user(email, password)` | `POST /v1/platform/auth/login` | 登录并获取平台令牌。 |
 | `get_dashboard_overview(days=30)` | `GET /v1/platform/dashboard/overview` | 跨 App 用量与 Run 总览。 |
-| `create_app(slug, name, rpm_limit, tpm_limit)` | `POST /v1/apps` | 创建 App 并初始化 API Key。 |
+| `create_app(slug, name, rpm_limit, tpm_limit, max_concurrent_runs=None, monthly_budget_micros=None, initial_balance_micros=None, enforce_balance=None)` | `POST /v1/apps` | 创建 App 并初始化 API Key。 |
 | `list_apps()` | `GET /v1/apps` | 列出名下 App。 |
 | `create_agent(payload)` | `POST /v1/agents` | 注册 Agent。 |
 | `publish_agent(agent_id, changelog=None)` | `POST /v1/agents/{agent_id}/publish` | 发布不可变 Agent 版本快照。 |
@@ -233,7 +243,13 @@ async def receive_webhook(
 | `ingest_knowledge_document(kb_id, ...)` | `POST /v1/knowledge-bases/{kb_id}/documents` | 内联文本或已上传 `source_file_id` 入库。 |
 | `search_knowledge_base(kb_id, query, top_k=5, filters=None)` | `POST /v1/knowledge-bases/{kb_id}/search` | 混合 RAG 检索。 |
 | `subscribe_plan(plan_slug, enforce_balance=True)` | `POST /v1/billing/subscription` | 订阅或切换套餐。 |
-| `get_wallet()` | `GET /v1/billing/wallet` | 查看 App 钱包余额。 |
-| `topup_wallet(amount_micros, description="Top-up")` | `POST /v1/billing/wallet/topup` | 为 App 钱包充值。 |
+| `get_wallet()` | `GET /v1/billing/wallet` | 查看当前 App 解析后的钱包余额与试用状态。 |
+| `update_wallet(enforce_balance)` | `PATCH /v1/billing/wallet` | 切换 `enforce_balance`（超管）。 |
+| `list_wallet_ledger(limit=50, offset=0)` | `GET /v1/billing/ledger` | 列出解析后钱包流水。 |
+| `topup_wallet(amount_micros, description="Top-up")` | `POST /v1/billing/wallet/topup` | 为解析后钱包充值。 |
+| `get_developer_wallet()` | `GET /v1/platform/billing/wallet` | 查看当前开发者的共享主钱包。 |
+| `list_developer_wallet_ledger(limit=50, offset=0)` | `GET /v1/platform/billing/ledger` | 列出开发者主钱包的跨 App 流水。 |
+| `topup_developer_wallet(user_id, amount_micros, description="Top-up")` | `POST /v1/platform/users/{user_id}/wallet/topup` | 为指定开发者主钱包充值（超管）。 |
+| `update_developer_wallet(user_id, enforce_balance)` | `PATCH /v1/platform/users/{user_id}/wallet` | 切换指定开发者主钱包强校验开关（超管）。 |
 | `get_usage_analytics(days=30, group_by="day")` | `GET /v1/usage/analytics` | 按 `day` / `agent` / `model` 聚合用量分析。 |
 | `verify_webhook_signature(...)` | 本地工具函数 | 常量时间 HMAC-SHA256 Webhook 验签。 |

@@ -396,11 +396,13 @@ const valid = await verifyWebhookSignature({
 | `error.kind` | HTTP | Meaning | Recommended action |
 | --- | --- | --- | --- |
 | `UNAUTHENTICATED` | `401` | JWT expired and refresh failed | Clear session and redirect to sign-in / exchange-token. |
-| `PAYMENT_REQUIRED` | `402` | Insufficient App wallet balance or user credits | Prompt user to top up or upgrade plan. |
+| `PAYMENT_REQUIRED` | `402` | `USER_CREDITS_INSUFFICIENT` or service-side billing code (`APP_WALLET_EXHAUSTED`, `DEVELOPER_WALLET_EXHAUSTED`, `APP_BUDGET_EXCEEDED`, `TRIAL_MODEL_RESTRICTED`, `TRIAL_MEDIA_RESTRICTED`) | Check `err.isUserCreditsInsufficient` (show end-user credit flow) vs `err.isAppBillingError` (service-side BYOK/wallet/budget issue — do **not** ask end users to top up or watch ads). |
 | `PERMISSION_DENIED` | `403` | App suspended, user disabled, or restricted model | Show permission message; do not retry. |
 | `QUOTA_EXCEEDED` | `429` | RPM, TPM, or concurrency limit hit | Back off and ask the user to retry shortly. |
 | `CONFLICT` | `409` | Idempotency payload mismatch or state conflict | Generate a new `Idempotency-Key` or refresh state. |
-| `DOMAIN_ERROR` | `400` | Invalid request or file exceeds `max_upload_bytes` | Display `error.message`. |
+| `DOMAIN_ERROR` | `400` | Invalid request, file exceeds `max_upload_bytes`, or registration guard (`DISPOSABLE_EMAIL_NOT_ALLOWED`, `TURNSTILE_REQUIRED`, `INVALID_EMAIL`) | Display `error.message`. |
+
+> Control-plane developer wallet helpers on `SaasAgentClient`: `getPlatformAuthConfig()`, `registerPlatformUser({ ..., turnstile_token })`, `createApp({ ..., monthly_budget_micros, initial_balance_micros, enforce_balance })`, `updateWallet()`, `listWalletLedger()`, `getDeveloperWallet()`, `listDeveloperWalletLedger()`, `topupDeveloperWallet()`, and `updateDeveloperWallet()`.
 
 ## Go-live checklist
 

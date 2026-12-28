@@ -130,6 +130,13 @@ try await live.start()
 - `client.sandboxes`: `list`、`get`、`renew`、`delete`、`listAuditLogs`
 - `client.userCredentials`: `list`、`upsert`、`delete`
 
+## 402 计费错误分诊
+
+处理 `kind == .paymentRequired` 的 `SaasAgentError.api` 时，使用 `PaymentErrorCode` 辅助属性区分终端用户积分与服务侧计费限制：
+
+- `error.isUserCreditsInsufficient`（`USER_CREDITS_INSUFFICIENT`）：终端用户个人媒体积分不足，展示充值或奖励入口。
+- `error.isAppBillingError`（`APP_WALLET_EXHAUSTED`、`DEVELOPER_WALLET_EXHAUSTED`、`APP_BUDGET_EXCEEDED`、`TRIAL_MODEL_RESTRICTED`、`TRIAL_MEDIA_RESTRICTED`）：服务侧钱包、试用限制或单应用月预算拦截，提示服务暂不可用，不要引导终端用户充值。
+
 ## 上线检查清单
 
 - 确认 IPA / App 包内不含任何 `sk-app-*` 或 `X-Platform-Admin-Key`。

@@ -45,6 +45,10 @@ description: "注册工具与 MCP Server（带 SSRF 防护）、执行隔离沙�
 | `POST /v1/credentials/probe` | 探测自定义模型网关连通性（可覆盖 `api_base`）并发现可用模型。 |
 | `DELETE /v1/credentials/{provider}` | 删除指定 Provider 凭据。 |
 
+<Note>
+  已启用的 BYOK 凭据可让对应 LLM Run、Live 会话与媒体生成跳过平台钱包余额拦截、试用模型/媒体限制、单应用月预算检查以及平台积分扣费；RPM、TPM 与并发限流仍正常生效。
+</Note>
+
 ### 终端用户工具凭据
 
 `/v1/user-credentials` 用于管理终端用户访问第三方工具时的 OAuth / API 凭据。该组接口要求明确的终端用户身份，纯 App 服务 Key 会被拒绝。凭据加密存储且从不回显明文，摘要包含 `credential_key`、`auth_type`、`has_refresh_token` 与 `expires_at`。

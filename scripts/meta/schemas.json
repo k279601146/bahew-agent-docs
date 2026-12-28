@@ -125,8 +125,12 @@
       "zh": "优化用例、搜索空间与优化器配置。"
     },
     "WalletResponse": {
-      "en": "App wallet balance and billing controls, amount stored in micro-units.",
-      "zh": "App 钱包余额与计费控制项，金额以微单位存储。"
+      "en": "Resolved billing wallet (`developer` shared wallet for owned Apps, or `app` standalone wallet), including permanent balance, active trial credit, expiry, trial restriction flags, and monthly budget spend.",
+      "zh": "解析后的计费钱包（开发者自有 App 共享 `developer` 主钱包，独立 App 使用 `app` 钱包），包含永久余额、有效试用金、到期时间、试用限制状态与当月预算消耗。"
+    },
+    "PlatformAuthConfigResponse": {
+      "en": "Public registration configuration: Turnstile enablement, site key, and developer trial credit settings.",
+      "zh": "公开注册配置：Turnstile 启用状态、site key 以及开发者试用金配置。"
     },
     "PlatformAuthTokenResponse": {
       "en": "Platform developer token pair and profile.",
@@ -613,6 +617,18 @@
     "CreateAppRequest.max_concurrent_runs": {
       "en": "Maximum queued + running Runs for the App.",
       "zh": "App 允许的排队中与运行中 Run 总数上限。"
+    },
+    "CreateAppRequest.monthly_budget_micros": {
+      "en": "Optional monthly spend cap for this App in micro-USD (`0` means unlimited).",
+      "zh": "可选的单 App 月预算上限（微美元，`0` 表示不限）。"
+    },
+    "CreateAppRequest.initial_balance_micros": {
+      "en": "Superadmin-only initial balance grant in micro-USD.",
+      "zh": "仅超级管理员可指定的初始入账余额（微美元）。"
+    },
+    "CreateAppRequest.enforce_balance": {
+      "en": "Superadmin-only balance enforcement toggle (`true` blocks runs at zero balance).",
+      "zh": "仅超级管理员可指定的余额强拦截开关（`true` 时欠费拦截新 Run）。"
     },
     "CreateAgentRequest.slug": {
       "en": "URL-safe unique identifier for the Agent within the App.",

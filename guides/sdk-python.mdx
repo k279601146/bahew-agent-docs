@@ -172,12 +172,21 @@ async with SaasAgentAsyncClient("https://agent.bahew.com", token=app_api_key) as
 # App credential
 sub = await client.subscribe_plan(plan_slug="pro", enforce_balance=True)
 wallet = await client.get_wallet()
+ledger = await client.list_wallet_ledger(limit=20, offset=0)
 await client.topup_wallet(amount_micros=10_000_000, description="Top-up $10.00")
 analytics = await client.get_usage_analytics(days=30, group_by="model")
 
-# Platform JWT
+# Platform JWT (shared developer wallet across all owned Apps)
+auth_cfg = await client.get_platform_auth_config()
+dev_wallet = await client.get_developer_wallet()
+dev_ledger = await client.list_developer_wallet_ledger(limit=20, offset=0)
 overview = await client.get_dashboard_overview(days=30)
 ```
+
+For HTTP `402` (`ApiErrorKind.PAYMENT_REQUIRED`) responses, use the helpers on `SaasAgentApiError`:
+
+- `exc.is_user_credits_insufficient` (`USER_CREDITS_INSUFFICIENT`): end-user media credit balance is low — show end-user top-up / reward UI.
+- `exc.is_app_billing_error` (`APP_WALLET_EXHAUSTED`, `DEVELOPER_WALLET_EXHAUSTED`, `APP_BUDGET_EXCEEDED`, `TRIAL_MODEL_RESTRICTED`, `TRIAL_MEDIA_RESTRICTED`): service-side wallet, trial policy, or monthly budget limit — configure BYOK or top up the developer/app wallet.
 
 ## Webhook signature verification
 
@@ -216,10 +225,11 @@ async def receive_webhook(
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `register_platform_user(email, password, display_name)` | `POST /v1/platform/auth/register` | Register a platform developer account. |
+| `get_platform_auth_config()` | `GET /v1/platform/auth/config` | Fetch public registration & trial config (Turnstile, trial amount/days). |
+| `register_platform_user(email, password, display_name, turnstile_token=None)` | `POST /v1/platform/auth/register` | Register a platform developer account. |
 | `login_platform_user(email, password)` | `POST /v1/platform/auth/login` | Log in and retrieve platform tokens. |
 | `get_dashboard_overview(days=30)` | `GET /v1/platform/dashboard/overview` | Cross-App usage and run overview. |
-| `create_app(slug, name, rpm_limit, tpm_limit)` | `POST /v1/apps` | Create an App and bootstrap its API key. |
+| `create_app(slug, name, rpm_limit, tpm_limit, max_concurrent_runs=None, monthly_budget_micros=None, initial_balance_micros=None, enforce_balance=None)` | `POST /v1/apps` | Create an App and bootstrap its API key. |
 | `list_apps()` | `GET /v1/apps` | List owned Apps. |
 | `create_agent(payload)` | `POST /v1/agents` | Register an Agent. |
 | `publish_agent(agent_id, changelog=None)` | `POST /v1/agents/{agent_id}/publish` | Publish an immutable Agent version snapshot. |
@@ -233,7 +243,13 @@ async def receive_webhook(
 | `ingest_knowledge_document(kb_id, ...)` | `POST /v1/knowledge-bases/{kb_id}/documents` | Ingest inline text or an uploaded `source_file_id`. |
 | `search_knowledge_base(kb_id, query, top_k=5, filters=None)` | `POST /v1/knowledge-bases/{kb_id}/search` | Hybrid RAG search. |
 | `subscribe_plan(plan_slug, enforce_balance=True)` | `POST /v1/billing/subscription` | Subscribe or switch plan. |
-| `get_wallet()` | `GET /v1/billing/wallet` | Inspect App wallet balance. |
-| `topup_wallet(amount_micros, description="Top-up")` | `POST /v1/billing/wallet/topup` | Credit App wallet. |
+| `get_wallet()` | `GET /v1/billing/wallet` | Inspect the App's resolved wallet balance & trial status. |
+| `update_wallet(enforce_balance)` | `PATCH /v1/billing/wallet` | Toggle `enforce_balance` (superadmin). |
+| `list_wallet_ledger(limit=50, offset=0)` | `GET /v1/billing/ledger` | List resolved wallet ledger entries. |
+| `topup_wallet(amount_micros, description="Top-up")` | `POST /v1/billing/wallet/topup` | Credit resolved wallet. |
+| `get_developer_wallet()` | `GET /v1/platform/billing/wallet` | Inspect the authenticated developer's shared wallet. |
+| `list_developer_wallet_ledger(limit=50, offset=0)` | `GET /v1/platform/billing/ledger` | List cross-App ledger entries for the developer wallet. |
+| `topup_developer_wallet(user_id, amount_micros, description="Top-up")` | `POST /v1/platform/users/{user_id}/wallet/topup` | Credit any developer's shared wallet (superadmin). |
+| `update_developer_wallet(user_id, enforce_balance)` | `PATCH /v1/platform/users/{user_id}/wallet` | Toggle `enforce_balance` on a developer wallet (superadmin). |
 | `get_usage_analytics(days=30, group_by="day")` | `GET /v1/usage/analytics` | Usage analytics grouped by `day`, `agent`, or `model`. |
 | `verify_webhook_signature(...)` | Local helper | Constant-time HMAC-SHA256 webhook verification. |

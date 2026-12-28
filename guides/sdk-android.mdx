@@ -450,7 +450,7 @@ val chunks = sdk.knowledge.listDocumentChunks(kbId = kbId, documentId = docId, l
 | `error.kind` | HTTP | Meaning | Recommended action |
 | --- | --- | --- | --- |
 | `UNAUTHENTICATED` | `401` | JWT expired and refresh failed | Clear Keystore session and re-authenticate via your backend. |
-| `PAYMENT_REQUIRED` | `402` | Insufficient App wallet balance or user credits | Prompt user to top up or upgrade plan. |
+| `PAYMENT_REQUIRED` | `402` | `USER_CREDITS_INSUFFICIENT` (end-user credits) or service-side billing limit (`APP_WALLET_EXHAUSTED`, `DEVELOPER_WALLET_EXHAUSTED`, `APP_BUDGET_EXCEEDED`, `TRIAL_MODEL_RESTRICTED`, `TRIAL_MEDIA_RESTRICTED`) | Check `e.isUserCreditsInsufficient` (show end-user credit/ad UI) vs `e.isAppBillingError` (show service unavailable; **never** ask end users to watch ads or buy credits). |
 | `PERMISSION_DENIED` | `403` | App suspended, user disabled, or restricted model | Show permission message; do not retry. |
 | `QUOTA_EXCEEDED` | `429` | RPM, TPM, or concurrency limit hit | Back off and ask the user to retry shortly. |
 | `CONFLICT` | `409` | Idempotency payload mismatch or state conflict | Generate a new `Idempotency-Key` or refresh state. |

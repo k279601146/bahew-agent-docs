@@ -396,11 +396,13 @@ const valid = await verifyWebhookSignature({
 | `error.kind` | HTTP | 含义 | 推荐动作 |
 | --- | --- | --- | --- |
 | `UNAUTHENTICATED` | `401` | JWT 失效且 Refresh 失败 | 清空会话并引导重新登录 / 向业务后端换票。 |
-| `PAYMENT_REQUIRED` | `402` | App 钱包余额不足或用户积分不足 | 提示余额不足 / 引导订阅或充值。 |
+| `PAYMENT_REQUIRED` | `402` | `USER_CREDITS_INSUFFICIENT`（终端用户积分不足）或服务侧计费拦截（`APP_WALLET_EXHAUSTED`、`DEVELOPER_WALLET_EXHAUSTED`、`APP_BUDGET_EXCEEDED`、`TRIAL_MODEL_RESTRICTED`、`TRIAL_MEDIA_RESTRICTED`） | 先区分 `err.isUserCreditsInsufficient`（引导 C 端用户获取积分）与 `err.isAppBillingError`（服务侧 BYOK/钱包/预算问题，**不要**误导终端用户充值或看广告）。 |
 | `PERMISSION_DENIED` | `403` | App 已停用、用户被禁用或模型受限 | 展示权限提示，不重试。 |
 | `QUOTA_EXCEEDED` | `429` | 触发 RPM / TPM / 并发限流 | 提示稍后重试并退避。 |
 | `CONFLICT` | `409` | 同一 `Idempotency-Key` 载荷不一致或状态冲突 | 重新生成 `Idempotency-Key` 或刷新状态。 |
-| `DOMAIN_ERROR` | `400` | 参数错误或文件超出 `max_upload_bytes` | 提示具体 `error.message`。 |
+| `DOMAIN_ERROR` | `400` | 参数错误、文件超出 `max_upload_bytes` 或注册校验失败（`DISPOSABLE_EMAIL_NOT_ALLOWED`、`TURNSTILE_REQUIRED`、`INVALID_EMAIL`） | 提示具体 `error.message`。 |
+
+> 控制面开发者钱包方法：`getPlatformAuthConfig()`、`registerPlatformUser({ ..., turnstile_token })`、`createApp({ ..., monthly_budget_micros, initial_balance_micros, enforce_balance })`、`updateWallet()`、`listWalletLedger()`、`getDeveloperWallet()`、`listDeveloperWalletLedger()`、`topupDeveloperWallet()` 与 `updateDeveloperWallet()`。
 
 ## 上线前检查清单
 

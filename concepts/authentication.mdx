@@ -25,7 +25,8 @@ Platform developers register and sign in through `/v1/platform/auth/*`:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /v1/platform/auth/register` | Register with email, password, and display name. |
+| `GET /v1/platform/auth/config` | Return public registration config (Turnstile status, site key, trial credit amount & expiry days). |
+| `POST /v1/platform/auth/register` | Register with email, password, display name, and optional `turnstile_token`. Eligible accounts receive a $1.00 shared trial wallet (30 days). |
 | `POST /v1/platform/auth/verify-email` | Verify the email with the token from the verification email. |
 | `POST /v1/platform/auth/login` | Exchange email and password for a platform JWT and refresh token. |
 | `POST /v1/platform/auth/refresh` | Rotate the refresh token and issue a fresh token pair. |
@@ -144,11 +145,11 @@ All domain errors return a consistent envelope:
 
 | HTTP | `error.code` | Meaning |
 | --- | --- | --- |
-| `400` | `BAD_REQUEST` / validation | Malformed request or conflicting headers |
+| `400` | `BAD_REQUEST` / `DISPOSABLE_EMAIL_NOT_ALLOWED` / `TURNSTILE_REQUIRED` / `INVALID_EMAIL` | Malformed request, conflicting headers, or registration guard rejection |
 | `401` | `UNAUTHENTICATED` | Missing, expired, revoked, or invalid credential |
 | `403` | `PERMISSION_DENIED` | Insufficient scope, disabled user, suspended App, or impersonation attempt |
 | `404` | `NOT_FOUND` | Resource missing or outside your App |
 | `409` | `CONFLICT` | Idempotency payload mismatch, duplicate slug, invalid state |
-| `402` | `PAYMENT_REQUIRED` | Insufficient credits or wallet balance |
+| `402` | `PAYMENT_REQUIRED` / `USER_CREDITS_INSUFFICIENT` / `DEVELOPER_WALLET_EXHAUSTED` / `APP_WALLET_EXHAUSTED` / `APP_BUDGET_EXCEEDED` / `TRIAL_MODEL_RESTRICTED` / `TRIAL_MEDIA_RESTRICTED` | Insufficient user credits, exhausted wallet, budget cap, or trial policy restriction (see [Media & billing](/guides/media-billing#402-payment-error-codes)) |
 | `429` | `QUOTA_EXCEEDED` | RPM, TPM, concurrency, or credit quota exceeded |
 | `503` | `UPSTREAM_*` | Upstream model or gateway failure |

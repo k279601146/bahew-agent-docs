@@ -45,6 +45,10 @@ Security defaults:
 | `POST /v1/credentials/probe` | Verify custom model gateway connectivity (optional `api_base` override) and discover models. |
 | `DELETE /v1/credentials/{provider}` | Delete a provider credential. |
 
+<Note>
+  Active BYOK credentials exempt LLM runs, Live sessions, and media generation from platform wallet balance checks, trial model/media restrictions, per-app monthly budgets, and platform credit deduction. RPM, TPM, and concurrency limits still apply.
+</Note>
+
 ### End-user tool credentials
 
 `/v1/user-credentials` lets an App manage a user's third-party OAuth/API credentials for tools. These endpoints require an explicit end-user identity — an App service key without a user is rejected. Values are encrypted at rest and never returned in plaintext; summaries include `credential_key`, `auth_type`, `has_refresh_token`, and `expires_at`.
