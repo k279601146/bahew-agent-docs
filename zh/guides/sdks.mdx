@@ -33,6 +33,8 @@ Bahew Agent 的所有接口都可以直接通过标准 HTTP、SSE 与 WebSocket 
 
 ## 双端安全接入架构
 
+自有业务后端（注册登录、业务接口、支付）与 Bahew Agent 的完整职责分工见 [架构与业务边界](/zh/concepts/architecture-boundary)。
+
 <Warning>
   **安全红线：严禁将 `sk-app-*` App API Key 或 `X-Platform-Admin-Key` 写入浏览器代码包、移动端 APK/IPA 或桌面端二进制中。** 客户端 SDK 只能持有由自有业务后端换取的短期终端用户 JWT 与 Refresh Token。
 </Warning>

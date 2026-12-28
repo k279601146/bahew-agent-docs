@@ -1,0 +1,104 @@
+---
+title: "架构与业务边界"
+description: "说明 Bahew Agent 与自有业务后端的职责分工、双端拓扑与典型协作流程。"
+---
+
+**Bahew Agent** 是专注于 AI Agent 运行时与编排的后端基础设施，**不是**你产品业务后端的替代品。一个 APP 或 Web 应用仍应保留自己的业务后端来处理注册登录与核心业务接口，并将 Agent 对话、流式事件、长期记忆、工具调用与媒体生成等能力交给 Bahew Agent。
+
+## 职责分工矩阵
+
+使用下表判断每项能力应该放在哪一层：
+
+| 业务域 | 归属方 | 两层如何协作 |
+| --- | --- | --- |
+| 终端用户注册、登录、短信/邮箱验证码、OAuth、微信/Apple 登录、密码与资料管理 | **自有业务后端** | 登录后由业务后端将稳定用户标识 `external_sub` 通过 `POST /v1/apps/users/exchange-token` 换取短期 Bahew 运行时 JWT（或配置外部 OIDC 验签）。 |
+| 核心业务接口（订单、日记、课程、动态流、权限、CMS、业务设置等） | **自有业务后端** | Agent 需要读写实时业务数据时，将这些接口注册为 OpenAPI Tool 或 MCP Server。 |
+| 商业化收银与支付（微信支付、支付宝、Apple/Google 内购、Stripe） | **自有业务后端** | 验单成功后，由业务后端调用 `POST /v1/apps/users/{user_id}/credits/grant`（附带 `Idempotency-Key`）发放终端用户媒体积分。 |
+| AI Agent 编排、Conversation、ADK Session、解耦 Run、AG-UI 1.0 SSE/WS 流式传输、HITL 暂停与恢复 | **Bahew Agent** | 客户端携带短期终端用户 JWT（`Bearer <user_jwt>`）直接调用。 |
+| 长期记忆、知识库 / RAG、会话文件与 Artifact、沙箱、定时任务 Routine | **Bahew Agent** | 自动按 `(app_id, user_id)` 隔离，并由 PostgreSQL `FORCE ROW LEVEL SECURITY` 强校验。 |
+| Live BIDI 实时语音、A2UI 动态卡片、多模态图片/视频生成 | **Bahew Agent** | 通过 `/v1/ws/conversations/{id}/live`、AG-UI 事件与 `/v1/media/*` 提供。 |
+
+<Warning>
+  **不要让产品的终端用户调用 `/v1/platform/auth/register` 或 `/v1/platform/auth/login`。** 这组接口仅用于平台开发者登录控制台（`https://agent.bahew.com/admin/`）并管理 App。你的 C 端/B 端终端用户始终应在你自己的业务后端完成注册与登录。
+</Warning>
+
+## 双端协作拓扑
+
+```text
++-----------------------------------+
+| 客户端（Web / Android / iOS /     |
+| Desktop）                         |
++--------+-----------------+--------+
+         |                 |
+         | 1. 注册登录、    | 2. Bearer <user_jwt>
+         |    业务 CRUD、   |    会话、Run、SSE / WS、
+         |    支付下单      |    实时语音、记忆、文件、媒体
+         v                 v
++-----------------+   +-------------------------------------+
+| 自有业务后端     |   | Bahew Agent (agent.bahew.com)       |
+| (保管 sk-app-*) <-->| 服务端到服务端协作：                  |
++-----------------+   | - POST /v1/apps/users/exchange-token|
+                      | - POST /v1/apps/users/{id}/credits/ |
+                      |   grant                             |
+                      | - OpenAPI Tools / MCP Servers       |
+                      | - Webhooks（run.completed 等）       |
+                      +-------------------------------------+
+```
+
+## 两种推荐接入模式
+
+### 1. 混合直连模式（推荐）
+
+客户端访问**自有业务后端**完成登录、业务接口读写、支付与换票；随后携带短期终端用户 JWT 直连 **Bahew Agent**，获得低延迟的 SSE 流式响应、WebSocket 与 Live BIDI 语音体验。
+
+- **优势**：流式延迟最低，不占用自有后端长连接资源，完整享受官方客户端 SDK 的自动重连与断点恢复能力。
+- **安全要求**：`sk-app-*` 严禁下发到客户端；客户端只保存 `exchange-token` 返回的短期 `access_token` 与 `refresh_token`。
+
+### 2. 全后端代理模式
+
+在严格内网、防火墙或合规审计要求客户端只能访问自有域名的场景下，可由自有业务后端使用 `X-API-Key: sk-app-*` 搭配 `X-User-Sub: <external_sub>`（或终端用户短期 JWT）代理转发运行时请求。
+
+- **优势**：对客户端只暴露单一域名，便于集中审计。
+- **注意**：反向代理或业务后端必须关闭 SSE 缓冲（`X-Accel-Buffering: no`），并正确转发 Live 语音所需的 WebSocket Upgrade 连接。
+
+## 典型协作流程
+
+### 身份交接（Auth Handoff）
+
+1. 终端用户在你的自有业务后端完成注册或登录。
+2. 业务后端携带 `X-API-Key: $APP_API_KEY` 调用 `POST /v1/apps/users/exchange-token`，传入稳定的 `external_sub`。
+3. 将返回的 `access_token` 与 `refresh_token` 下发给客户端。
+4. 令牌快过期时，客户端直接调用 `POST /v1/auth/refresh` 无感续期（官方 SDK 已内置单飞锁自动完成）。
+
+### Agent 读写自有业务数据
+
+1. 在自有业务后端暴露受鉴权保护的业务接口（如 `GET /internal/orders`、`POST /internal/diary-entries`）。
+2. 在 Bahew Agent 中将其注册为 OpenAPI Tool 或 MCP Server，并配合工具凭据或用户级凭据（`/v1/user-credentials`）鉴权。
+3. Run 执行期间，Agent 按需调用你的业务接口，并通过标准 `TOOL_CALL_*` 事件实时回传客户端。
+
+### 商业支付入账终端用户积分
+
+1. 用户在你的产品内通过微信支付、支付宝、Apple 内购、Google Play 或 Stripe 购买积分包或会员。
+2. 自有业务后端完成验单并记录业务订单。
+3. 业务后端调用 `POST /v1/apps/users/{user_id}/credits/grant`，以业务订单号作为 `Idempotency-Key`，确保不会重复发放积分。
+
+### 异步事件回调（Webhook）
+
+在 Bahew Agent 配置 Webhook（`/v1/webhooks`），当后台 Run 完成、失败或等待人工审批时主动推送给自有业务后端，便于触发离线推送通知或同步摘要数据。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
+    凭据平面、换票流程、Token 刷新与代理请求头。
+  </Card>
+  <Card title="核心实体与隔离" icon="layer-group" href="/zh/concepts/isolation-and-entities">
+    App、User、Agent、Conversation、ADK Session、Run 与 Event 的隔离边界。
+  </Card>
+  <Card title="工具、MCP 与沙箱" icon="screwdriver-wrench" href="/zh/guides/tools-and-sandboxes">
+    通过 OpenAPI Tool 与 MCP Server 将自有业务接口接入 Agent。
+  </Card>
+  <Card title="SDK 总览与接入流程" icon="cube" href="/zh/guides/sdks">
+    TypeScript、Android、iOS/Swift 与 Python 官方 SDK 接入指南。
+  </Card>
+</CardGroup>

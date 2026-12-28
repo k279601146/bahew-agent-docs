@@ -19209,7 +19209,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubscriptionResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SubscriptionResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get App Subscription V1 Billing Subscription Get"
                 }
               }
             }
@@ -19234,7 +19242,7 @@
             "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
           }
         },
-        "description": "返回当前 App 的套餐、状态、周期与生效配额。",
+        "description": "返回当前 App 的套餐、状态、周期与生效配额；若当前 App 尚未订阅套餐则返回 `null`。",
         "security": [
           {
             "bearerAuth": []

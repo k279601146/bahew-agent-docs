@@ -81,6 +81,10 @@ Save the returned `id` as `AGENT_ID`. To inspect available model providers first
 
 Mobile and web clients should authenticate with a short-lived end-user JWT, not an App API key. Your backend exchanges your own user identifier (`external_sub`) for one:
 
+<Note>
+  End-user registration, login, and core business APIs live in **your own backend**, not in `/v1/platform/auth/*`. See [Architecture & business boundary](/concepts/architecture-boundary).
+</Note>
+
 ```bash
 curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
   -H "X-API-Key: $APP_API_KEY" \

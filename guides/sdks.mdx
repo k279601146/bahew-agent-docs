@@ -33,6 +33,8 @@ All four official SDKs are self-hosted at `https://agent.bahew.com/downloads/sdk
 
 ## Integration architecture
 
+See [Architecture & business boundary](/concepts/architecture-boundary) for the full responsibility split between your business backend (auth, business APIs, payments) and Bahew Agent.
+
 <Warning>
   **Never embed an App API key (`sk-app-*`) or `X-Platform-Admin-Key` in browser bundles, mobile apps, or desktop binaries.** Client SDKs must only hold short-lived end-user JWTs and refresh tokens minted by your own backend.
 </Warning>

@@ -30,6 +30,7 @@
               {
                 "group": "Core Concepts",
                 "pages": [
+                  "concepts/architecture-boundary",
                   "concepts/authentication",
                   "concepts/isolation-and-entities",
                   "concepts/runs-and-streaming"
@@ -86,6 +87,7 @@
               {
                 "group": "核心概念",
                 "pages": [
+                  "zh/concepts/architecture-boundary",
                   "zh/concepts/authentication",
                   "zh/concepts/isolation-and-entities",
                   "zh/concepts/runs-and-streaming"

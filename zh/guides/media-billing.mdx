@@ -114,7 +114,7 @@ Bahew Agent 会将每个 App 解析到以下两类钱包之一：
 | 接口 | 鉴权 | 作用 |
 | --- | --- | --- |
 | `GET /v1/billing/plans` | 公开 | 列出有效套餐（自动初始化 `free`、`pro`、`enterprise`）。 |
-| `GET /v1/billing/subscription` | App 凭据 | 当前 App 订阅信息。 |
+| `GET /v1/billing/subscription` | App 凭据 | 当前 App 订阅信息（未订阅时返回 `null`）。 |
 | `POST /v1/billing/subscription` | App 凭据 | 订阅或切换套餐（`plan_slug`，可选超管 `enforce_balance`），同步配额与月度积分。 |
 | `GET /v1/billing/wallet` | App 凭据 | 解析后的钱包信息（`wallet_scope`、`balance_micros`、`paid_balance_micros`、`trial_active_micros`、`trial_expires_at`、`is_trial_restricted`、`monthly_budget_micros`、`monthly_spent_micros`、`enforce_balance`）。 |
 | `PATCH /v1/billing/wallet` | 超级管理员 | 切换解析后钱包的 `enforce_balance`。 |

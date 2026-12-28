@@ -114,7 +114,7 @@ Because owned Apps share a single developer wallet, you can cap any individual A
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |
 | `GET /v1/billing/plans` | Public | List active plans (default plans `free`, `pro`, `enterprise` are seeded automatically). |
-| `GET /v1/billing/subscription` | App credential | Current App subscription. |
+| `GET /v1/billing/subscription` | App credential | Current App subscription (`null` when not yet subscribed). |
 | `POST /v1/billing/subscription` | App credential | Subscribe or switch plan (`plan_slug`, optional superadmin `enforce_balance`); quotas and monthly credits sync. |
 | `GET /v1/billing/wallet` | App credential | Resolved wallet (`wallet_scope`, `balance_micros`, `paid_balance_micros`, `trial_active_micros`, `trial_expires_at`, `is_trial_restricted`, `monthly_budget_micros`, `monthly_spent_micros`, `enforce_balance`). |
 | `PATCH /v1/billing/wallet` | Superadmin | Toggle `enforce_balance` on the resolved wallet. |

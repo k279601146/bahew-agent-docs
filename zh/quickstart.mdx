@@ -81,6 +81,10 @@ curl -X POST https://agent.bahew.com/v1/agents \
 
 移动端与 Web 客户端应使用短期终端用户 JWT，而不是 App API Key。由你的业务后端用用户标识（`external_sub`）换取：
 
+<Note>
+  终端用户注册登录与核心业务接口应放在你自己的**自有业务后端**，不要使用 `/v1/platform/auth/*`。详见 [架构与业务边界](/zh/concepts/architecture-boundary)。
+</Note>
+
 ```bash
 curl -X POST https://agent.bahew.com/v1/apps/users/exchange-token \
   -H "X-API-Key: $APP_API_KEY" \
