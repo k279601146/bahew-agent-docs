@@ -33,26 +33,31 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+    implementation("com.saasagent.sdk:saas-agent-android:latest.release")
     // Or use only the pure Kotlin/JVM core module:
-    // implementation("com.saasagent.sdk:saas-agent-core:0.1.0")
+    // implementation("com.saasagent.sdk:saas-agent-core:latest.release")
 }
 ```
 
+<Note>
+  Run `./gradlew --refresh-dependencies` to pull a newly published release immediately. For strict version pinning, read `version` from [latest.json](https://agent.bahew.com/downloads/sdk/android/latest.json).
+</Note>
+
 ### Option 2: Download offline SDK files
 
-Download the official `0.1.0` (Apache-2.0) release artifacts directly from `agent.bahew.com`:
+Download the latest (`Apache-2.0`) release artifacts directly from `agent.bahew.com`:
 
 | Artifact | Download URL |
 | --- | --- |
-| Full offline ZIP bundle (local Maven repo + AAR/JAR + sources + docs) | [saas-agent-android-sdk-0.1.0.zip](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip) |
-| Android AAR only | [saas-agent-android-0.1.0.aar](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-0.1.0.aar) |
-| Core JVM JAR only | [saas-agent-core-0.1.0.jar](https://agent.bahew.com/downloads/sdk/android/saas-agent-core-0.1.0.jar) |
+| Full offline ZIP bundle (local Maven repo + AAR/JAR + sources + docs) | [saas-agent-android-sdk-latest.zip](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-latest.zip) |
+| Android AAR only | [saas-agent-android-latest.aar](https://agent.bahew.com/downloads/sdk/android/saas-agent-android-latest.aar) |
+| Core JVM JAR only | [saas-agent-core-latest.jar](https://agent.bahew.com/downloads/sdk/android/saas-agent-core-latest.jar) |
+| Release metadata & current version | [latest.json](https://agent.bahew.com/downloads/sdk/android/latest.json) |
 | SHA-256 checksums | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt) |
 
 <CodeGroup>
   ```kotlin Offline Maven repo (recommended for offline builds)
-  // After unzipping saas-agent-android-sdk-0.1.0.zip into your project root:
+  // After unzipping saas-agent-android-sdk-latest.zip into your project root:
   // settings.gradle.kts
   dependencyResolutionManagement {
       repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
@@ -60,23 +65,23 @@ Download the official `0.1.0` (Apache-2.0) release artifacts directly from `agen
           google()
           mavenCentral()
           maven {
-              url = uri("${rootDir}/saas-agent-android-sdk-0.1.0/maven-repo")
+              url = uri("${rootDir}/saas-agent-android-sdk/maven-repo")
           }
       }
   }
 
   // app/build.gradle.kts
   dependencies {
-      implementation("com.saasagent.sdk:saas-agent-android:0.1.0")
+      implementation("com.saasagent.sdk:saas-agent-android:latest.release")
   }
   ```
 
   ```kotlin Direct AAR / JAR in libs/
-  // If you copy saas-agent-android-0.1.0.aar and saas-agent-core-0.1.0.jar into app/libs/,
+  // If you copy saas-agent-android-latest.aar and saas-agent-core-latest.jar into app/libs/,
   // declare transitive dependencies explicitly:
   dependencies {
-      implementation(files("libs/saas-agent-core-0.1.0.jar"))
-      implementation(files("libs/saas-agent-android-0.1.0.aar"))
+      implementation(files("libs/saas-agent-core-latest.jar"))
+      implementation(files("libs/saas-agent-android-latest.aar"))
       implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
       implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
       implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
@@ -87,10 +92,10 @@ Download the official `0.1.0` (Apache-2.0) release artifacts directly from `agen
   ```
 
   ```bash Download & verify checksum
-  curl -LO https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-0.1.0.zip
+  curl -LO https://agent.bahew.com/downloads/sdk/android/saas-agent-android-sdk-latest.zip
   curl -LO https://agent.bahew.com/downloads/sdk/android/SHA256SUMS.txt
-  grep saas-agent-android-sdk-0.1.0.zip SHA256SUMS.txt | sha256sum -c -
-  unzip saas-agent-android-sdk-0.1.0.zip
+  grep saas-agent-android-sdk-latest.zip SHA256SUMS.txt | sha256sum -c -
+  unzip saas-agent-android-sdk-latest.zip
   ```
 </CodeGroup>
 

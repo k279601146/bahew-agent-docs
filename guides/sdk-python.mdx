@@ -3,7 +3,7 @@ title: "Python SDK"
 description: "Async Python 3.11+ client (saas-agent-sdk) for server-side automation, RAG ingestion, billing, analytics, and webhook verification."
 ---
 
-`saas-agent-sdk` (`0.2.0`, Apache-2.0) is a typed asynchronous Python client requiring **Python 3.11+**, `httpx>=0.27.0`, and `websockets>=13.0`. Use it for backend automations, CI/admin scripts, evaluation pipelines, Knowledge Base ingestion, billing checks, Live BIDI voice, and webhook signature verification.
+`saas-agent-sdk` (`Apache-2.0`) is a typed asynchronous Python client requiring **Python 3.11+**, `httpx>=0.27.0`, and `websockets>=13.0`. Use it for backend automations, CI/admin scripts, evaluation pipelines, Knowledge Base ingestion, billing checks, Live BIDI voice, and webhook signature verification.
 
 <Note>
   New to Bahew Agent? Read the [SDK overview & integration flow](/guides/sdks) first to understand the credential model.
@@ -11,21 +11,52 @@ description: "Async Python 3.11+ client (saas-agent-sdk) for server-side automat
 
 ## Installation
 
-Install `saas-agent-sdk` from the public PyPI registry:
+`saas-agent-sdk` is self-hosted directly on `agent.bahew.com` (PEP 503 Simple index and stable tarball) and does not depend on publishing to public PyPI.
+
+### Option 1: Hosted PEP 503 Simple index (recommended)
+
+Install from the Bahew-hosted Simple index (PyPI is used only for transitive dependencies `httpx` and `websockets`):
 
 <CodeGroup>
   ```bash pip
-  pip install saas-agent-sdk
+  pip install --index-url https://agent.bahew.com/downloads/sdk/python/simple/ --extra-index-url https://pypi.org/simple/ saas-agent-sdk
   ```
 
   ```bash uv
-  uv add saas-agent-sdk
-  ```
-
-  ```bash Check available version
-  pip index versions saas-agent-sdk
+  uv add --default-index https://agent.bahew.com/downloads/sdk/python/simple/ --index https://pypi.org/simple/ saas-agent-sdk
   ```
 </CodeGroup>
+
+### Option 2: Direct stable tarball URL
+
+<CodeGroup>
+  ```bash pip
+  pip install --upgrade https://agent.bahew.com/downloads/sdk/python/saas-agent-python-sdk-latest.tar.gz
+  ```
+
+  ```bash uv
+  uv add "saas-agent-sdk @ https://agent.bahew.com/downloads/sdk/python/saas-agent-python-sdk-latest.tar.gz"
+  ```
+</CodeGroup>
+
+### Option 3: Offline download & SHA-256 verification
+
+| Artifact | Download URL |
+| --- | --- |
+| Latest source tarball | [saas-agent-python-sdk-latest.tar.gz](https://agent.bahew.com/downloads/sdk/python/saas-agent-python-sdk-latest.tar.gz) |
+| Release metadata & versioned wheel URL | [latest.json](https://agent.bahew.com/downloads/sdk/python/latest.json) |
+| SHA-256 checksums | [SHA256SUMS.txt](https://agent.bahew.com/downloads/sdk/python/SHA256SUMS.txt) |
+
+```bash
+curl -LO https://agent.bahew.com/downloads/sdk/python/saas-agent-python-sdk-latest.tar.gz
+curl -LO https://agent.bahew.com/downloads/sdk/python/SHA256SUMS.txt
+grep saas-agent-python-sdk-latest.tar.gz SHA256SUMS.txt | sha256sum -c -
+pip install ./saas-agent-python-sdk-latest.tar.gz
+```
+
+<Note>
+  Need strict version pinning? Read `wheel_url` or `sdist_url` from [latest.json](https://agent.bahew.com/downloads/sdk/python/latest.json).
+</Note>
 
 ## Initialize the client
 
