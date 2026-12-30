@@ -14,7 +14,7 @@ Paste any prompt below into your AI coding agent (Claude Code, Cursor, Codex, Wi
 | `https://agent.bahew.com/openapi.json` | Live OpenAPI specification exported directly by the Bahew Agent server. |
 
 <Warning>
-  **Never paste your real `sk-app-*` App API key or `X-Platform-Admin-Key` into an AI chat.** Store it in your backend `.env` file as `BAHEW_APP_API_KEY` and reference only the environment variable name in your prompt.
+  **Never commit real `sk-app-*` App API keys, `X-Platform-Admin-Key`, or developer passwords to Git or client bundles.** Store credentials in a gitignored backend `.env` file and reference only env var names in code. If you ask the AI agent to log in/register and create an App via API, share credentials only in a trusted local/private session and clear temporary password vars afterward.
 </Warning>
 
 ## All-in-one full-stack prompt
@@ -24,9 +24,19 @@ Use this prompt to have an AI coding agent handle **both** phases in one pass: *
 ```text
 Read https://docs.bahew.com/llms.txt first, then follow the relevant guides—especially Architecture & business boundary, Agents & orchestration, Authentication, SDK overview & integration flow, Runs & streaming, and the SDK guide matching this repository's stack—to integrate Bahew Agent (https://agent.bahew.com) end to end.
 
+Phase 0 — Environment & credential pre-flight (run BEFORE any authenticated API calls):
+0. First inspect the repo's backend .env and process env vars for BAHEW_APP_API_KEY (and optional BAHEW_BASE_URL, default https://agent.bahew.com), and make sure .env is in .gitignore. **Do NOT call authenticated endpoints like /v1/models or /v1/agents/catalog before confirming a key exists (avoid blind 401 probes).**
+   - If BAHEW_APP_API_KEY is present: verify it with GET https://agent.bahew.com/v1/apps/me and proceed directly to Phase 1.
+   - If .env or BAHEW_APP_API_KEY is missing: call the public endpoint GET https://agent.bahew.com/v1/platform/auth/config first to check `turnstile_enabled`, then **pause and offer me two clear options**:
+     * Option A (Recommended — Console): Direct me to https://agent.bahew.com/admin/ to register/sign in as a developer, create an App, put the one-time sk-app-* App API key into the backend .env as BAHEW_APP_API_KEY, and reply to continue.
+     * Option B (Auto-bootstrap via API):
+       - Existing developer account (or after browser signup if turnstile_enabled is true): ask for my developer email and password (prefer temporary env vars or .env), call POST /v1/platform/auth/login -> POST /v1/apps to create an App and capture its one-time api_key (or reuse an existing App and mint a key via POST /v1/apps/api-keys), save BAHEW_APP_API_KEY into the gitignored backend .env (remind me to clear temporary password vars), and continue automatically.
+       - Not registered yet and turnstile_enabled == false: ask for a non-disposable email, password (>= 8 chars), and display name, call POST /v1/platform/auth/register -> POST /v1/apps, save the returned api_key into .env as BAHEW_APP_API_KEY, and continue automatically.
+       - If turnstile_enabled == true: clearly explain that registration requires human verification in the browser at https://agent.bahew.com/admin/ (never bypass Turnstile/CAPTCHA), after which Option A or Option B (login + create App) can continue immediately.
+
 Phase 1 — Agent design, prompts, tools, capabilities, orchestration & blueprint apply:
 1. Inspect this repository's business domain, user flows, and existing backend endpoints/data models.
-2. Using BAHEW_APP_API_KEY from your backend .env (never paste real sk-app-* keys into chat or client code), call the live discovery APIs:
+2. Using BAHEW_APP_API_KEY from your backend .env (never print real sk-app-* keys in chat or client code), call the live discovery APIs:
    - GET https://agent.bahew.com/v1/models
    - GET https://agent.bahew.com/v1/agents/catalog
    - GET https://agent.bahew.com/v1/agents/presets
@@ -69,6 +79,12 @@ Already wired the SDK—or want AI to design and apply only your Agent topology 
 Read https://docs.bahew.com/llms.txt and fetch Agents & orchestration, Tools, MCP, sandboxes & evaluation, and Memory, knowledge & files.
 
 Design and provision a complete Bahew Agent architecture tailored to this repository:
+0. Environment & credential pre-flight (run BEFORE any authenticated API calls):
+   - Check the backend .env and process env vars for BAHEW_APP_API_KEY (optional BAHEW_BASE_URL, default https://agent.bahew.com) and verify .env is in .gitignore. Do not probe authenticated endpoints before confirming a key exists.
+   - If present: verify via GET https://agent.bahew.com/v1/apps/me and proceed to step 1.
+   - If missing: call public GET https://agent.bahew.com/v1/platform/auth/config to check `turnstile_enabled`, then pause and let me choose:
+     * Option A (Recommended): I register/log in at https://agent.bahew.com/admin/, create an App, put the sk-app-* key into backend .env as BAHEW_APP_API_KEY, and reply to continue.
+     * Option B (Auto-bootstrap via API): I provide developer email + password (plus display name if registering and turnstile_enabled == false), and you call /v1/platform/auth/{login|register} -> POST /v1/apps (or POST /v1/apps/api-keys for an existing App), write BAHEW_APP_API_KEY into the gitignored backend .env, remind me to clear temporary password vars, and continue automatically (if turnstile_enabled == true and unregistered, ask me to finish human verification in the browser first).
 1. Using BAHEW_APP_API_KEY from the backend .env (never print real secrets in chat), call:
    - GET https://agent.bahew.com/v1/models
    - GET https://agent.bahew.com/v1/agents/catalog

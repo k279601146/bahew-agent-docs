@@ -14,7 +14,7 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
 | `https://agent.bahew.com/openapi.json` | 由 Bahew Agent 服务端实时导出的完整 OpenAPI 规范。 |
 
 <Warning>
-  **严禁将真实的 `sk-app-*` App API Key 或 `X-Platform-Admin-Key` 直接粘贴进 AI 对话框。** 请将密钥存入自有后端 `.env` 的 `BAHEW_APP_API_KEY` 中，在提示词里只告诉 AI 环境变量名即可。
+  **不要将真实的 `sk-app-*` App API Key、`X-Platform-Admin-Key` 或开发者密码提交到 Git 或写入前端/客户端代码包。** 推荐存入已被 `.gitignore` 忽略的自有后端 `.env` 中，仅在提示词里引用环境变量名。若你愿意让 AI 自动通过 API 登录/注册并创建 App，请仅在受信任的本地/私密会话中提供，并在完成后清理临时凭据环境变量。
 </Warning>
 
 ## 通用全栈一键搭建提示词
@@ -22,11 +22,21 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
 适合让 AI 在现有仓库中一次性完成 **Agent 架构设计、提示词/工具/编排一键配置**，以及 **换票接口、官方 SDK 安装、AG-UI 1.0 流式对话、断点恢复与 402 错误处理**：
 
 ```text
-请先阅读 https://docs.bahew.com/llms.txt，并按需抓取相关文档（重点阅读 Architecture & business boundary、Agents & orchestration、Authentication、SDK overview & integration flow、Runs & streaming 以及与当前项目技术栈对应的 SDK 指南），帮我在当前项目中完成 Bahew Agent（https://agent.bahew.com）从 Agent 设计编排到前后端串接的一键接入。
+请先阅读 https://docs.bahew.com/llms.txt，并按需抓取相关文档（重点阅读 Architecture & business boundary、Agents & orchestration、Authentication、SDK overview & integration flow、Runs & streaming 以及与当前项目技术栈对应的 SDK 指南），帮我在当前项目中完成 Bahew Agent（https://agent.bahew.com）从账号/App 初始化、Agent 设计编排到前后端串接的一键接入。
+
+第零阶段 — 环境与凭据预检（在调用任何需鉴权接口之前先执行）：
+0. 先检查当前仓库的后端 .env（以及系统环境变量）中是否已配置 BAHEW_APP_API_KEY（可选 BAHEW_BASE_URL，默认 https://agent.bahew.com），且确认 .env 已被 .gitignore 忽略。**未检测到有效凭据前，不要直接调用 /v1/models、/v1/agents/catalog 等需鉴权接口触发 401。**
+   - 若已存在 BAHEW_APP_API_KEY：先调用 GET https://agent.bahew.com/v1/apps/me 验证可用性，通过后直接进入第一阶段。
+   - 若未检测到 .env 或 BAHEW_APP_API_KEY：先调用公开接口 GET https://agent.bahew.com/v1/platform/auth/config 检查 turnstile_enabled，然后**暂停并清晰提供以下两种方式让我选择**：
+     * 方式 A（推荐 · 控制台）：引导我前往 https://agent.bahew.com/admin/ 注册/登录开发者账号、创建 App，将一次性返回的 sk-app-* App API Key 写入自有后端 .env 的 BAHEW_APP_API_KEY 后回复继续。
+     * 方式 B（AI 自动通过 API 初始化）：
+       - 已有开发者账号（或在浏览器完成人机验证注册后）：让我提供开发者邮箱与密码（建议通过临时环境变量或 .env 提供），自动调用 POST /v1/platform/auth/login → POST /v1/apps 创建新 App 并获取一次性 api_key（若复用已有 App，则在控制台或用 POST /v1/apps/api-keys 签发 Key），写入后端 .env 的 BAHEW_APP_API_KEY（提醒我清理临时密码），然后自动继续后续全部步骤。
+       - 尚未注册且 turnstile_enabled == false：向我收集非一次性邮箱、至少 8 位密码与显示名称，自动调用 POST /v1/platform/auth/register → POST /v1/apps，将 api_key 写入后端 .env 的 BAHEW_APP_API_KEY 后自动继续。
+       - 若 turnstile_enabled == true：明确告知注册需在浏览器 https://agent.bahew.com/admin/ 完成人机验证（切勿尝试绕过 Turnstile/CAPTCHA），完成后再按方式 A 或方式 B（login + create App）继续。
 
 第一阶段 — Agent 架构设计、提示词/工具/功能配置、多 Agent 编排与一键同步：
 1. 分析当前仓库的业务领域、核心用户流程与已有后端接口/数据模型。
-2. 仅通过自有后端 .env 中的 BAHEW_APP_API_KEY 调用实时发现接口（严禁将真实 sk-app-* 粘贴进对话框或客户端代码）：
+2. 仅通过自有后端 .env 中的 BAHEW_APP_API_KEY 调用实时发现接口（不要在对话输出或客户端代码中打印/暴露真实 sk-app-*）：
    - GET https://agent.bahew.com/v1/models
    - GET https://agent.bahew.com/v1/agents/catalog
    - GET https://agent.bahew.com/v1/agents/presets
@@ -69,6 +79,12 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
 请先阅读 https://docs.bahew.com/llms.txt，并重点抓取 Agents & orchestration、Tools, MCP, sandboxes & evaluation 与 Memory, knowledge & files 指南。
 
 请根据当前仓库的业务功能、数据结构与后端接口，为我的 Bahew Agent 应用设计并一键落地完整的 Agent 配置与编排：
+0. 环境与凭据预检（在调用任何需鉴权接口之前先执行）：
+   - 先检查后端 .env 与系统环境变量中是否存在 BAHEW_APP_API_KEY（可选 BAHEW_BASE_URL，默认 https://agent.bahew.com），且确保 .env 在 .gitignore 中。未找到前不要直接探测需鉴权接口触发 401。
+   - 若已存在：调用 GET https://agent.bahew.com/v1/apps/me 验证可用性后进入第 1 步。
+   - 若缺失：先调用公开接口 GET https://agent.bahew.com/v1/platform/auth/config 检查 turnstile_enabled，再暂停让我选择：
+     * 方式 A（推荐）：我去 https://agent.bahew.com/admin/ 注册/登录并创建 App，将 sk-app-* 填入后端 .env 的 BAHEW_APP_API_KEY 后回复继续。
+     * 方式 B（API 自动初始化）：我提供开发者邮箱与密码（或若未注册且 turnstile_enabled == false，另提供显示名），你调用 /v1/platform/auth/{login|register} → POST /v1/apps（已有 App 则用 POST /v1/apps/api-keys 签发 Key）取得 api_key 写入后端 .env 的 BAHEW_APP_API_KEY，提醒我清理临时密码后自动继续（若 turnstile_enabled == true 且未注册，则提示我先在浏览器完成人机验证再继续）。
 1. 使用自有后端 .env 中的 BAHEW_APP_API_KEY 调用实时发现接口（不要把真实密钥打印到对话里）：
    - GET https://agent.bahew.com/v1/models
    - GET https://agent.bahew.com/v1/agents/catalog
