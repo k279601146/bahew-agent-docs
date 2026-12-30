@@ -7,6 +7,10 @@
     "en": ["Create custom plan (admin)", "Create a custom billing plan with pricing, monthly credits, quotas, and feature flags. Requires platform superadmin or `X-Platform-Admin-Key`."],
     "zh": ["创建自定义套餐（超管）", "创建自定义计费套餐（价格、月度积分、配额与功能开关）。需要平台超级管理员或 `X-Platform-Admin-Key`。"]
   },
+  "PATCH /v1/platform/plans/{slug}": {
+    "en": ["Update global plan (admin)", "Update an existing global billing plan's pricing, quotas, or feature flags. Requires platform superadmin JWT or `X-Platform-Admin-Key`."],
+    "zh": ["更新全局套餐（超管）", "更新现有全局计费套餐的价格、配额或功能开关。需要平台超级管理员 JWT 或 `X-Platform-Admin-Key`。"]
+  },
   "GET /v1/billing/subscription": {
     "en": ["Get App subscription", "Return the authenticated App's current plan, status, period, and effective quotas, or `null` if the App has not yet subscribed to a plan."],
     "zh": ["获取 App 订阅", "返回当前 App 的套餐、状态、周期与生效配额；若当前 App 尚未订阅套餐则返回 `null`。"]
@@ -46,6 +50,42 @@
   "POST /v1/billing/webhooks/stripe": {
     "en": ["Handle Stripe webhook", "Verify the Stripe-Signature HMAC and idempotently fulfill subscription or top-up payments."],
     "zh": ["处理 Stripe Webhook", "校验 `Stripe-Signature` HMAC 签名，并幂等地完成订阅或充值入账。"]
+  },
+  "GET /v1/billing/payment-providers": {
+    "en": ["Get payment providers status", "Return live readiness status for Alipay (RSA2), WeChat Pay v3, and Stripe."],
+    "zh": ["获取支付渠道状态", "返回支付宝（RSA2）、微信支付 v3 与 Stripe 的实时就绪状态。"]
+  },
+  "POST /v1/billing/orders": {
+    "en": ["Create payment order", "Create a payment order for a subscription or wallet top-up via Alipay, WeChat Pay v3, or Stripe."],
+    "zh": ["创建支付订单", "通过支付宝（网页/扫码）、微信支付 v3（Native 扫码）或 Stripe 创建订阅或充值支付订单。"]
+  },
+  "GET /v1/billing/orders": {
+    "en": ["List payment orders", "List recent payment orders belonging to the authenticated App."],
+    "zh": ["列出支付订单", "列出当前 App 最近的支付订单。"]
+  },
+  "GET /v1/billing/orders/{order_no}": {
+    "en": ["Get payment order", "Fetch a payment order by `order_no`, optionally syncing live status from Alipay or WeChat Pay."],
+    "zh": ["查询支付订单", "按 `order_no` 查询支付订单，可选 `sync=true` 主动同步支付宝或微信支付状态。"]
+  },
+  "POST /v1/billing/webhooks/alipay": {
+    "en": ["Handle Alipay webhook", "Receive and RSA2-verify Alipay asynchronous form notifications."],
+    "zh": ["处理支付宝异步通知", "接收并执行 RSA2 验签的支付宝异步表单回调。"]
+  },
+  "POST /v1/billing/webhooks/wechat": {
+    "en": ["Handle WeChat Pay v3 webhook", "Receive, RSA-SHA256 verify, and AES-256-GCM decrypt WeChat Pay v3 payment notifications."],
+    "zh": ["处理微信支付 v3 回调", "接收、执行 RSA-SHA256 验签并使用 AES-256-GCM 解密微信支付 v3 通知。"]
+  },
+  "GET /v1/platform/billing/subscription": {
+    "en": ["Get developer subscription", "Return the authenticated developer's account-level subscription across owned Apps, or `null` if none is active."],
+    "zh": ["获取开发者订阅", "返回当前平台开发者的账号级订阅信息；无活跃订阅时返回 `null`。"]
+  },
+  "POST /v1/platform/billing/subscription": {
+    "en": ["Subscribe developer plan", "Subscribe or switch the authenticated developer's account-level plan across all owned Apps."],
+    "zh": ["订阅或切换开发者套餐", "为当前平台开发者订阅或切换账号级套餐，自动同步至名下全部 App。"]
+  },
+  "GET /v1/platform/billing/usage-quotas": {
+    "en": ["Get developer usage quotas", "Return aggregated account-level usage metrics and effective plan quotas for the authenticated developer."],
+    "zh": ["获取开发者用量与配额", "返回当前平台开发者的账号级用量统计与生效套餐配额。"]
   },
   "GET /v1/billing/ledger": {
     "en": ["List wallet ledger", "Return ledger entries for the App's resolved wallet (shared developer ledger across owned Apps, or standalone App ledger): trial grants, top-ups, adjustments, refunds, and Run charges."],

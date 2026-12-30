@@ -1,0 +1,218 @@
+---
+title: "Agent 设计、工具与多 Agent 编排"
+description: "决定创建几个 Agent，配置提示词、工具与能力，选择多 Agent 编排模式，并通过声明式蓝图一键幂等执行。"
+---
+
+在串接客户端 SDK 之前，最关键的一步是确定产品 AI 层的架构：**需要创建几个 Agent**、每个 Agent 承担什么 **角色与提示词**、挂载哪些 **工具与功能**，以及 **多个 Agent 如何编排协作**。
+
+Bahew Agent 提供实时能力发现接口与单事务声明式蓝图接口，方便你（或 AI 编程工具）先设计、再预检（`dry_run: true`），最后一键幂等完成全部配置。
+
+## 实时能力发现
+
+请始终调用服务端实时发现接口，不要凭印象猜测工具名、插件 ID 或模型名。以下接口均支持 App API Key（`X-API-Key: sk-app-...`）或持有 `agents:read` 权限的 Token：
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET /v1/models` | 查询支持的模型供应商、默认值、平台配置状态与 BYOK `allowed_models`。 |
+| `GET /v1/agents/catalog` | Agent 能力单一事实来源：ADK 2.0 `template_types`、`builtin_tools`、`plugins`、`callbacks`、`workflow_node_kinds`、`orchestration_patterns`、`presets`、`config_schema`（`AgentNodeSpec`）与 `validation_notes`。 |
+| `GET /v1/agents/presets` | 查询内置多 Agent 预设（`deep_research`、`knowledge_rag`、`voice_assistant`、`ambient_approval_workflow`）及参数 Schema。 |
+| `GET /v1/tools/skills/builtin` | 查询平台白名单托管的内置 Agent Skills。 |
+| `GET /v1/a2ui/catalogs` | 查询内置 A2UI 组件目录（`universal` / `basic`）。 |
+| `GET /v1/apps/me/blueprint` | 导出当前 App 已有的知识库、工具、Agent 与定时任务（不含任何密钥与用户 PII）。 |
+
+## 需要创建几个 Agent？
+
+遵循“从最简有效架构开始”的原则，按业务边界决定 Agent 数量：
+
+| 业务场景 | 推荐数量 | 编排模式 |
+| --- | --- | --- |
+| 单一清晰的助手角色，工具集聚焦 | **1 个 Agent** | `single_agent`（`llm_assistant`） |
+| 一个统一对话入口，背后有 2–5 个紧密协作的专职子角色（如规划、检索、合规审核） | **1 个根 Agent** + 嵌套 `sub_agents` | `sub_agents_tree` |
+| 必须严格保证执行顺序、并行扇出、迭代循环或阈值审批门禁 | **1 个工作流 Agent**（定义 `nodes` 与 `edges`） | `workflow_pipeline`（`sequential_workflow` / `parallel_workflow` / `loop_workflow` / `graph_workflow`） |
+| 多个面向用户的独立角色/Tab，或需独立发版并可互相按 slug 调用的专家 Agent | **N 个已发布 Agent** | `registered_agent_delegation`（`list_registered_agents` + `call_registered_agent`） |
+| 开放式研究或任务分解，运行前无法确定需要几个助手 | **1 个根 Agent** + 受限动态委派 | `dynamic_subagents`（`spawn_subagent` + `config.delegation`） |
+
+## 五种标准编排模式
+
+### 1. 单 Agent 通用助手（`single_agent`）
+
+```json
+{
+  "slug": "diary-coach",
+  "name": "日记教练",
+  "template_type": "llm_assistant",
+  "system_instruction": "你是一位温和、简洁的日记教练。每次只追问一个关键问题，并在合适时引用已保存的长期记忆。",
+  "enabled_tools": ["get_current_time", "preload_memory"],
+  "memory_enabled": true,
+  "config": {
+    "registered_tool_slugs": ["diary-api"],
+    "knowledge_base_ids": ["ref:guides"],
+    "events_compaction": { "enabled": true, "compaction_interval": 16, "overlap_size": 4 }
+  }
+}
+```
+
+### 2. 协调器 + 专职 `sub_agents`（`sub_agents_tree`）
+
+默认情况下子 Agent 会接管当前对话轮次（transfer 路由）；如果希望协调器把子 Agent 当作工具调用并统一汇总答复，在子 Agent 上设置 `use_as_tool: true`。
+
+<Warning>
+  当 `config.sub_agents` 非空时，**严禁**在 `enabled_tools` 中添加静态 `transfer_to_agent`。ADK 会自动为已声明的 `sub_agents` 注入带 `enum` 约束的转移工具。
+</Warning>
+
+```json
+{
+  "slug": "support-coordinator",
+  "name": "客服协调器",
+  "template_type": "llm_assistant",
+  "system_instruction": "友好接待用户并收集问题信息；在承诺退款或 SLA 例外之前，务必先调用 `policy_reviewer` 审核。",
+  "enabled_tools": [],
+  "config": {
+    "sub_agents": [
+      {
+        "name": "policy_reviewer",
+        "description": "依据售后政策知识库审核回复合规性。",
+        "instruction": "先调用 `search_knowledge_base`，再给出简洁的通过/不通过结论与依据引用。",
+        "knowledge_base_ids": ["ref:policy"],
+        "use_as_tool": true
+      }
+    ]
+  }
+}
+```
+
+### 3. 确定性工作流（`workflow_pipeline`）
+
+支持 `sequential_workflow`、`parallel_workflow`、`loop_workflow` 以及 ADK 2.0 `graph_workflow`（通过 `config.workflow.{nodes,edges}` 声明）。`graph_workflow` 支持的节点类型包括：`llm_agent`、`join`、`router`、`transform`、`human_input`、`escalation_checker`、`tool`、`workflow` 与 `a2a`。
+
+对于阈值审批或带引用的两阶段深度研究，优先直接基于内置预设（`ambient_approval_workflow`、`deep_research`）扩展。
+
+### 4. 多个独立已发布 Agent（`registered_agent_delegation`）
+
+适合产品内有多个独立助手入口、或希望不同专家 Agent 独立迭代发布的场景。给主入口配置 `list_registered_agents` 与 `call_registered_agent` 即可按 slug 跨 Agent 委派：
+
+```json
+{
+  "slug": "main-router",
+  "name": "主助手",
+  "template_type": "llm_assistant",
+  "system_instruction": "简单问题直接回答；涉及账单政策或技术诊断时，先发现并按 slug 调用对应的专职 Agent。",
+  "enabled_tools": ["list_registered_agents", "call_registered_agent"],
+  "config": {
+    "delegation": { "max_depth": 2, "max_concurrency": 3, "default_timeout_seconds": 60 }
+  }
+}
+```
+
+### 5. 动态临时子 Agent（`dynamic_subagents`）
+
+启用 `spawn_subagent`（以及用于后台任务的 `subagent_status`、`subagent_wait`、`subagent_cancel`、`subagent_list`），并通过 `config.delegation` 严格限制最大深度、并发数与 Token 预算。
+
+## 工具与能力配置速查
+
+| 能力 | 配置位置 | 关键约束 |
+| --- | --- | --- |
+| 内置与 Provider 原生工具 | `enabled_tools` | 以 `GET /v1/agents/catalog` 返回为准；Gemini 多工具联网搜索优先使用 `google_search_multi`。 |
+| 自有业务 OpenAPI / MCP / Skill 工具 | 在蓝图 `tools`（或 `POST /v1/tools`）注册，再写入 `config.registered_tool_slugs` | **必须**使用 `registered_tool_slugs`，严禁写成 `registered_tool_ids`。 |
+| 托管执行沙箱 | `config.environments`（如 `[{"type": "e2b", "scope": "session"}]`） | 不要把 `Execute`、`ReadFile`、`WriteFile` 放进 `enabled_tools`。 |
+| 知识库 RAG | `config.knowledge_base_ids`（或蓝图 `knowledge_base_refs`） | 支持 `["*"]`、具体 UUID 或蓝图内的 `["ref:<alias>"]`。 |
+| 长期记忆 | `memory_enabled: true`，可选 `config.memory_tools` 与 `config.memory_topics` | 严格按 `(app_id, user_id)` 隔离。 |
+| A2UI 动态卡片 | `config.a2ui: {"enabled": true, "mode": "tool", "catalog": "universal"}` | 详见 [实时语音与 A2UI](/zh/guides/realtime-and-a2ui)。 |
+| Live BIDI 实时语音 | `config.live: {"mode": "speech_to_speech"}` 或 `"cascade"` | 详见 [实时语音与 A2UI](/zh/guides/realtime-and-a2ui)。 |
+| 护栏与容灾插件 | `plugins`（如 `runtime_guardrails`、`exfil_guard`、`llm_safety_judge`、`reflect_retry_tool`）与 `config.callbacks` | 可用类型与回调槽位以 `GET /v1/agents/catalog` 为准。 |
+| 人工确认（HITL） | `config.require_confirmation_tools` 或 `request_sensitive_action_approval` | 触发后 Run 暂停并发出 AG-UI 中断事件等待恢复。 |
+| 定时任务 Routine | 蓝图 `routines`（或 `POST /v1/routines`） | 蓝图内通过 `agent_slug` 绑定，使用 5 字段 Cron 表达式。 |
+
+## 声明式蓝图一键配置
+
+相比逐条手写零散的 `POST` 请求，推荐在仓库维护一份受版本控制的 `bahew.blueprint.json`，通过 `POST /v1/apps/me/blueprint/apply` 一次性完成校验、创建/更新与发布。
+
+<Warning>
+  蓝图接口（`GET /v1/apps/me/blueprint` 与 `POST /v1/apps/me/blueprint/apply`）仅限受信任的 **App 后端凭据**（`sk-app-*` 或 App 管理 JWT，且具备 `agents:read` / `agents:write`）调用；终端用户 JWT 或携带 `X-User-Id` / `X-User-Sub` 的代理请求会被 `403` 拒绝。严禁在蓝图文件中写入任何真实密钥。
+</Warning>
+
+### 第一步 — 预检校验（`dry_run: true`）
+
+```bash
+curl -X POST https://agent.bahew.com/v1/apps/me/blueprint/apply \
+  -H "X-API-Key: $BAHEW_APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "schema_version": "1.0",
+    "dry_run": true,
+    "publish_agents": true,
+    "knowledge_bases": [
+      {
+        "ref": "faq",
+        "name": "产品常见问题",
+        "description": "核心帮助文档",
+        "documents": [
+          { "title": "退款政策", "content": "购买 14 天内可申请全额退款。" }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "slug": "time-helper",
+        "name": "UTC 时间工具",
+        "kind": "builtin",
+        "config": { "tool_name": "get_current_time" }
+      }
+    ],
+    "agents": [
+      {
+        "slug": "coordinator",
+        "name": "主助手",
+        "template_type": "llm_assistant",
+        "system_instruction": "依据常见问题知识库准确回答用户问题。",
+        "knowledge_base_refs": ["ref:faq"],
+        "plugins": ["runtime_guardrails", "reflect_retry_tool"],
+        "config": {
+          "registered_tool_slugs": ["time-helper"],
+          "events_compaction": { "enabled": true, "compaction_interval": 16, "overlap_size": 4 }
+        }
+      }
+    ],
+    "routines": [
+      {
+        "name": "daily-digest",
+        "agent_slug": "coordinator",
+        "prompt": "汇总今天的重点待办。",
+        "cron_expression": "0 9 * * *",
+        "timezone": "Asia/Shanghai"
+      }
+    ]
+  }'
+```
+
+`dry_run: true` 会完整校验配置 Schema、OpenAPI/MCP 的 SSRF 安全规则、插件类型、内置工具名、`registered_tool_slugs`、`knowledge_base_refs`、Cron 表达式及定时任务配额，且**不会修改数据库**。
+
+### 第二步 — 幂等执行与自动发布
+
+将 `"dry_run"` 改为 `false` 再次提交，服务端会在**单个 PostgreSQL 事务**内：
+
+- 按自然键幂等 upsert 知识库（`name`）、工具（`slug`）、Agent（`slug`，自动复活曾软删除的同名 slug）与定时任务（`name`）。
+- 自动将根配置与嵌套 `sub_agents` / `workflow.nodes` 中的 `"ref:<alias>"` 解析为真实知识库 UUID。
+- 变更过的 Agent 自动发布不可变版本快照（`publish_agents: true`）；未变化的资源标记为 `unchanged`，不会无意义递增版本号。
+- 返回 `summary`、`warnings` 与 `agent_ids_by_slug`，便于同步更新项目配置。
+- 事务提交后自动按内容哈希去重入库内联种子文档，并广播失效集群蓝图缓存。
+
+只要任意一项校验失败，整个事务会立即回滚，绝不残留半成品资源。
+
+## 配置完成后进行评估与优化
+
+蓝图应用完成后，可直接用测试用例验证提示词与工具调用轨迹：
+
+- `POST /v1/agents/{agent_id}/evaluate` — 运行 ADK `LocalEvalService` 评估。
+- `POST /v1/agents/{agent_id}/optimize` — 使用 `SimplePromptOptimizer` 或 `GridSearchAgentOptimizer` 搜索更优提示词或参数。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="用 AI 编程工具一键接入" icon="sparkles" href="/zh/build-with-ai">
+    复制完整提示词，让 AI 自动发现能力、生成蓝图、执行配置并完成 SDK 串接。
+  </Card>
+  <Card title="工具、MCP、沙箱与评估" icon="wrench" href="/zh/guides/tools-and-sandboxes">
+    深入了解 OpenAPI/MCP 注册、SSRF 规则、用户 OAuth 凭据与评估接口。
+  </Card>
+</CardGroup>

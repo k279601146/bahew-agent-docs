@@ -3523,6 +3523,276 @@
         }
       }
     },
+    "/v1/apps/me/blueprint": {
+      "get": {
+        "tags": [
+          "apps & auth"
+        ],
+        "summary": "Export App Blueprint",
+        "description": "Export the authenticated App's declarative blueprint (without secrets or user PII).",
+        "operationId": "export_app_blueprint_v1_apps_me_blueprint_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "X-App-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Id"
+            }
+          },
+          {
+            "name": "X-App-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppBlueprintExportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/apps/me/blueprint/apply": {
+      "post": {
+        "tags": [
+          "apps & auth"
+        ],
+        "summary": "Apply App Blueprint",
+        "description": "Validate and atomically apply a declarative App blueprint (KBs, Tools, Agents, Routines).",
+        "operationId": "apply_app_blueprint_v1_apps_me_blueprint_apply_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "X-App-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Id"
+            }
+          },
+          {
+            "name": "X-App-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppBlueprintApplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppBlueprintApplyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/users/me": {
       "get": {
         "tags": [
@@ -4912,6 +5182,138 @@
                     "$ref": "#/components/schemas/AgentPresetSummaryResponse"
                   },
                   "title": "Response List Presets V1 Agents Presets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/catalog": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get Agent Catalog",
+        "description": "Return the live Agent capability catalog (templates, tools, plugins, callbacks, orchestration, schema).",
+        "operationId": "get_agent_catalog_v1_agents_catalog_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "X-App-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Id"
+            }
+          },
+          {
+            "name": "X-App-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Agent Catalog V1 Agents Catalog Get"
                 }
               }
             }
@@ -26165,6 +26567,91 @@
         }
       }
     },
+    "/v1/platform/plans/{slug}": {
+      "patch": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Update Global Plan",
+        "description": "Update an existing global billing plan's pricing, quotas, or feature flags (superadmin or admin key).",
+        "operationId": "update_global_plan_v1_platform_plans__slug__patch",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-Platform-Admin-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Platform-Admin-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/billing/subscription": {
       "get": {
         "tags": [
@@ -27751,6 +28238,680 @@
         }
       }
     },
+    "/v1/platform/billing/subscription": {
+      "get": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Get Developer Subscription",
+        "description": "Return the authenticated developer's account-level subscription (or null if none).",
+        "operationId": "get_developer_subscription_v1_platform_billing_subscription_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SubscriptionResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Developer Subscription V1 Platform Billing Subscription Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Subscribe Developer Plan",
+        "description": "Subscribe or switch the authenticated developer's account-level plan across all owned Apps.",
+        "operationId": "subscribe_developer_plan_v1_platform_billing_subscription_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/platform/billing/usage-quotas": {
+      "get": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Get Developer Billing Usage Quotas",
+        "description": "Return aggregated account-level usage metrics and effective plan quotas for the developer.",
+        "operationId": "get_developer_billing_usage_quotas_v1_platform_billing_usage_quotas_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperUsageQuotasResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/payment-providers": {
+      "get": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Get Billing Payment Providers",
+        "description": "Return live readiness status for Alipay (RSA2), WeChat Pay v3, and Stripe.",
+        "operationId": "get_billing_payment_providers_v1_billing_payment_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Billing Payment Providers V1 Billing Payment Providers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/orders": {
+      "post": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Create Billing Payment Order",
+        "description": "Create a payment order via Alipay (page/QR), WeChat Pay v3 (Native QR), or Stripe.",
+        "operationId": "create_billing_payment_order_v1_billing_orders_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "X-App-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Id"
+            }
+          },
+          {
+            "name": "X-App-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "List Billing Payment Orders",
+        "description": "List recent payment orders belonging to the authenticated App.",
+        "operationId": "list_billing_payment_orders_v1_billing_orders_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "X-App-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Id"
+            }
+          },
+          {
+            "name": "X-App-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentOrderResponse"
+                  },
+                  "title": "Response List Billing Payment Orders V1 Billing Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/orders/{order_no}": {
+      "get": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Get Billing Payment Order",
+        "description": "Fetch a payment order by `order_no`, optionally syncing live status from Alipay/WeChat.",
+        "operationId": "get_billing_payment_order_v1_billing_orders__order_no__get",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order No"
+            }
+          },
+          {
+            "name": "sync",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Sync"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "X-App-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Id"
+            }
+          },
+          {
+            "name": "X-App-Slug",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/webhooks/alipay": {
+      "post": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Handle Alipay Webhook",
+        "description": "Receive and RSA2-verify Alipay async form notifications.",
+        "operationId": "handle_alipay_webhook_v1_billing_webhooks_alipay_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/billing/webhooks/wechat": {
+      "post": {
+        "tags": [
+          "billing & plans"
+        ],
+        "summary": "Handle Wechat Pay Webhook",
+        "description": "Receive, verify (RSA-SHA256), and decrypt (AES-256-GCM) WeChat Pay v3 notifications.",
+        "operationId": "handle_wechat_pay_webhook_v1_billing_webhooks_wechat_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/platform/dashboard/overview": {
       "get": {
         "tags": [
@@ -28715,6 +29876,190 @@
         "title": "ApiKeySummary",
         "description": "API key metadata. Never contains the secret."
       },
+      "AppBlueprintApplyRequest": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "1.0",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          },
+          "publish_agents": {
+            "type": "boolean",
+            "title": "Publish Agents",
+            "default": true
+          },
+          "knowledge_bases": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintKnowledgeBaseSpec"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintToolSpec"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintAgentSpec"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintRoutineSpec"
+            },
+            "type": "array",
+            "title": "Routines"
+          }
+        },
+        "type": "object",
+        "title": "AppBlueprintApplyRequest"
+      },
+      "AppBlueprintApplyResponse": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid",
+            "default": true
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BlueprintApplySummary"
+          },
+          "knowledge_bases": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Routines"
+          },
+          "agent_ids_by_slug": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Agent Ids By Slug"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run",
+          "summary"
+        ],
+        "title": "AppBlueprintApplyResponse"
+      },
+      "AppBlueprintExportResponse": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "app_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "App Id"
+          },
+          "app_slug": {
+            "type": "string",
+            "title": "App Slug"
+          },
+          "app_name": {
+            "type": "string",
+            "title": "App Name"
+          },
+          "knowledge_bases": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "agents": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "routines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Routines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_id",
+          "app_slug",
+          "app_name",
+          "knowledge_bases",
+          "tools",
+          "agents",
+          "routines"
+        ],
+        "title": "AppBlueprintExportResponse"
+      },
       "AppBootstrapResponse": {
         "properties": {
           "app_id": {
@@ -29195,6 +30540,516 @@
         },
         "type": "object",
         "title": "BindAgentToAppRequest"
+      },
+      "BlueprintAgentSpec": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "template_type": {
+            "type": "string",
+            "title": "Template Type",
+            "default": "llm_assistant"
+          },
+          "system_instruction": {
+            "type": "string",
+            "title": "System Instruction",
+            "default": "You are a helpful AI assistant."
+          },
+          "model_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Provider"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "temperature": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "default": 0.2
+          },
+          "enabled_tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Enabled Tools"
+          },
+          "mcp_servers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Mcp Servers"
+          },
+          "skills": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "plugins": {
+            "items": {},
+            "type": "array",
+            "title": "Plugins"
+          },
+          "memory_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Enabled"
+          },
+          "publish_status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Publish Status",
+            "default": "published"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "preset_params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Preset Params"
+          },
+          "knowledge_base_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Knowledge Base Refs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "BlueprintAgentSpec"
+      },
+      "BlueprintApplySummary": {
+        "properties": {
+          "knowledge_bases_created": {
+            "type": "integer",
+            "title": "Knowledge Bases Created",
+            "default": 0
+          },
+          "knowledge_bases_updated": {
+            "type": "integer",
+            "title": "Knowledge Bases Updated",
+            "default": 0
+          },
+          "knowledge_bases_unchanged": {
+            "type": "integer",
+            "title": "Knowledge Bases Unchanged",
+            "default": 0
+          },
+          "tools_created": {
+            "type": "integer",
+            "title": "Tools Created",
+            "default": 0
+          },
+          "tools_updated": {
+            "type": "integer",
+            "title": "Tools Updated",
+            "default": 0
+          },
+          "tools_unchanged": {
+            "type": "integer",
+            "title": "Tools Unchanged",
+            "default": 0
+          },
+          "agents_created": {
+            "type": "integer",
+            "title": "Agents Created",
+            "default": 0
+          },
+          "agents_updated": {
+            "type": "integer",
+            "title": "Agents Updated",
+            "default": 0
+          },
+          "agents_unchanged": {
+            "type": "integer",
+            "title": "Agents Unchanged",
+            "default": 0
+          },
+          "routines_created": {
+            "type": "integer",
+            "title": "Routines Created",
+            "default": 0
+          },
+          "routines_updated": {
+            "type": "integer",
+            "title": "Routines Updated",
+            "default": 0
+          },
+          "routines_unchanged": {
+            "type": "integer",
+            "title": "Routines Unchanged",
+            "default": 0
+          },
+          "documents_ingested": {
+            "type": "integer",
+            "title": "Documents Ingested",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "BlueprintApplySummary"
+      },
+      "BlueprintItemResult": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged"
+            ],
+            "title": "Action"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "action"
+        ],
+        "title": "BlueprintItemResult"
+      },
+      "BlueprintKnowledgeBaseSpec": {
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "chunk_size": {
+            "type": "integer",
+            "maximum": 8000.0,
+            "minimum": 100.0,
+            "title": "Chunk Size",
+            "default": 800
+          },
+          "chunk_overlap": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap",
+            "default": 120
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintKnowledgeDocumentSpec"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "BlueprintKnowledgeBaseSpec"
+      },
+      "BlueprintKnowledgeDocumentSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Content"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "app",
+              "user_private"
+            ],
+            "title": "Visibility",
+            "default": "app"
+          },
+          "deduplicate": {
+            "type": "boolean",
+            "title": "Deduplicate",
+            "default": true
+          },
+          "reject_unsafe": {
+            "type": "boolean",
+            "title": "Reject Unsafe",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "content"
+        ],
+        "title": "BlueprintKnowledgeDocumentSpec"
+      },
+      "BlueprintRoutineSpec": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "agent_slug": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Agent Slug"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Prompt"
+          },
+          "cron_expression": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 5,
+            "title": "Cron Expression"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Timezone",
+            "default": "UTC"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "allowed_secret_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Secret Keys"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "disabled"
+            ],
+            "title": "Status",
+            "default": "active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "agent_slug",
+          "prompt",
+          "cron_expression"
+        ],
+        "title": "BlueprintRoutineSpec"
+      },
+      "BlueprintToolSpec": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "mcp_server",
+              "openapi",
+              "skill"
+            ],
+            "title": "Kind"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config"
+          },
+          "is_enabled": {
+            "type": "boolean",
+            "title": "Is Enabled",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "kind"
+        ],
+        "title": "BlueprintToolSpec"
       },
       "Body_parse_skill_upload_v1_tools_skills_parse_post": {
         "properties": {
@@ -30049,6 +31904,109 @@
         ],
         "title": "CreateKnowledgeBaseRequest"
       },
+      "CreatePaymentOrderRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "alipay",
+              "wechat_pay",
+              "stripe"
+            ],
+            "title": "Provider"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subscription",
+              "topup"
+            ],
+            "title": "Kind"
+          },
+          "plan_slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Slug"
+          },
+          "amount_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Micros"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 50.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "pc",
+              "mobile",
+              "qr"
+            ],
+            "title": "Channel",
+            "default": "pc"
+          },
+          "enforce_balance": {
+            "type": "boolean",
+            "title": "Enforce Balance",
+            "default": true
+          },
+          "success_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Url"
+          },
+          "cancel_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "kind"
+        ],
+        "title": "CreatePaymentOrderRequest"
+      },
       "CreatePlanRequest": {
         "properties": {
           "slug": {
@@ -30115,6 +32073,30 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Monthly Token Limit",
+            "default": 0
+          },
+          "max_apps": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Apps",
+            "default": 0
+          },
+          "monthly_run_limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Monthly Run Limit",
+            "default": 0
+          },
+          "retention_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Retention Days",
+            "default": 0
+          },
+          "sandbox_minutes_monthly": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sandbox Minutes Monthly",
             "default": 0
           },
           "features": {
@@ -30590,6 +32572,95 @@
         ],
         "title": "DeveloperMessage",
         "description": "Instructions from the application developer."
+      },
+      "DeveloperUsageQuotasResponse": {
+        "properties": {
+          "platform_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Platform User Id"
+          },
+          "apps_count": {
+            "type": "integer",
+            "title": "Apps Count"
+          },
+          "max_apps": {
+            "type": "integer",
+            "title": "Max Apps"
+          },
+          "monthly_runs": {
+            "type": "integer",
+            "title": "Monthly Runs"
+          },
+          "monthly_run_limit": {
+            "type": "integer",
+            "title": "Monthly Run Limit"
+          },
+          "storage_bytes": {
+            "type": "integer",
+            "title": "Storage Bytes"
+          },
+          "storage_quota_bytes": {
+            "type": "integer",
+            "title": "Storage Quota Bytes"
+          },
+          "sandbox_minutes_used": {
+            "type": "integer",
+            "title": "Sandbox Minutes Used"
+          },
+          "sandbox_minutes_monthly": {
+            "type": "integer",
+            "title": "Sandbox Minutes Monthly"
+          },
+          "sandbox_e2b_cost_micros_per_minute": {
+            "type": "integer",
+            "title": "Sandbox E2B Cost Micros Per Minute"
+          },
+          "routine_count": {
+            "type": "integer",
+            "title": "Routine Count"
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days"
+          },
+          "wallet_balance_micros": {
+            "type": "integer",
+            "title": "Wallet Balance Micros"
+          },
+          "monthly_spent_micros": {
+            "type": "integer",
+            "title": "Monthly Spent Micros"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform_user_id",
+          "apps_count",
+          "max_apps",
+          "monthly_runs",
+          "monthly_run_limit",
+          "storage_bytes",
+          "storage_quota_bytes",
+          "sandbox_minutes_used",
+          "sandbox_minutes_monthly",
+          "sandbox_e2b_cost_micros_per_minute",
+          "routine_count",
+          "retention_days",
+          "wallet_balance_micros",
+          "monthly_spent_micros"
+        ],
+        "title": "DeveloperUsageQuotasResponse"
       },
       "DiscoveredToolItem": {
         "properties": {
@@ -32890,6 +34961,162 @@
         "type": "object",
         "title": "PasswordResetRequestResponse"
       },
+      "PaymentOrderResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "order_no": {
+            "type": "string",
+            "title": "Order No"
+          },
+          "app_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "App Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "plan_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Slug"
+          },
+          "amount_micros": {
+            "type": "integer",
+            "title": "Amount Micros"
+          },
+          "display_amount_usd_cents": {
+            "type": "integer",
+            "title": "Display Amount Usd Cents"
+          },
+          "pay_amount_cny_fen": {
+            "type": "integer",
+            "title": "Pay Amount Cny Fen"
+          },
+          "exchange_rate": {
+            "type": "number",
+            "title": "Exchange Rate"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url"
+          },
+          "qr_code_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code Url"
+          },
+          "provider_trade_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Trade No"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_no",
+          "app_id",
+          "provider",
+          "kind",
+          "amount_micros",
+          "display_amount_usd_cents",
+          "pay_amount_cny_fen",
+          "exchange_rate",
+          "currency",
+          "status",
+          "channel",
+          "expires_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PaymentOrderResponse"
+      },
       "PlanResponse": {
         "properties": {
           "id": {
@@ -32943,6 +35170,26 @@
           "monthly_token_limit": {
             "type": "integer",
             "title": "Monthly Token Limit"
+          },
+          "max_apps": {
+            "type": "integer",
+            "title": "Max Apps",
+            "default": 0
+          },
+          "monthly_run_limit": {
+            "type": "integer",
+            "title": "Monthly Run Limit",
+            "default": 0
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days",
+            "default": 0
+          },
+          "sandbox_minutes_monthly": {
+            "type": "integer",
+            "title": "Sandbox Minutes Monthly",
+            "default": 0
           },
           "features": {
             "additionalProperties": true,
@@ -33498,7 +35745,10 @@
               "embedding",
               "dashscope",
               "elevenlabs",
-              "e2b"
+              "e2b",
+              "alipay",
+              "wechat_pay",
+              "stripe"
             ],
             "title": "Target"
           },
@@ -35138,8 +37388,15 @@
             "title": "Id"
           },
           "app_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "App Id"
           },
           "plan": {
@@ -35158,12 +37415,32 @@
             "type": "string",
             "format": "date-time",
             "title": "Current Period End"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "developer",
+              "app"
+            ],
+            "title": "Scope",
+            "default": "app"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "app_id",
           "plan",
           "status",
           "current_period_start",
@@ -36463,6 +38740,191 @@
         },
         "type": "object",
         "title": "UpdateMyProfileRequest"
+      },
+      "UpdatePlanRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "price_cents_monthly": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents Monthly"
+          },
+          "monthly_credits_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Credits Micros"
+          },
+          "rpm_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpm Limit"
+          },
+          "tpm_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm Limit"
+          },
+          "max_concurrent_runs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent Runs"
+          },
+          "storage_quota_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Quota Bytes"
+          },
+          "monthly_token_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Token Limit"
+          },
+          "max_apps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Apps"
+          },
+          "monthly_run_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Run Limit"
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          },
+          "sandbox_minutes_monthly": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sandbox Minutes Monthly"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Features"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "title": "UpdatePlanRequest"
       },
       "UpdatePlatformGatewaysRequest": {
         "properties": {
@@ -37951,6 +40413,21 @@
             "type": "boolean",
             "title": "Stripe Checkout Enabled",
             "default": false
+          },
+          "alipay_checkout_enabled": {
+            "type": "boolean",
+            "title": "Alipay Checkout Enabled",
+            "default": false
+          },
+          "wechat_pay_checkout_enabled": {
+            "type": "boolean",
+            "title": "Wechat Pay Checkout Enabled",
+            "default": false
+          },
+          "billing_usd_cny_rate": {
+            "type": "number",
+            "title": "Billing Usd Cny Rate",
+            "default": 7.2
           },
           "credit_usd_micros_rate": {
             "type": "integer",

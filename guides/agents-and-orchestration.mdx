@@ -1,0 +1,218 @@
+---
+title: "Agents, tools & orchestration"
+description: "Decide how many Agents to create, configure prompts, tools, capabilities, and multi-agent orchestration, and apply everything idempotently via blueprints."
+---
+
+Before wiring client SDKs, decide how your product's AI layer is structured: **how many Agents** to create, what **prompt and role** each owns, which **tools and capabilities** it can access, and **how multiple Agents collaborate**.
+
+Bahew Agent exposes live discovery APIs and a single transactional blueprint endpoint so you—or an AI coding agent—can design, validate (`dry_run: true`), and provision your entire App topology declaratively.
+
+## Live capability discovery
+
+Always inspect live server capabilities instead of guessing tool names, plugin IDs, or model strings. All discovery endpoints accept an App API key (`X-API-Key: sk-app-...`) or a token holding `agents:read`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /v1/models` | Supported model providers, defaults, platform configuration, and BYOK `allowed_models`. |
+| `GET /v1/agents/catalog` | Single source of truth for ADK 2.0 `template_types`, `builtin_tools`, `plugins`, `callbacks`, `workflow_node_kinds`, `orchestration_patterns`, `presets`, `config_schema` (`AgentNodeSpec`), and `validation_notes`. |
+| `GET /v1/agents/presets` | Built-in blueprints (`deep_research`, `knowledge_rag`, `voice_assistant`, `ambient_approval_workflow`) with `parameters_schema`. |
+| `GET /v1/tools/skills/builtin` | Whitelisted platform-hosted Agent Skills you can reference or copy. |
+| `GET /v1/a2ui/catalogs` | Built-in A2UI component catalog schemas (`universal` / `basic`). |
+| `GET /v1/apps/me/blueprint` | Export your App's current Knowledge Bases, Tools, Agents, and Routines without secrets or PII. |
+
+## How many Agents do you need?
+
+Start with the simplest architecture that matches your product's real boundaries:
+
+| Scenario | Recommended count | Orchestration pattern |
+| --- | --- | --- |
+| One clear assistant persona with a focused toolset | **1 Agent** | `single_agent` (`llm_assistant`) |
+| One user-facing chat entry point with 2–5 tightly coupled specialists (e.g. planner, researcher, policy reviewer) | **1 root Agent** + nested `sub_agents` | `sub_agents_tree` |
+| Strict step order, parallel fan-out, refinement loop, or threshold-gated HITL approval | **1 Workflow Agent** with `nodes` & `edges` | `workflow_pipeline` (`sequential_workflow` / `parallel_workflow` / `loop_workflow` / `graph_workflow`) |
+| Distinct user-facing personas or independently versioned domain Agents that may also call each other | **N published Agents** | `registered_agent_delegation` (`list_registered_agents` + `call_registered_agent`) |
+| Open-ended research or ad-hoc parallel tasks where helper count is unknown ahead of time | **1 root Agent** with bounded delegation | `dynamic_subagents` (`spawn_subagent` + `config.delegation`) |
+
+## The five orchestration patterns
+
+### 1. Single generalist Agent (`single_agent`)
+
+```json
+{
+  "slug": "diary-coach",
+  "name": "Diary Coach",
+  "template_type": "llm_assistant",
+  "system_instruction": "You are a warm, concise journaling coach. Ask one clarifying question at a time and cite saved memories when relevant.",
+  "enabled_tools": ["get_current_time", "preload_memory"],
+  "memory_enabled": true,
+  "config": {
+    "registered_tool_slugs": ["diary-api"],
+    "knowledge_base_ids": ["ref:guides"],
+    "events_compaction": { "enabled": true, "compaction_interval": 16, "overlap_size": 4 }
+  }
+}
+```
+
+### 2. Coordinator + specialist `sub_agents` (`sub_agents_tree`)
+
+Use default transfer routing when a child should take over the turn, or set `use_as_tool: true` so the coordinator calls the child like a tool and synthesizes the final reply.
+
+<Warning>
+  Do **not** include `transfer_to_agent` in `enabled_tools` when `config.sub_agents` is non-empty. ADK automatically injects an enum-scoped transfer tool for the declared `sub_agents`.
+</Warning>
+
+```json
+{
+  "slug": "support-coordinator",
+  "name": "Support Coordinator",
+  "template_type": "llm_assistant",
+  "system_instruction": "Greet the user, gather context, and call `policy_reviewer` before promising refunds or SLA exceptions.",
+  "enabled_tools": [],
+  "config": {
+    "sub_agents": [
+      {
+        "name": "policy_reviewer",
+        "description": "Checks answers against the Support Policy Knowledge Base.",
+        "instruction": "Call `search_knowledge_base` and return a concise pass/fail review with citations.",
+        "knowledge_base_ids": ["ref:policy"],
+        "use_as_tool": true
+      }
+    ]
+  }
+}
+```
+
+### 3. Deterministic workflow (`workflow_pipeline`)
+
+Choose `sequential_workflow`, `parallel_workflow`, `loop_workflow`, or ADK 2.0 `graph_workflow` (`config.workflow.{nodes,edges}`). Supported node kinds in `graph_workflow` include `llm_agent`, `join`, `router`, `transform`, `human_input`, `escalation_checker`, `tool`, `workflow`, and `a2a`.
+
+For common threshold-gated approvals or two-phase research with inline citations, prefer the built-in presets (`ambient_approval_workflow` or `deep_research`).
+
+### 4. Multiple published Agents (`registered_agent_delegation`)
+
+When your app offers multiple tabs/personas—or reusable specialists maintained on independent release cycles—publish each Agent in the same App and give your router `list_registered_agents` + `call_registered_agent`:
+
+```json
+{
+  "slug": "main-router",
+  "name": "Main Assistant",
+  "template_type": "llm_assistant",
+  "system_instruction": "Answer simple questions directly. For billing policy or technical diagnostics, discover and call the matching specialist Agent by slug.",
+  "enabled_tools": ["list_registered_agents", "call_registered_agent"],
+  "config": {
+    "delegation": { "max_depth": 2, "max_concurrency": 3, "default_timeout_seconds": 60 }
+  }
+}
+```
+
+### 5. Dynamic sub-agents (`dynamic_subagents`)
+
+Enable `spawn_subagent` (plus `subagent_status`, `subagent_wait`, `subagent_cancel`, and `subagent_list` for background helpers) when tasks require open-ended decomposition. Always bound depth, concurrency, and token budgets via `config.delegation`.
+
+## Configuring tools and capabilities
+
+| Capability | Where to configure | Key rule |
+| --- | --- | --- |
+| Built-in & provider-native tools | `enabled_tools` | Verify names against `GET /v1/agents/catalog`. For Gemini multi-tool search, prefer `google_search_multi`. |
+| App OpenAPI / MCP / Skill tools | Register under blueprint `tools` (or `POST /v1/tools`), then attach via `config.registered_tool_slugs` | Always use `registered_tool_slugs`, never `registered_tool_ids`. |
+| Managed execution sandbox | `config.environments` (e.g. `[{"type": "e2b", "scope": "session"}]`) | Do not put `Execute`, `ReadFile`, or `WriteFile` in `enabled_tools`. |
+| Knowledge Base RAG | `config.knowledge_base_ids` (or blueprint `knowledge_base_refs`) | Accepts `["*"]`, concrete UUIDs, or `["ref:<alias>"]` inside blueprint apply. |
+| Long-term memory | `memory_enabled: true`, optional `config.memory_tools` & `config.memory_topics` | Isolated strictly by `(app_id, user_id)`. |
+| A2UI interactive cards | `config.a2ui: {"enabled": true, "mode": "tool", "catalog": "universal"}` | See [Real-time voice & A2UI](/guides/realtime-and-a2ui). |
+| Live BIDI voice | `config.live: {"mode": "speech_to_speech"}` or `"cascade"` | See [Real-time voice & A2UI](/guides/realtime-and-a2ui). |
+| Guardrails & resilience | `plugins` (e.g. `runtime_guardrails`, `exfil_guard`, `llm_safety_judge`, `reflect_retry_tool`) & `config.callbacks` | Inspect all canonical plugin types and callback slots via `GET /v1/agents/catalog`. |
+| HITL confirmation | `config.require_confirmation_tools` or `request_sensitive_action_approval` | Pauses the Run with an AG-UI interrupt until resumed. |
+| Scheduled automation | Blueprint `routines` (or `POST /v1/routines`) | Bind via `agent_slug` inside blueprints and a 5-field cron expression. |
+
+## Declarative one-click provisioning (Blueprints)
+
+Instead of issuing fragile step-by-step `POST` calls, keep a single version-controlled `bahew.blueprint.json` in your repository and apply it atomically via `POST /v1/apps/me/blueprint/apply`.
+
+<Warning>
+  Blueprint endpoints (`GET /v1/apps/me/blueprint` and `POST /v1/apps/me/blueprint/apply`) require a trusted **App backend credential** (`sk-app-*` or App management JWT) with `agents:read` / `agents:write`. End-user JWTs and delegated `X-User-Id` / `X-User-Sub` calls are rejected with `403`. Never commit real API keys into blueprint files.
+</Warning>
+
+### Step 1 — Dry-run validation (`dry_run: true`)
+
+```bash
+curl -X POST https://agent.bahew.com/v1/apps/me/blueprint/apply \
+  -H "X-API-Key: $BAHEW_APP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "schema_version": "1.0",
+    "dry_run": true,
+    "publish_agents": true,
+    "knowledge_bases": [
+      {
+        "ref": "faq",
+        "name": "Product FAQ",
+        "description": "Core help documentation",
+        "documents": [
+          { "title": "Refund Policy", "content": "Full refunds are available within 14 days." }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "slug": "time-helper",
+        "name": "UTC Time Helper",
+        "kind": "builtin",
+        "config": { "tool_name": "get_current_time" }
+      }
+    ],
+    "agents": [
+      {
+        "slug": "coordinator",
+        "name": "Main Assistant",
+        "template_type": "llm_assistant",
+        "system_instruction": "Answer questions accurately using the FAQ knowledge base.",
+        "knowledge_base_refs": ["ref:faq"],
+        "plugins": ["runtime_guardrails", "reflect_retry_tool"],
+        "config": {
+          "registered_tool_slugs": ["time-helper"],
+          "events_compaction": { "enabled": true, "compaction_interval": 16, "overlap_size": 4 }
+        }
+      }
+    ],
+    "routines": [
+      {
+        "name": "daily-digest",
+        "agent_slug": "coordinator",
+        "prompt": "Summarize today'\''s highlights.",
+        "cron_expression": "0 9 * * *",
+        "timezone": "UTC"
+      }
+    ]
+  }'
+```
+
+`dry_run: true` validates all schemas, SSRF URLs (for OpenAPI/MCP tools), plugin types, builtin tool names, `registered_tool_slugs`, `knowledge_base_refs`, cron expressions, and routine quotas **without mutating the database**.
+
+### Step 2 — Apply and publish idempotently
+
+Re-run the same payload with `"dry_run": false`. In one PostgreSQL transaction, Bahew Agent:
+
+- Upserts Knowledge Bases (by `name`), Tools (by `slug`), Agents (by `slug`, cleanly reactivating archived slugs), and Routines (by `name`).
+- Resolves every `"ref:<alias>"` token inside root and nested `sub_agents` / `workflow.nodes` to real Knowledge Base UUIDs.
+- Auto-publishes changed Agents (when `publish_agents: true`) and leaves unchanged resources untouched (zero spurious version bumps).
+- Returns `summary` counts, `warnings`, and `agent_ids_by_slug` so your app config stays synchronized.
+- After commit, ingests any inline seed `documents` (deduplicated by content hash) and invalidates cluster blueprint caches.
+
+If **any** validation rule fails, the entire transaction rolls back and zero partial resources are created.
+
+## Evaluate after provisioning
+
+Once applied, verify prompt quality and tool trajectories against real test cases:
+
+- `POST /v1/agents/{agent_id}/evaluate` — run ADK `LocalEvalService` checks.
+- `POST /v1/agents/{agent_id}/optimize` — search improved prompts or parameters with `SimplePromptOptimizer` / `GridSearchAgentOptimizer`.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Build with AI coding agents" icon="sparkles" href="/build-with-ai">
+    Copy prompts that discover capabilities, generate your blueprint, apply it, and wire SDKs.
+  </Card>
+  <Card title="Tools, MCP, sandboxes & evaluation" icon="wrench" href="/guides/tools-and-sandboxes">
+    Configure OpenAPI/MCP tools, SSRF rules, user OAuth credentials, and evaluation suites.
+  </Card>
+</CardGroup>

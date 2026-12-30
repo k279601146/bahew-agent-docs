@@ -19,29 +19,72 @@ Paste any prompt below into your AI coding agent (Claude Code, Cursor, Codex, Wi
 
 ## All-in-one full-stack prompt
 
-Use this prompt to wire a complete Agent feature (token exchange, official SDK setup, conversations, AG-UI 1.0 streaming, reconnect/recovery, and error handling) into an existing repo:
+Use this prompt to have an AI coding agent handle **both** phases in one pass: **designing and provisioning your Agents, prompts, tools, and orchestration via blueprint**, and **wiring token exchange, official SDKs, AG-UI 1.0 streaming, recovery, and 402 error handling**:
 
 ```text
-Read https://docs.bahew.com/llms.txt first, then follow the relevant guides—especially Architecture & business boundary, Authentication, SDK overview & integration flow, Runs & streaming, and the SDK guide matching this repository's stack—to integrate Bahew Agent (https://agent.bahew.com) end to end.
+Read https://docs.bahew.com/llms.txt first, then follow the relevant guides—especially Architecture & business boundary, Agents & orchestration, Authentication, SDK overview & integration flow, Runs & streaming, and the SDK guide matching this repository's stack—to integrate Bahew Agent (https://agent.bahew.com) end to end.
 
-Requirements:
-1. Respect the business boundary: keep existing user registration/login, core business APIs, and payments in this project's own backend. Never call /v1/platform/auth/* for end users, and never expose sk-app-* keys or X-Platform-Admin-Key in client bundles.
-2. Inspect this repository's existing auth/user model and add a backend token-exchange endpoint that calls POST https://agent.bahew.com/v1/apps/users/exchange-token using process.env/os.environ BAHEW_APP_API_KEY and the authenticated user's stable external_sub, returning access_token, refresh_token, and expires_in.
-3. Install the official self-hosted SDK from https://agent.bahew.com/downloads/sdk/ matching this project (never guess public npm/PyPI/Maven packages).
-4. Build the full Agent chat and streaming flow:
+Phase 1 — Agent design, prompts, tools, capabilities, orchestration & blueprint apply:
+1. Inspect this repository's business domain, user flows, and existing backend endpoints/data models.
+2. Using BAHEW_APP_API_KEY from your backend .env (never paste real sk-app-* keys into chat or client code), call the live discovery APIs:
+   - GET https://agent.bahew.com/v1/models
+   - GET https://agent.bahew.com/v1/agents/catalog
+   - GET https://agent.bahew.com/v1/agents/presets
+   - GET https://agent.bahew.com/v1/tools/skills/builtin
+   - GET https://agent.bahew.com/v1/apps/me/blueprint
+3. Design the right Agent architecture from the live catalog:
+   - Decide how many Agents to create (one generalist vs coordinator + specialist sub_agents / graph_workflow / multiple published Agents).
+   - For each Agent, define slug, responsibility, high-quality system_instruction, model/temperature, and orchestration pattern (single_agent / sub_agents_tree / workflow_pipeline / registered_agent_delegation / dynamic_subagents).
+   - Choose builtin tools (enabled_tools), business OpenAPI/MCP/Skill tools (registered under blueprint `tools` and linked via config.registered_tool_slugs—never registered_tool_ids), Knowledge Bases & seed documents, long-term memory, A2UI/Live voice, events_compaction, guardrail/resilience plugins, callbacks, HITL confirmation, and optional Cron routines.
+   - Never include `transfer_to_agent` in `enabled_tools` when `config.sub_agents` is non-empty.
+4. Write a version-controlled declarative blueprint file (e.g. bahew.blueprint.json) plus an idempotent sync script calling POST https://agent.bahew.com/v1/apps/me/blueprint/apply:
+   - Run with `dry_run: true` first to validate schemas, SSRF rules, refs, and warnings.
+   - Apply with `dry_run: false` and `publish_agents: true`, then persist the returned `agent_ids_by_slug` mapping in config/docs.
+
+Phase 2 — Token exchange, official SDK setup & client streaming integration:
+5. Respect the business boundary: keep existing user registration/login, core business APIs, and payments in this project's own backend. Never call /v1/platform/auth/* for end users, and never expose sk-app-* keys or X-Platform-Admin-Key in client bundles.
+6. Add a backend token-exchange endpoint that calls POST https://agent.bahew.com/v1/apps/users/exchange-token using BAHEW_APP_API_KEY and the authenticated user's stable external_sub, returning access_token, refresh_token, and expires_in.
+7. Install the official self-hosted SDK from https://agent.bahew.com/downloads/sdk/ matching this project (never guess public npm/PyPI/Maven packages).
+8. Build the full Agent chat and streaming flow (adding Agent routing/switching UI if multiple user-facing Agents were created):
    - List, create, and load Conversations (keep conversation_id stable across ADK Session rotations).
    - Send messages with idempotent Run creation (Idempotency-Key).
    - Consume AG-UI 1.0 SSE/WebSocket events through AguiEventReducer (text deltas, thinking steps, tool calls, and status transitions).
    - Enable automatic single-flight refresh-token rotation, after_seq reconnection, and checkpoint recovery on reload/process restart.
    - Support Run cancel and HITL approval pause/resume.
    - Handle HTTP 402 errors clearly: distinguish USER_CREDITS_INSUFFICIENT (prompt the end user to earn/buy credits) from DEVELOPER_WALLET_EXHAUSTED, APP_WALLET_EXHAUSTED, APP_BUDGET_EXCEEDED, TRIAL_MODEL_RESTRICTED, and TRIAL_MEDIA_RESTRICTED (service-side errors—do not prompt end users to pay).
-5. Add safe placeholders to .env.example (BAHEW_BASE_URL=https://agent.bahew.com, BAHEW_APP_API_KEY=, BAHEW_AGENT_ID=) without hardcoding secrets.
-6. Add unit/integration tests covering token exchange, streaming event reduction, and 402 error handling, then run the project's tests and type checks and summarize all changed files and any manual setup steps left for me.
+9. Add safe placeholders to .env.example (BAHEW_BASE_URL=https://agent.bahew.com, BAHEW_APP_API_KEY=, BAHEW_AGENT_ID=) without hardcoding secrets.
+10. Add unit/integration tests covering token exchange, streaming event reduction, 402 error handling, and blueprint validation, run tests/type checks, and summarize the provisioned Agent topology, changed files, and remaining manual setup steps.
 
 Fill in before sending (optional):
 - Tech stack / repo structure: [e.g. Next.js + FastAPI / Android Kotlin / iOS SwiftUI]
-- Agent role & product requirements: [e.g. AI journaling coach / customer support / study tutor]
-- Optional add-ons: [e.g. OpenAPI tools, Live BIDI voice, A2UI cards, image/video generation, long-term memory, Knowledge Base RAG]
+- Product goals & Agent roles: [e.g. AI journaling coach / support coordinator + policy reviewer / deep research]
+- Optional add-ons: [e.g. business OpenAPI tools, Live BIDI voice, A2UI cards, image/video generation, long-term memory, Knowledge Base RAG, Cron routines]
+```
+
+## Design & provision Agents, tools, prompts & multi-agent orchestration
+
+Already wired the SDK—or want AI to design and apply only your Agent topology (Agents count, prompts, tools, KBs, plugins, routines, and orchestration)? Paste this prompt:
+
+```text
+Read https://docs.bahew.com/llms.txt and fetch Agents & orchestration, Tools, MCP, sandboxes & evaluation, and Memory, knowledge & files.
+
+Design and provision a complete Bahew Agent architecture tailored to this repository:
+1. Using BAHEW_APP_API_KEY from the backend .env (never print real secrets in chat), call:
+   - GET https://agent.bahew.com/v1/models
+   - GET https://agent.bahew.com/v1/agents/catalog
+   - GET https://agent.bahew.com/v1/agents/presets
+   - GET https://agent.bahew.com/v1/tools/skills/builtin
+   - GET https://agent.bahew.com/v1/apps/me/blueprint
+2. Write a version-controlled declarative blueprint file `bahew.blueprint.json` defining:
+   - How many Agents to create, each Agent's slug, name, role, and model choice.
+   - Complete `system_instruction` prompts (role, goals, tool usage rules, output format, refusal boundaries).
+   - Built-in tools (`enabled_tools`), business OpenAPI/MCP/Skill tools (`tools` + `config.registered_tool_slugs`), Knowledge Bases & seed docs (`knowledge_base_refs`), memory policy, A2UI/Live voice, events_compaction, guardrail/resilience plugins, callbacks, HITL confirmation, and optional Cron routines.
+   - Multi-agent orchestration (`single_agent`, `sub_agents_tree`, `workflow_pipeline`, `registered_agent_delegation`, or `dynamic_subagents`), omitting static `transfer_to_agent` whenever `config.sub_agents` is set.
+3. Add a reusable idempotent sync script calling POST https://agent.bahew.com/v1/apps/me/blueprint/apply: run `dry_run: true` first to fix any errors or warnings, then apply with `dry_run: false` and `publish_agents: true`, and record the returned `agent_ids_by_slug`.
+4. Optionally define 2-3 smoke evaluation cases and call POST /v1/agents/{agent_id}/evaluate to verify prompt quality and tool trajectories.
+5. Summarize the provisioned Agents, tools, orchestration graph, and any third-party credentials or callbacks I still need to supply.
+
+Product context: [describe your product, common user tasks, and business APIs or docs the Agent should use]
 ```
 
 ## Platform-specific starter prompts
@@ -157,6 +200,9 @@ Wire up long-term memory inspection/management (/v1/memories, search, merge, pro
 ## Next steps
 
 <CardGroup cols={2}>
+  <Card title="Agents, tools & orchestration" icon="diagram-project" href="/guides/agents-and-orchestration">
+    Live capability discovery, five orchestration patterns, and declarative blueprint apply.
+  </Card>
   <Card title="Architecture & business boundary" icon="sitemap" href="/concepts/architecture-boundary">
     What stays in your own backend versus what Bahew Agent owns.
   </Card>
@@ -165,8 +211,5 @@ Wire up long-term memory inspection/management (/v1/memories, search, merge, pro
   </Card>
   <Card title="Authentication" icon="key" href="/concepts/authentication">
     Credential planes, token exchange, refresh rotation, and delegation headers.
-  </Card>
-  <Card title="Quickstart" icon="rocket" href="/quickstart">
-    Manual curl walkthrough from creating an App to streaming your first Run.
   </Card>
 </CardGroup>

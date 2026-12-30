@@ -95,6 +95,14 @@
     "en": ["List available Agents for current App", "List every enabled Agent accessible to the authenticated App, including owned and bound Agents."],
     "zh": ["列出当前 App 可用 Agent", "列出当前 App 可访问的全部已启用 Agent，包括自有与绑定的 Agent。"]
   },
+  "GET /v1/apps/me/blueprint": {
+    "en": ["Export App blueprint", "Export the authenticated App's declarative blueprint (Knowledge Bases, Tools, Agents, and Routines) without secrets or user PII. Requires a trusted App credential (`sk-app-*` or App management JWT) with `agents:read`."],
+    "zh": ["导出 App 蓝图", "导出当前 App 的声明式蓝图（知识库、工具、Agent 与定时任务），不含任何密钥与用户 PII。需要具备 `agents:read` 的受信任 App 凭据（`sk-app-*` 或 App 管理 JWT）。"]
+  },
+  "POST /v1/apps/me/blueprint/apply": {
+    "en": ["Apply App blueprint", "Validate and atomically apply a declarative App blueprint (Knowledge Bases, Tools, Agents with multi-agent orchestration, and Routines) in one PostgreSQL transaction. Set `dry_run: true` to validate schemas, SSRF rules, refs, and cron expressions without mutating state. Requires a trusted App credential with `agents:write`."],
+    "zh": ["应用 App 蓝图", "在单个 PostgreSQL 事务内校验并幂等应用声明式 App 蓝图（知识库、工具、含多 Agent 编排的 Agent 与定时任务）。设置 `dry_run: true` 可在不修改数据库的前提下预检 Schema、SSRF 规则、引用与 Cron 表达式。需要具备 `agents:write` 的受信任 App 凭据。"]
+  },
   "POST /v1/apps/users": {
     "en": ["Create App user", "Create an end user inside the authenticated App with `external_sub` and display name. Returns the user profile and an initial token."],
     "zh": ["创建终端用户", "在当前 App 内使用 `external_sub` 与显示名创建终端用户，返回用户资料及初始令牌。"]

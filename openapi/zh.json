@@ -2852,6 +2852,186 @@
         ]
       }
     },
+    "/v1/apps/me/blueprint": {
+      "get": {
+        "tags": [
+          "应用与认证"
+        ],
+        "summary": "导出 App 蓝图",
+        "description": "导出当前 App 的声明式蓝图（知识库、工具、Agent 与定时任务），不含任何密钥与用户 PII。需要具备 `agents:read` 的受信任 App 凭据（`sk-app-*` 或 App 管理 JWT）。",
+        "operationId": "export_app_blueprint_v1_apps_me_blueprint_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppBlueprintExportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/apps/me/blueprint/apply": {
+      "post": {
+        "tags": [
+          "应用与认证"
+        ],
+        "summary": "应用 App 蓝图",
+        "description": "在单个 PostgreSQL 事务内校验并幂等应用声明式 App 蓝图（知识库、工具、含多 Agent 编排的 Agent 与定时任务）。设置 `dry_run: true` 可在不修改数据库的前提下预检 Schema、SSRF 规则、引用与 Cron 表达式。需要具备 `agents:write` 的受信任 App 凭据。",
+        "operationId": "apply_app_blueprint_v1_apps_me_blueprint_apply_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppBlueprintApplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppBlueprintApplyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
     "/v1/users/me": {
       "get": {
         "tags": [
@@ -3821,6 +4001,93 @@
           }
         },
         "description": "返回内置多 Agent 蓝图预设（如带引用的深度研究），可用于快速初始化 Agent。",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/agents/catalog": {
+      "get": {
+        "tags": [
+          "Agent"
+        ],
+        "summary": "获取 Agent 能力目录",
+        "description": "返回 ADK 2.0 模板类型、内置工具、插件、回调、工作流节点类型、编排模式、预设、`AgentNodeSpec` JSON Schema 与校验约束的单一事实来源目录，供控制台与 AI 编程工具在编排 Agent 前实时发现。",
+        "operationId": "get_agent_catalog_v1_agents_catalog_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Agent Catalog V1 Agents Catalog Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -19160,6 +19427,76 @@
         ]
       }
     },
+    "/v1/platform/plans/{slug}": {
+      "patch": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "更新全局套餐（超管）",
+        "description": "更新现有全局计费套餐的价格、配额或功能开关。需要平台超级管理员 JWT 或 `X-Platform-Admin-Key`。",
+        "operationId": "update_global_plan_v1_platform_plans__slug__patch",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "platformAdminKey": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/v1/billing/subscription": {
       "get": {
         "tags": [
@@ -20379,6 +20716,539 @@
         ]
       }
     },
+    "/v1/platform/billing/subscription": {
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "获取开发者订阅",
+        "description": "返回当前平台开发者的账号级订阅信息；无活跃订阅时返回 `null`。",
+        "operationId": "get_developer_subscription_v1_platform_billing_subscription_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SubscriptionResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Developer Subscription V1 Platform Billing Subscription Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "订阅或切换开发者套餐",
+        "description": "为当前平台开发者订阅或切换账号级套餐，自动同步至名下全部 App。",
+        "operationId": "subscribe_developer_plan_v1_platform_billing_subscription_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/platform/billing/usage-quotas": {
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "获取开发者用量与配额",
+        "description": "返回当前平台开发者的账号级用量统计与生效套餐配额。",
+        "operationId": "get_developer_billing_usage_quotas_v1_platform_billing_usage_quotas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeveloperUsageQuotasResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/billing/payment-providers": {
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "获取支付渠道状态",
+        "description": "返回支付宝（RSA2）、微信支付 v3 与 Stripe 的实时就绪状态。",
+        "operationId": "get_billing_payment_providers_v1_billing_payment_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Billing Payment Providers V1 Billing Payment Providers Get"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/billing/orders": {
+      "post": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "创建支付订单",
+        "description": "通过支付宝（网页/扫码）、微信支付 v3（Native 扫码）或 Stripe 创建订阅或充值支付订单。",
+        "operationId": "create_billing_payment_order_v1_billing_orders_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "列出支付订单",
+        "description": "列出当前 App 最近的支付订单。",
+        "operationId": "list_billing_payment_orders_v1_billing_orders_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            },
+            "description": "返回记录的最大数量。"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "分页跳过的记录数量。"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentOrderResponse"
+                  },
+                  "title": "Response List Billing Payment Orders V1 Billing Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/billing/orders/{order_no}": {
+      "get": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "查询支付订单",
+        "description": "按 `order_no` 查询支付订单，可选 `sync=true` 主动同步支付宝或微信支付状态。",
+        "operationId": "get_billing_payment_order_v1_billing_orders__order_no__get",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order No"
+            }
+          },
+          {
+            "name": "sync",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Sync"
+            },
+            "description": "为 `true`（默认）时先向上游媒体供应商同步最新任务状态再返回。"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "配合 App API Key 使用：代表同一 App 内已存在的终端用户执行。"
+          },
+          {
+            "name": "X-User-Sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Sub"
+            },
+            "description": "配合 App API Key 使用：按外部用户标识查找或自动创建终端用户。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据缺失、过期、已吊销或无效。"
+          },
+          "403": {
+            "description": "Scope 不足、用户被禁用、App 被停用或使用了被禁止的代理请求头。"
+          },
+          "429": {
+            "description": "请求限流或超出配额（`error.code = QUOTA_EXCEEDED`）。"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "appApiKey": []
+          }
+        ]
+      }
+    },
+    "/v1/billing/webhooks/alipay": {
+      "post": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "处理支付宝异步通知",
+        "description": "接收并执行 RSA2 验签的支付宝异步表单回调。",
+        "operationId": "handle_alipay_webhook_v1_billing_webhooks_alipay_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/billing/webhooks/wechat": {
+      "post": {
+        "tags": [
+          "计费与套餐"
+        ],
+        "summary": "处理微信支付 v3 回调",
+        "description": "接收、执行 RSA-SHA256 验签并使用 AES-256-GCM 解密微信支付 v3 通知。",
+        "operationId": "handle_wechat_pay_webhook_v1_billing_webhooks_wechat_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/v1/platform/dashboard/overview": {
       "get": {
         "tags": [
@@ -21447,6 +22317,193 @@
         "title": "ApiKeySummary",
         "description": "API key metadata. Never contains the secret."
       },
+      "AppBlueprintApplyRequest": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "1.0",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          },
+          "publish_agents": {
+            "type": "boolean",
+            "title": "Publish Agents",
+            "default": true
+          },
+          "knowledge_bases": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintKnowledgeBaseSpec"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintToolSpec"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintAgentSpec"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintRoutineSpec"
+            },
+            "type": "array",
+            "title": "Routines"
+          }
+        },
+        "type": "object",
+        "title": "AppBlueprintApplyRequest"
+      },
+      "AppBlueprintApplyResponse": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid",
+            "default": true
+          },
+          "summary": {
+            "$ref": "#/components/schemas/BlueprintApplySummary"
+          },
+          "knowledge_bases": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintItemResult"
+            },
+            "type": "array",
+            "title": "Routines"
+          },
+          "agent_ids_by_slug": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Agent Ids By Slug"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run",
+          "summary"
+        ],
+        "title": "AppBlueprintApplyResponse"
+      },
+      "AppBlueprintExportResponse": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "1.0"
+          },
+          "app_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "App Id",
+            "description": "所属 App 的标识。"
+          },
+          "app_slug": {
+            "type": "string",
+            "title": "App Slug",
+            "description": "App 的 URL 友好 slug。"
+          },
+          "app_name": {
+            "type": "string",
+            "title": "App Name",
+            "description": "App 显示名称。"
+          },
+          "knowledge_bases": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Knowledge Bases"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "agents": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "routines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Routines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_id",
+          "app_slug",
+          "app_name",
+          "knowledge_bases",
+          "tools",
+          "agents",
+          "routines"
+        ],
+        "title": "AppBlueprintExportResponse"
+      },
       "AppBootstrapResponse": {
         "properties": {
           "app_id": {
@@ -21987,6 +23044,562 @@
         "type": "object",
         "title": "BindAgentToAppRequest",
         "description": "将可复用 Agent 绑定到目标 App 并可选覆盖配置。"
+      },
+      "BlueprintAgentSpec": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Slug",
+            "description": "URL 友好的唯一标识。"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "template_type": {
+            "type": "string",
+            "title": "Template Type",
+            "default": "llm_assistant",
+            "description": "Agent 模板类型。"
+          },
+          "system_instruction": {
+            "type": "string",
+            "title": "System Instruction",
+            "default": "You are a helpful AI assistant.",
+            "description": "Agent 系统提示词。"
+          },
+          "model_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Provider",
+            "description": "模型供应商名称。"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name",
+            "description": "供应商内的模型标识。"
+          },
+          "temperature": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "default": 0.2,
+            "description": "采样温度，范围 0–2。"
+          },
+          "enabled_tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Enabled Tools",
+            "description": "该 Agent 启用的工具名称或标识。"
+          },
+          "mcp_servers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Mcp Servers",
+            "description": "绑定到该 Agent 的远程 MCP Server 定义。"
+          },
+          "skills": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Skills",
+            "description": "该 Agent 可用的 Skill 定义或引用。"
+          },
+          "plugins": {
+            "items": {},
+            "type": "array",
+            "title": "Plugins",
+            "description": "原生 ADK 插件配置。"
+          },
+          "memory_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Enabled",
+            "description": "该 Agent 是否开启长期记忆。"
+          },
+          "publish_status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "title": "Publish Status",
+            "default": "published",
+            "description": "发布状态：`draft` 或 `published`。"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "自由配置对象。"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset",
+            "description": "内置预设标识。"
+          },
+          "preset_params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Preset Params",
+            "description": "传给预设的参数。"
+          },
+          "knowledge_base_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Knowledge Base Refs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "BlueprintAgentSpec"
+      },
+      "BlueprintApplySummary": {
+        "properties": {
+          "knowledge_bases_created": {
+            "type": "integer",
+            "title": "Knowledge Bases Created",
+            "default": 0
+          },
+          "knowledge_bases_updated": {
+            "type": "integer",
+            "title": "Knowledge Bases Updated",
+            "default": 0
+          },
+          "knowledge_bases_unchanged": {
+            "type": "integer",
+            "title": "Knowledge Bases Unchanged",
+            "default": 0
+          },
+          "tools_created": {
+            "type": "integer",
+            "title": "Tools Created",
+            "default": 0
+          },
+          "tools_updated": {
+            "type": "integer",
+            "title": "Tools Updated",
+            "default": 0
+          },
+          "tools_unchanged": {
+            "type": "integer",
+            "title": "Tools Unchanged",
+            "default": 0
+          },
+          "agents_created": {
+            "type": "integer",
+            "title": "Agents Created",
+            "default": 0
+          },
+          "agents_updated": {
+            "type": "integer",
+            "title": "Agents Updated",
+            "default": 0
+          },
+          "agents_unchanged": {
+            "type": "integer",
+            "title": "Agents Unchanged",
+            "default": 0
+          },
+          "routines_created": {
+            "type": "integer",
+            "title": "Routines Created",
+            "default": 0
+          },
+          "routines_updated": {
+            "type": "integer",
+            "title": "Routines Updated",
+            "default": 0
+          },
+          "routines_unchanged": {
+            "type": "integer",
+            "title": "Routines Unchanged",
+            "default": 0
+          },
+          "documents_ingested": {
+            "type": "integer",
+            "title": "Documents Ingested",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "BlueprintApplySummary"
+      },
+      "BlueprintItemResult": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "唯一标识（UUID）。"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "配置项或分类的唯一键名。"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged"
+            ],
+            "title": "Action"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "版本号。"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version",
+            "description": "当前已发布快照的版本号。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "action"
+        ],
+        "title": "BlueprintItemResult"
+      },
+      "BlueprintKnowledgeBaseSpec": {
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "chunk_size": {
+            "type": "integer",
+            "maximum": 8000.0,
+            "minimum": 100.0,
+            "title": "Chunk Size",
+            "default": 800,
+            "description": "每个文本分块的最大长度（字符或 Token）。"
+          },
+          "chunk_overlap": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Chunk Overlap",
+            "default": 120,
+            "description": "相邻分块的重叠长度。"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/BlueprintKnowledgeDocumentSpec"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "BlueprintKnowledgeBaseSpec"
+      },
+      "BlueprintKnowledgeDocumentSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Title",
+            "description": "标题。"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Content",
+            "description": "文本内容。"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata",
+            "description": "随记录保存的任意 JSON 元数据。"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "app",
+              "user_private"
+            ],
+            "title": "Visibility",
+            "default": "app",
+            "description": "可见性范围：`app` 或 `user_private`。"
+          },
+          "deduplicate": {
+            "type": "boolean",
+            "title": "Deduplicate",
+            "default": true,
+            "description": "内容已入库时跳过重复写入。"
+          },
+          "reject_unsafe": {
+            "type": "boolean",
+            "title": "Reject Unsafe",
+            "default": false,
+            "description": "拒绝未通过 Prompt 注入扫描的内容。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "content"
+        ],
+        "title": "BlueprintKnowledgeDocumentSpec"
+      },
+      "BlueprintRoutineSpec": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "agent_slug": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Agent Slug",
+            "description": "Agent 的 slug。"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Prompt",
+            "description": "提示词文本。"
+          },
+          "cron_expression": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 5,
+            "title": "Cron Expression",
+            "description": "5 字段 Cron 表达式。"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Timezone",
+            "default": "UTC",
+            "description": "调度使用的 IANA 时区。"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "allowed_secret_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Secret Keys",
+            "description": "允许在该定时任务中使用的密钥键。"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "自由配置对象。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "disabled"
+            ],
+            "title": "Status",
+            "default": "active",
+            "description": "生命周期状态。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "agent_slug",
+          "prompt",
+          "cron_expression"
+        ],
+        "title": "BlueprintRoutineSpec"
+      },
+      "BlueprintToolSpec": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 2,
+            "title": "Slug",
+            "description": "URL 友好的唯一标识。"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "mcp_server",
+              "openapi",
+              "skill"
+            ],
+            "title": "Kind",
+            "description": "资源类型，例如工具类型或计费模式。"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "自由配置对象。"
+          },
+          "is_enabled": {
+            "type": "boolean",
+            "title": "Is Enabled",
+            "default": true,
+            "description": "记录是否启用。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "kind"
+        ],
+        "title": "BlueprintToolSpec"
       },
       "Body_parse_skill_upload_v1_tools_skills_parse_post": {
         "properties": {
@@ -22941,6 +24554,117 @@
         "title": "CreateKnowledgeBaseRequest",
         "description": "知识库创建参数及默认分块设置。"
       },
+      "CreatePaymentOrderRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "alipay",
+              "wechat_pay",
+              "stripe"
+            ],
+            "title": "Provider",
+            "description": "供应商标识，如 `gemini` 或 `openai`。"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subscription",
+              "topup"
+            ],
+            "title": "Kind",
+            "description": "资源类型，例如工具类型或计费模式。"
+          },
+          "plan_slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Slug",
+            "description": "计费套餐 slug。"
+          },
+          "amount_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Micros",
+            "description": "金额（微单位，1 单位 = 1,000,000 微单位）。"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 50.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents",
+            "description": "金额（分）。"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "pc",
+              "mobile",
+              "qr"
+            ],
+            "title": "Channel",
+            "default": "pc"
+          },
+          "enforce_balance": {
+            "type": "boolean",
+            "title": "Enforce Balance",
+            "default": true,
+            "description": "计费操作前是否要求钱包余额充足。"
+          },
+          "success_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Url",
+            "description": "用户完成结账后跳转的 URL。"
+          },
+          "cancel_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Url",
+            "description": "用户取消结账时跳转的 URL。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "kind"
+        ],
+        "title": "CreatePaymentOrderRequest"
+      },
       "CreatePlanRequest": {
         "properties": {
           "slug": {
@@ -23018,6 +24742,30 @@
             "title": "Monthly Token Limit",
             "default": 0,
             "description": "套餐包含的每月 Token 配额。"
+          },
+          "max_apps": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Apps",
+            "default": 0
+          },
+          "monthly_run_limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Monthly Run Limit",
+            "default": 0
+          },
+          "retention_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Retention Days",
+            "default": 0
+          },
+          "sandbox_minutes_monthly": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sandbox Minutes Monthly",
+            "default": 0
           },
           "features": {
             "additionalProperties": true,
@@ -23548,6 +25296,98 @@
         ],
         "title": "DeveloperMessage",
         "description": "Instructions from the application developer."
+      },
+      "DeveloperUsageQuotasResponse": {
+        "properties": {
+          "platform_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Platform User Id"
+          },
+          "apps_count": {
+            "type": "integer",
+            "title": "Apps Count",
+            "description": "该平台用户拥有的未删除 App 数量。"
+          },
+          "max_apps": {
+            "type": "integer",
+            "title": "Max Apps"
+          },
+          "monthly_runs": {
+            "type": "integer",
+            "title": "Monthly Runs"
+          },
+          "monthly_run_limit": {
+            "type": "integer",
+            "title": "Monthly Run Limit"
+          },
+          "storage_bytes": {
+            "type": "integer",
+            "title": "Storage Bytes"
+          },
+          "storage_quota_bytes": {
+            "type": "integer",
+            "title": "Storage Quota Bytes",
+            "description": "存储配额（字节）。"
+          },
+          "sandbox_minutes_used": {
+            "type": "integer",
+            "title": "Sandbox Minutes Used"
+          },
+          "sandbox_minutes_monthly": {
+            "type": "integer",
+            "title": "Sandbox Minutes Monthly"
+          },
+          "sandbox_e2b_cost_micros_per_minute": {
+            "type": "integer",
+            "title": "Sandbox E2B Cost Micros Per Minute"
+          },
+          "routine_count": {
+            "type": "integer",
+            "title": "Routine Count"
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days"
+          },
+          "wallet_balance_micros": {
+            "type": "integer",
+            "title": "Wallet Balance Micros"
+          },
+          "monthly_spent_micros": {
+            "type": "integer",
+            "title": "Monthly Spent Micros"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "已订阅计费套餐的详情。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform_user_id",
+          "apps_count",
+          "max_apps",
+          "monthly_runs",
+          "monthly_run_limit",
+          "storage_bytes",
+          "storage_quota_bytes",
+          "sandbox_minutes_used",
+          "sandbox_minutes_monthly",
+          "sandbox_e2b_cost_micros_per_minute",
+          "routine_count",
+          "retention_days",
+          "wallet_balance_micros",
+          "monthly_spent_micros"
+        ],
+        "title": "DeveloperUsageQuotasResponse"
       },
       "DiscoveredToolItem": {
         "properties": {
@@ -26101,6 +27941,175 @@
         "title": "PasswordResetRequestResponse",
         "description": "密码重置发起响应（非生产环境可能直接返回 `reset_token`）。"
       },
+      "PaymentOrderResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "唯一标识（UUID）。"
+          },
+          "order_no": {
+            "type": "string",
+            "title": "Order No"
+          },
+          "app_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "App Id",
+            "description": "所属 App 的标识。"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider",
+            "description": "供应商标识，如 `gemini` 或 `openai`。"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "资源类型，例如工具类型或计费模式。"
+          },
+          "plan_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Slug",
+            "description": "计费套餐 slug。"
+          },
+          "amount_micros": {
+            "type": "integer",
+            "title": "Amount Micros",
+            "description": "金额（微单位，1 单位 = 1,000,000 微单位）。"
+          },
+          "display_amount_usd_cents": {
+            "type": "integer",
+            "title": "Display Amount Usd Cents"
+          },
+          "pay_amount_cny_fen": {
+            "type": "integer",
+            "title": "Pay Amount Cny Fen"
+          },
+          "exchange_rate": {
+            "type": "number",
+            "title": "Exchange Rate"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "货币代码。"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "生命周期状态。"
+          },
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "checkout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Url",
+            "description": "引导用户跳转的托管结账页面 URL。"
+          },
+          "qr_code_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code Url"
+          },
+          "provider_trade_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Trade No"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "过期时间（ISO 8601），如适用。"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At",
+            "description": "沙箱关闭时间（ISO 8601）。"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "创建时间（ISO 8601）。"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "最近更新时间（ISO 8601）。"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_no",
+          "app_id",
+          "provider",
+          "kind",
+          "amount_micros",
+          "display_amount_usd_cents",
+          "pay_amount_cny_fen",
+          "exchange_rate",
+          "currency",
+          "status",
+          "channel",
+          "expires_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PaymentOrderResponse"
+      },
       "PlanResponse": {
         "properties": {
           "id": {
@@ -26165,6 +28174,26 @@
             "type": "integer",
             "title": "Monthly Token Limit",
             "description": "套餐包含的每月 Token 配额。"
+          },
+          "max_apps": {
+            "type": "integer",
+            "title": "Max Apps",
+            "default": 0
+          },
+          "monthly_run_limit": {
+            "type": "integer",
+            "title": "Monthly Run Limit",
+            "default": 0
+          },
+          "retention_days": {
+            "type": "integer",
+            "title": "Retention Days",
+            "default": 0
+          },
+          "sandbox_minutes_monthly": {
+            "type": "integer",
+            "title": "Sandbox Minutes Monthly",
+            "default": 0
           },
           "features": {
             "additionalProperties": true,
@@ -26789,7 +28818,10 @@
               "embedding",
               "dashscope",
               "elevenlabs",
-              "e2b"
+              "e2b",
+              "alipay",
+              "wechat_pay",
+              "stripe"
             ],
             "title": "Target",
             "description": "要探测的网关目标标识，例如模型或媒体供应商。"
@@ -28602,8 +30634,15 @@
             "description": "唯一标识（UUID）。"
           },
           "app_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "App Id",
             "description": "所属 App 的标识。"
           },
@@ -28627,12 +30666,33 @@
             "format": "date-time",
             "title": "Current Period End",
             "description": "当前计费周期结束时间（ISO 8601）。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "developer",
+              "app"
+            ],
+            "title": "Scope",
+            "default": "app",
+            "description": "资源或凭据的作用域。"
+          },
+          "owner_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner User Id"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "app_id",
           "plan",
           "status",
           "current_period_start",
@@ -30060,6 +32120,202 @@
         "type": "object",
         "title": "UpdateMyProfileRequest",
         "description": "终端用户自助更新个人资料的请求体（仅显示名与邮箱）。"
+      },
+      "UpdatePlanRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "显示名称。"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "可读描述。"
+          },
+          "price_cents_monthly": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Cents Monthly",
+            "description": "月价格（分）。"
+          },
+          "monthly_credits_micros": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Credits Micros",
+            "description": "每月赠送积分（微单位）。"
+          },
+          "rpm_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpm Limit",
+            "description": "每分钟请求数配额。"
+          },
+          "tpm_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpm Limit",
+            "description": "每分钟 Token 数配额。"
+          },
+          "max_concurrent_runs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent Runs",
+            "description": "排队中与运行中 Run 的最大数量。"
+          },
+          "storage_quota_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Quota Bytes",
+            "description": "存储配额（字节）。"
+          },
+          "monthly_token_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Token Limit",
+            "description": "套餐包含的每月 Token 配额。"
+          },
+          "max_apps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Apps"
+          },
+          "monthly_run_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Run Limit"
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          },
+          "sandbox_minutes_monthly": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sandbox Minutes Monthly"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Features",
+            "description": "套餐功能开关。"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active",
+            "description": "记录是否处于启用状态。"
+          }
+        },
+        "type": "object",
+        "title": "UpdatePlanRequest"
       },
       "UpdatePlatformGatewaysRequest": {
         "properties": {
@@ -31718,6 +33974,21 @@
             "title": "Stripe Checkout Enabled",
             "default": false,
             "description": "服务端是否已启用真实 Stripe Checkout。"
+          },
+          "alipay_checkout_enabled": {
+            "type": "boolean",
+            "title": "Alipay Checkout Enabled",
+            "default": false
+          },
+          "wechat_pay_checkout_enabled": {
+            "type": "boolean",
+            "title": "Wechat Pay Checkout Enabled",
+            "default": false
+          },
+          "billing_usd_cny_rate": {
+            "type": "number",
+            "title": "Billing Usd Cny Rate",
+            "default": 7.2
           },
           "credit_usd_micros_rate": {
             "type": "integer",

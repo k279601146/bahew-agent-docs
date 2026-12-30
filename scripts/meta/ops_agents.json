@@ -11,6 +11,10 @@
     "en": ["List Agent presets", "Return built-in multi-agent blueprint presets (for example deep research with citations) that can seed a new Agent."],
     "zh": ["列出 Agent 预设", "返回内置多 Agent 蓝图预设（如带引用的深度研究），可用于快速初始化 Agent。"]
   },
+  "GET /v1/agents/catalog": {
+    "en": ["Get Agent capability catalog", "Return the single-source-of-truth catalog of ADK 2.0 template types, builtin tools, plugins, callbacks, workflow node kinds, orchestration patterns, presets, `AgentNodeSpec` JSON Schema, and validation rules for builders and AI coding agents."],
+    "zh": ["获取 Agent 能力目录", "返回 ADK 2.0 模板类型、内置工具、插件、回调、工作流节点类型、编排模式、预设、`AgentNodeSpec` JSON Schema 与校验约束的单一事实来源目录，供控制台与 AI 编程工具在编排 Agent 前实时发现。"]
+  },
   "GET /v1/agents/{agent_id}": {
     "en": ["Get Agent", "Retrieve a single Agent definition owned by the authenticated App."],
     "zh": ["获取 Agent", "获取当前 App 下的单个 Agent 定义。"]

@@ -19,29 +19,74 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
 
 ## 通用全栈一键搭建提示词
 
-适合让 AI 在现有仓库中一次性完成换票接口、官方 SDK 安装、会话与 AG-UI 1.0 流式对话、断点恢复以及 402 错误处理：
+适合让 AI 在现有仓库中一次性完成 **Agent 架构设计、提示词/工具/编排一键配置**，以及 **换票接口、官方 SDK 安装、AG-UI 1.0 流式对话、断点恢复与 402 错误处理**：
 
 ```text
-请先阅读 https://docs.bahew.com/llms.txt，并按需抓取相关文档（重点阅读 Architecture & business boundary、Authentication、SDK overview & integration flow、Runs & streaming 以及与当前项目技术栈对应的 SDK 指南），帮我在当前项目中完整接入 Bahew Agent（https://agent.bahew.com）。
+请先阅读 https://docs.bahew.com/llms.txt，并按需抓取相关文档（重点阅读 Architecture & business boundary、Agents & orchestration、Authentication、SDK overview & integration flow、Runs & streaming 以及与当前项目技术栈对应的 SDK 指南），帮我在当前项目中完成 Bahew Agent（https://agent.bahew.com）从 Agent 设计编排到前后端串接的一键接入。
 
-接入要求：
-1. 严格遵守业务边界：保留当前项目自有后端的注册登录、核心业务接口与支付流程；不要让终端用户调用 /v1/platform/auth/*；严禁在前端/客户端代码包中暴露 sk-app-* 或 X-Platform-Admin-Key。
-2. 检查当前仓库已有的认证与用户模型，在自有后端新增一个受登录态保护的换票接口，使用环境变量 BAHEW_APP_API_KEY 调用 POST https://agent.bahew.com/v1/apps/users/exchange-token，传入稳定的用户标识 external_sub，并返回 access_token、refresh_token 与 expires_in。
-3. 从自托管地址 https://agent.bahew.com/downloads/sdk/ 安装与当前项目匹配的官方 SDK（不要猜测公共 npm/PyPI/Maven 包名）。
-4. 搭好完整的 Agent 对话与流式交互流程：
+第一阶段 — Agent 架构设计、提示词/工具/功能配置、多 Agent 编排与一键同步：
+1. 分析当前仓库的业务领域、核心用户流程与已有后端接口/数据模型。
+2. 仅通过自有后端 .env 中的 BAHEW_APP_API_KEY 调用实时发现接口（严禁将真实 sk-app-* 粘贴进对话框或客户端代码）：
+   - GET https://agent.bahew.com/v1/models
+   - GET https://agent.bahew.com/v1/agents/catalog
+   - GET https://agent.bahew.com/v1/agents/presets
+   - GET https://agent.bahew.com/v1/tools/skills/builtin
+   - GET https://agent.bahew.com/v1/apps/me/blueprint
+3. 基于业务需求与实时目录产出完整设计方案：
+   - 明确需要创建几个 Agent（单一通用助手，还是协调器 + 专职 sub_agents / graph_workflow / 多个可独立调用的 published Agents）。
+   - 为每个 Agent 设计 slug、职责边界、高质量 system_instruction 提示词、模型/temperature 与编排模式（single_agent / sub_agents_tree / workflow_pipeline / registered_agent_delegation / dynamic_subagents）。
+   - 选定需要启用的内置工具（enabled_tools）、需注册的自有业务 OpenAPI/MCP/Skill 工具（通过 config.registered_tool_slugs 挂载，严禁写成 registered_tool_ids）、知识库与内联种子文档、长期记忆（memory_enabled / memory_topics）、A2UI 动态卡片、Live 实时语音、上下文压缩（events_compaction）、护栏/容灾插件（plugins）、回调（callbacks）、HITL 审批确认与可选 Cron Routine。
+   - 若 config.sub_agents 非空，不要在 enabled_tools 中重复写入 transfer_to_agent。
+4. 在仓库生成可版本控制的声明式蓝图文件（如 bahew.blueprint.json）与幂等同步脚本，调用 POST https://agent.bahew.com/v1/apps/me/blueprint/apply：
+   - 先传 dry_run: true 完成完整预检（排查所有错误与 warnings）。
+   - 校验通过后再以 dry_run: false 正式执行并自动发布，将返回的 agent_ids_by_slug 写入项目配置/文档说明。
+
+第二阶段 — 业务后端换票、官方 SDK 安装与客户端交互串接：
+5. 严格遵守业务边界：保留当前项目自有后端的注册登录、核心业务接口与支付流程；不要让终端用户调用 /v1/platform/auth/*；严禁在前端/客户端代码包中暴露 sk-app-* 或 X-Platform-Admin-Key。
+6. 在自有后端新增一个受登录态保护的换票接口，使用环境变量 BAHEW_APP_API_KEY 调用 POST https://agent.bahew.com/v1/apps/users/exchange-token，传入稳定的用户标识 external_sub，并返回 access_token、refresh_token 与 expires_in。
+7. 从自托管地址 https://agent.bahew.com/downloads/sdk/ 安装与当前项目匹配的官方 SDK（不要猜测公共 npm/PyPI/Maven 包名）。
+8. 搭好完整的 Agent 对话与流式交互流程（若创建了多个面向用户的 Agent，接入路由/切换 UI）：
    - 支持列出、创建与加载 Conversation（底层 ADK Session 轮换时保持 conversation_id 不变）。
    - 发送消息时使用 Idempotency-Key 幂等创建 Run。
    - 通过 AguiEventReducer 消费 AG-UI 1.0 SSE/WebSocket 事件（文本增量、思考步骤、工具调用与状态变化）。
    - 启用单飞自动刷新 Token、after_seq 断线重连以及刷新/重启后的检查点恢复。
    - 支持取消 Run 与 HITL 人工审批暂停/恢复。
    - 正确区分 HTTP 402 错误码：USER_CREDITS_INSUFFICIENT 才提示终端用户充值/获取积分；DEVELOPER_WALLET_EXHAUSTED、APP_WALLET_EXHAUSTED、APP_BUDGET_EXCEEDED、TRIAL_MODEL_RESTRICTED、TRIAL_MEDIA_RESTRICTED 属于服务侧错误，不要误导终端用户付费。
-5. 在 .env.example 中添加安全占位符（BAHEW_BASE_URL=https://agent.bahew.com、BAHEW_APP_API_KEY=、BAHEW_AGENT_ID=），不要硬编码任何真实密钥。
-6. 补充涵盖换票、流式事件归约与 402 错误处理的测试，运行项目测试和类型检查，最后总结改动的文件与需要我手动完成的环境变量/后台配置步骤。
+9. 在 .env.example 中添加安全占位符（BAHEW_BASE_URL=https://agent.bahew.com、BAHEW_APP_API_KEY=、BAHEW_AGENT_ID=），不要硬编码任何真实密钥。
+10. 补充涵盖换票、流式事件归约、402 错误处理及蓝图校验的测试，运行项目测试和类型检查，最后汇报 Agent 架构与编排清单、改动文件以及仍需我手动完成的环境变量/后台配置步骤。
 
 发送前按需填写（可选）：
 - 技术栈与项目结构：[例如 Next.js + FastAPI / Android Kotlin / iOS SwiftUI]
-- Agent 角色与业务需求：[例如 AI 日记教练 / 智能客服 / 学习辅导]
-- 可选扩展能力：[例如 OpenAPI 工具、Live BIDI 实时语音、A2UI 卡片、生图/生视频、长期记忆、知识库 RAG]
+- 业务场景与 Agent 目标：[例如 AI 日记教练 / 售后客服 + 政策审核 / 投研深度分析]
+- 可选扩展能力：[例如 自有业务 OpenAPI 工具、Live BIDI 实时语音、A2UI 卡片、生图/生视频、长期记忆、知识库 RAG、定时任务 Routine]
+```
+
+## 一键设计并执行 Agent、工具、提示词与多 Agent 编排配置
+
+如果项目已经完成 SDK 接入，或你想先专注让 AI 帮你规划并一键落库 Agent 编排（含知识库、工具、提示词、插件与定时任务），直接发送下面这段提示词：
+
+```text
+请先阅读 https://docs.bahew.com/llms.txt，并重点抓取 Agents & orchestration、Tools, MCP, sandboxes & evaluation 与 Memory, knowledge & files 指南。
+
+请根据当前仓库的业务功能、数据结构与后端接口，为我的 Bahew Agent 应用设计并一键落地完整的 Agent 配置与编排：
+1. 使用自有后端 .env 中的 BAHEW_APP_API_KEY 调用实时发现接口（不要把真实密钥打印到对话里）：
+   - GET https://agent.bahew.com/v1/models
+   - GET https://agent.bahew.com/v1/agents/catalog
+   - GET https://agent.bahew.com/v1/agents/presets
+   - GET https://agent.bahew.com/v1/tools/skills/builtin
+   - GET https://agent.bahew.com/v1/apps/me/blueprint
+2. 输出精炼清晰的架构决策并写入声明式蓝图文件 bahew.blueprint.json：
+   - 创建几个 Agent、各自的 slug / 名称 / 定位与选用模型。
+   - 每个 Agent 的完整 system_instruction 提示词（角色、目标、工具调用时机、输出约束与拒答边界）。
+   - 启用的 built-in 工具、需注册的 OpenAPI / MCP / Skill 工具（通过 config.registered_tool_slugs 挂载）、知识库与种子文档（knowledge_base_refs）、记忆策略、A2UI / Live 语音、上下文压缩、护栏/容灾插件、回调、HITL 审批与定时任务 Routine。
+   - 多 Agent 编排关系（single_agent / sub_agents_tree / workflow_pipeline / registered_agent_delegation / dynamic_subagents）；若配置了 sub_agents，不要重复在 enabled_tools 中写 transfer_to_agent。
+3. 编写可复用的幂等同步脚本，调用 POST https://agent.bahew.com/v1/apps/me/blueprint/apply：
+   - 先用 dry_run: true 校验，修复所有错误和 warnings。
+   - 再用 dry_run: false 执行并自动发布，记录返回的 agent_ids_by_slug。
+4. 可选：为关键场景构造 2-3 条冒烟测试用例，调用 POST /v1/agents/{agent_id}/evaluate 验证提示词与工具轨迹是否符合预期。
+5. 最后总结创建的 Agent 清单、工具清单、编排拓扑图以及任何仍需我手动填入的第三方 API 密钥或回调地址。
+
+业务需求补充：[简述产品功能、用户常见任务、希望 Agent 调用的自有接口或知识文档]
 ```
 
 ## 按端细分提示词
@@ -157,6 +202,9 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
 ## 下一步
 
 <CardGroup cols={2}>
+  <Card title="Agent 设计与多 Agent 编排" icon="diagram-project" href="/zh/guides/agents-and-orchestration">
+    实时能力发现、五种编排模式与声明式蓝图一键幂等配置。
+  </Card>
   <Card title="架构与业务边界" icon="sitemap" href="/zh/concepts/architecture-boundary">
     明确哪些能力留在自有业务后端，哪些交给 Bahew Agent。
   </Card>
@@ -165,8 +213,5 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
   </Card>
   <Card title="认证与鉴权" icon="key" href="/zh/concepts/authentication">
     凭据平面、换票流程、Token 刷新与代理请求头。
-  </Card>
-  <Card title="快速开始" icon="rocket" href="/zh/quickstart">
-    通过 curl 手动体验创建 App 到流式输出第一个 Run。
   </Card>
 </CardGroup>

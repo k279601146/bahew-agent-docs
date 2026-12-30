@@ -68,7 +68,10 @@ PUBLIC_OPS = {
     "GET /v1/media/artifacts/{signed_token}",
     "POST /v1/webhooks/media/apimart/callback",
     "GET /v1/billing/plans",
+    "GET /v1/billing/payment-providers",
     "POST /v1/billing/webhooks/stripe",
+    "POST /v1/billing/webhooks/alipay",
+    "POST /v1/billing/webhooks/wechat",
 }
 
 PLATFORM_ONLY_OPS = {
@@ -87,6 +90,9 @@ PLATFORM_ONLY_OPS = {
     "GET /v1/platform/dashboard/runs",
     "GET /v1/platform/billing/wallet",
     "GET /v1/platform/billing/ledger",
+    "GET /v1/platform/billing/subscription",
+    "POST /v1/platform/billing/subscription",
+    "GET /v1/platform/billing/usage-quotas",
 }
 
 ADMIN_OR_PLATFORM_PREFIXES = (
@@ -95,6 +101,7 @@ ADMIN_OR_PLATFORM_PREFIXES = (
 )
 ADMIN_OR_PLATFORM_EXACT = {
     "POST /v1/platform/plans",
+    "PATCH /v1/platform/plans/{slug}",
     "POST /v1/platform/apps/{app_id}/wallet/topup",
     "PATCH /v1/platform/apps/{app_id}/wallet",
     "POST /v1/platform/apps/{app_id}/subscription",
