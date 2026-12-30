@@ -202,7 +202,7 @@ Add tests where applicable and keep existing text chat intact.
 ```text
 Read https://docs.bahew.com/llms.txt and fetch the Media generation & billing guide (plus the matching SDK guide for this repo).
 
-Add image/video generation to my app using /v1/media/models, /v1/media/images/generate, /v1/media/videos/generate, and task polling. Display the end user's credit balance/ledger from /v1/users/me/credits, add a backend helper that grants credits after verified payment via POST /v1/apps/users/{user_id}/credits/grant with Idempotency-Key, and handle all HTTP 402 error codes properly.
+Add image/video generation to my app using /v1/media/models, /v1/media/images/generate, /v1/media/videos/generate, and task polling. Note that built-in image/video generation tools and /v1/media/* return 1-hour signed temporary URLs (/v1/media/artifacts/<token>.<sig>), so download and persist generated files to the app's own local media storage and asset library instead of storing temporary links permanently. Display the end user's credit balance/ledger from /v1/users/me/credits, add a backend helper that grants credits after verified payment via POST /v1/apps/users/{user_id}/credits/grant with Idempotency-Key, and handle all HTTP 402 error codes properly.
 ```
 
 ### Add long-term memory and Knowledge Base RAG

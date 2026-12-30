@@ -128,24 +128,24 @@
     "zh": ["列出媒体模型", "列出当前调用方可用的媒体生成模型及其模态、能力与积分价格。"]
   },
   "POST /v1/media/images/generate": {
-    "en": ["Generate images", "Generate images from a prompt. Supports model, size, quality, count `n`, conversation artifact references, and `conversation_id`. Credits are pre-deducted and settled on completion."],
-    "zh": ["生成图片", "根据提示词生成图片，支持 `model`、`size`、`quality`、数量 `n`、会话 Artifact 参考图与 `conversation_id`。积分预扣并在完成后结算。"]
+    "en": ["Generate images", "Generate images from a prompt. Supports model, size, quality, count `n`, conversation artifact references, and `conversation_id`. Credits are pre-deducted and settled on completion. Returned artifact URLs (`/v1/media/artifacts/<token>.<sig>`) are signed temporary URLs valid for 1 hour; persist them to your own local media storage and asset library."],
+    "zh": ["生成图片", "根据提示词生成图片，支持 `model`、`size`、`quality`、数量 `n`、会话 Artifact 参考图与 `conversation_id`。积分预扣并在完成后结算。返回的 Artifact 地址（`/v1/media/artifacts/<token>.<sig>`）为 1 小时有效期的签名临时地址，请及时持久化到本地媒体存储与资产库。"]
   },
   "POST /v1/media/videos/generate": {
-    "en": ["Generate video", "Start a video generation task from a prompt, optional first/last frame URL or conversation artifact, duration, resolution, and aspect ratio."],
-    "zh": ["生成视频", "创建视频生成任务，支持提示词、可选首/尾帧 URL 或会话 Artifact、时长、分辨率与宽高比。"]
+    "en": ["Generate video", "Start a video generation task from a prompt, optional first/last frame URL or conversation artifact, duration, resolution, and aspect ratio. Returned artifact URLs (`/v1/media/artifacts/<token>.<sig>`) are signed temporary URLs valid for 1 hour; persist them to your own local media storage and asset library."],
+    "zh": ["生成视频", "创建视频生成任务，支持提示词、可选首/尾帧 URL 或会话 Artifact、时长、分辨率与宽高比。返回的 Artifact 地址（`/v1/media/artifacts/<token>.<sig>`）为 1 小时有效期的签名临时地址，请及时持久化到本地媒体存储与资产库。"]
   },
   "GET /v1/media/tasks/{task_id}": {
-    "en": ["Get media task status", "Poll a media generation task's status, progress, error details, and resulting artifacts."],
-    "zh": ["获取媒体任务状态", "轮询媒体生成任务的状态、进度、错误信息与结果 Artifact。"]
+    "en": ["Get media task status", "Poll a media generation task's status, progress, error details, and resulting artifacts. Returned artifact URLs (`/v1/media/artifacts/<token>.<sig>`) expire after 1 hour; persist generated media to your own local media storage and asset library."],
+    "zh": ["获取媒体任务状态", "轮询媒体生成任务的状态、进度、错误信息与结果 Artifact。返回的 Artifact 地址（`/v1/media/artifacts/<token>.<sig>`）有效期为 1 小时，请将生成结果持久化到本地媒体存储与资产库。"]
   },
   "POST /v1/media/tasks/{task_id}/cancel": {
     "en": ["Cancel media task", "Request cancellation of a pending or running media generation task and release reserved credits according to policy."],
     "zh": ["取消媒体任务", "请求取消待处理或运行中的媒体生成任务，并按策略释放预留积分。"]
   },
   "GET /v1/media/artifacts/{signed_token}": {
-    "en": ["Stream signed media artifact", "Serve a generated media artifact through a signed URL token without an API key. Supports HTTP `Range` for media playback."],
-    "zh": ["读取签名媒体 Artifact", "通过签名 URL 令牌读取生成的媒体文件，无需 API Key，支持 HTTP `Range` 以便播放。"]
+    "en": ["Stream signed media artifact", "Serve a generated media artifact through a 1-hour signed temporary URL (`/v1/media/artifacts/<token>.<sig>`) without an API key. Supports HTTP `Range` for playback and `?download=1` for attachment download. Download and persist files to your own local media storage and asset library instead of storing the temporary link long-term."],
+    "zh": ["读取签名媒体 Artifact", "通过 1 小时有效期的签名临时地址（`/v1/media/artifacts/<token>.<sig>`）读取生成的媒体文件，无需 API Key，支持 HTTP `Range` 流式播放与 `?download=1` 附件下载。请及时下载并持久化到本地媒体存储与资产库，切勿长期保存临时地址。"]
   },
   "POST /v1/webhooks/media/apimart/callback": {
     "en": ["Receive APIMart media callback", "Provider callback endpoint for asynchronous video generation. Requests are authenticated with `X-Webhook-Signature`."],

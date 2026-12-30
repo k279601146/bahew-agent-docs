@@ -17,6 +17,7 @@ Use this table to decide where each feature belongs:
 | AI Agent orchestration, Conversations, ADK Sessions, decoupled Runs, AG-UI 1.0 SSE/WS streaming, HITL pause/resume | **Bahew Agent** | Clients connect with a short-lived end-user JWT (`Bearer <user_jwt>`). |
 | Long-term memory, Knowledge Bases / RAG, chat files & artifacts, Sandboxes, Routines | **Bahew Agent** | Scoped automatically by `(app_id, user_id)` and enforced with PostgreSQL `FORCE ROW LEVEL SECURITY`. |
 | Live BIDI real-time voice, A2UI dynamic UI cards, multimodal image/video generation | **Bahew Agent** | Exposed over `/v1/ws/conversations/{id}/live`, AG-UI events, and `/v1/media/*`. |
+| Persistent media storage & asset library | **Your Business Backend** | Built-in image/video generation tools return 1-hour signed temporary URLs (`/v1/media/artifacts/<token>.<sig>`). Download and persist generated files into your own local media storage/object storage and asset library instead of saving temporary links. |
 
 <Warning>
   **Do not point end users at `/v1/platform/auth/register` or `/v1/platform/auth/login`.** Those endpoints are strictly for platform developers managing Apps in the Dashboard (`https://agent.bahew.com/admin/`). End users of your product must always register and sign in through your own backend.

@@ -204,7 +204,7 @@ description: "复制基于 https://docs.bahew.com/llms.txt 的提示词发送给
 ```text
 请先阅读 https://docs.bahew.com/llms.txt，并抓取 Media generation & billing 指南以及当前项目对应的 SDK 指南。
 
-请使用 /v1/media/models、/v1/media/images/generate、/v1/media/videos/generate 与任务轮询接口为项目接入多模态生图/生视频。通过 /v1/users/me/credits 展示终端用户积分余额与流水，在自有后端封装支付验单后的积分发放调用（POST /v1/apps/users/{user_id}/credits/grant，带 Idempotency-Key），并正确处理全部 HTTP 402 错误码。
+请使用 /v1/media/models、/v1/media/images/generate、/v1/media/videos/generate 与任务轮询接口为项目接入多模态生图/生视频。注意内置生图/生视频工具与 /v1/media/* 返回的是 1 小时有效期的签名临时地址（/v1/media/artifacts/<token>.<sig>），必须将生成结果下载并持久化到项目自身的本地媒体存储与资产库，不要长期保存临时地址。通过 /v1/users/me/credits 展示终端用户积分余额与流水，在自有后端封装支付验单后的积分发放调用（POST /v1/apps/users/{user_id}/credits/grant，带 Idempotency-Key），并正确处理全部 HTTP 402 错误码。
 ```
 
 ### 接入长期记忆与知识库 RAG

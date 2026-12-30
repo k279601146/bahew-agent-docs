@@ -57,10 +57,20 @@ Supports text-to-video, image-to-video via `first_frame_url` / `last_frame_url`,
 | `POST /v1/media/videos/generate` | Start a video generation task (long-running; poll or await callback). |
 | `GET /v1/media/tasks/{task_id}` | Poll task status, progress, and result artifacts. |
 | `POST /v1/media/tasks/{task_id}/cancel` | Request cancellation of a pending task. |
-| `GET /v1/media/artifacts/{signed_token}` | Stream or redirect to a signed artifact URL (no API key required; supports HTTP `Range`). |
+| `GET /v1/media/artifacts/{signed_token}` | Serve a 1-hour signed temporary URL (`/v1/media/artifacts/<token>.<sig>`, no API key required; supports HTTP `Range` and `?download=1`). |
 | `POST /v1/webhooks/media/apimart/callback` | Provider callback endpoint; validated by `X-Webhook-Signature`. |
 
 Long-running tasks are tracked in PostgreSQL, can be resumed after a worker restart, and cancelled through the tasks API.
+
+### Signed temporary URLs and asset persistence
+
+<Warning>
+  Bahew Agent's built-in image and video generation tools—as well as `/v1/media/images/generate`, `/v1/media/videos/generate`, and `/v1/media/tasks/{task_id}`—return **signed temporary URLs** in the format `/v1/media/artifacts/<token>.<sig>` with a **1-hour TTL**. Do **not** store these temporary URLs permanently in your database or asset records.
+</Warning>
+
+- **Temporary access only:** Once the 1-hour signature expires, requests to `/v1/media/artifacts/<token>.<sig>` fail and cannot be served to end users.
+- **Persist promptly:** Download generated images and videos as soon as they are ready (via `GET /v1/media/artifacts/<token>.<sig>` or `?download=1`), persist them to your own **local media storage / object storage** (for example S3, OSS, R2, or your CDN) and **product asset library**, and save the permanent URLs from your own storage.
+- **Separate temporary vs. durable references:** Keep Conversation Artifact filenames and versions (`conversation_id`) only for within-Bahew references such as `reference_artifact_filenames` or `first_frame_artifact`. Use your own media storage and asset library for durable application assets, CMS entries, and user feeds.
 
 ## Credits
 

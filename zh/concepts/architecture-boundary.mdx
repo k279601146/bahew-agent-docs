@@ -17,6 +17,7 @@ description: "说明 Bahew Agent 与自有业务后端的职责分工、双端�
 | AI Agent 编排、Conversation、ADK Session、解耦 Run、AG-UI 1.0 SSE/WS 流式传输、HITL 暂停与恢复 | **Bahew Agent** | 客户端携带短期终端用户 JWT（`Bearer <user_jwt>`）直接调用。 |
 | 长期记忆、知识库 / RAG、会话文件与 Artifact、沙箱、定时任务 Routine | **Bahew Agent** | 自动按 `(app_id, user_id)` 隔离，并由 PostgreSQL `FORCE ROW LEVEL SECURITY` 强校验。 |
 | Live BIDI 实时语音、A2UI 动态卡片、多模态图片/视频生成 | **Bahew Agent** | 通过 `/v1/ws/conversations/{id}/live`、AG-UI 事件与 `/v1/media/*` 提供。 |
+| 媒体持久化存储与业务资产库 | **自有业务后端** | 内置生图/生视频工具返回 1 小时有效期的签名临时地址（`/v1/media/artifacts/<token>.<sig>`），应及时下载并持久化到本地媒体存储/对象存储与业务资产库，切勿直接长期保存临时地址。 |
 
 <Warning>
   **不要让产品的终端用户调用 `/v1/platform/auth/register` 或 `/v1/platform/auth/login`。** 这组接口仅用于平台开发者登录控制台（`https://agent.bahew.com/admin/`）并管理 App。你的 C 端/B 端终端用户始终应在你自己的业务后端完成注册与登录。

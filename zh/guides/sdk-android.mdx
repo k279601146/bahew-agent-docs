@@ -365,6 +365,10 @@ if (taskStatus.status == "completed" && taskStatus.mediaUrl != null) {
 }
 ```
 
+<Warning>
+  `mediaUrl`（与内置生图/生视频工具一致）是 **1 小时有效期**的签名临时地址（`/v1/media/artifacts/<token>.<sig>`）。请下载并持久化到你自己的本地媒体存储与资产库，切勿长期保存临时地址。详见[媒体生成与计费](/zh/guides/media-billing)。
+</Warning>
+
 ## Live BIDI 实时语音
 
 使用 `LiveVoiceSessionController` 可开箱获得二进制裸 PCM 帧传输、硬件 `AEC`/`NS`/`AGC`、软静音、蓝牙/有线/外放/听筒路由、`AudioFocus` 管理、统一字幕合并与独立 RMS 音量流：

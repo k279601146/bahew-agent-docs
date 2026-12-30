@@ -26,6 +26,10 @@ description: "注册工具与 MCP Server（带 SSRF 防护）、执行隔离沙�
 | `openapi` | OpenAPI 文档 URL 或内联 Schema，用于 HTTP 工具调用，受 SSRF 校验约束。 |
 | `skill` | 引用平台提供的打包 Agent Skill。 |
 
+<Note>
+  内置生图/生视频工具返回 **1 小时有效期**的签名临时地址（`/v1/media/artifacts/<token>.<sig>`）。请将生成结果下载并持久化到你自己的本地媒体存储与资产库，切勿长期保存临时地址。详见[媒体生成与计费](/zh/guides/media-billing)。
+</Note>
+
 安全默认值：
 
 - 内置 Bash / 本地执行默认禁用（`allow_bash_tool=false`）。

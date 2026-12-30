@@ -341,6 +341,10 @@ const task = await sdk.media.getTask(vid.task_id, true);
 const videoPlayUrl = task.media_url ? sdk.resolveMediaUrl(task.media_url) : null;
 ```
 
+<Warning>
+  `media_url` (returned by both `/v1/media/*` endpoints and built-in image/video generation tools) is a **1-hour signed temporary URL** (`/v1/media/artifacts/<token>.<sig>`). Download and persist generated media to your own local media storage and asset library instead of storing the temporary link permanently. See [Media generation & billing](/guides/media-billing).
+</Warning>
+
 ## Live BIDI real-time voice
 
 ```ts

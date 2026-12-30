@@ -365,6 +365,10 @@ if (taskStatus.status == "completed" && taskStatus.mediaUrl != null) {
 }
 ```
 
+<Warning>
+  `mediaUrl` (returned by both `/v1/media/*` endpoints and built-in image/video generation tools) is a **1-hour signed temporary URL** (`/v1/media/artifacts/<token>.<sig>`). Download and persist generated media to your own local media storage and asset library instead of storing the temporary link permanently. See [Media generation & billing](/guides/media-billing).
+</Warning>
+
 ## Live BIDI real-time voice
 
 Use `LiveVoiceSessionController` for binary PCM transport, hardware `AEC`/`NS`/`AGC`, soft mute, Bluetooth/wired/speaker/earpiece audio routing, `AudioFocus` handling, unified captions, and decoupled RMS audio levels:

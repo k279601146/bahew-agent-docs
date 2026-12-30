@@ -26,6 +26,10 @@ Supported `kind` values:
 | `openapi` | OpenAPI specification URL or inline schema for HTTP tool calls. Validated against SSRF rules. |
 | `skill` | References a packaged Agent Skill provided by the platform. |
 
+<Note>
+  Built-in image and video generation tools return **1-hour signed temporary URLs** (`/v1/media/artifacts/<token>.<sig>`). Persist generated files to your own local media storage and asset library instead of storing temporary URLs permanently. See [Media generation & billing](/guides/media-billing).
+</Note>
+
 Security defaults:
 
 - Built-in Bash / local execution tools are disabled by default (`allow_bash_tool=false`).

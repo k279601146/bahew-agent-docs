@@ -16966,7 +16966,7 @@
             "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
-        "description": "Generate images from a prompt. Supports model, size, quality, count `n`, conversation artifact references, and `conversation_id`. Credits are pre-deducted and settled on completion.",
+        "description": "Generate images from a prompt. Supports model, size, quality, count `n`, conversation artifact references, and `conversation_id`. Credits are pre-deducted and settled on completion. Returned artifact URLs (`/v1/media/artifacts/<token>.<sig>`) are signed temporary URLs valid for 1 hour; persist them to your own local media storage and asset library.",
         "security": [
           {
             "bearerAuth": []
@@ -17073,7 +17073,7 @@
             "description": "Insufficient App wallet balance (when enforce_balance is enabled) or insufficient end-user credits (error.code = PAYMENT_REQUIRED)."
           }
         },
-        "description": "Start a video generation task from a prompt, optional first/last frame URL or conversation artifact, duration, resolution, and aspect ratio.",
+        "description": "Start a video generation task from a prompt, optional first/last frame URL or conversation artifact, duration, resolution, and aspect ratio. Returned artifact URLs (`/v1/media/artifacts/<token>.<sig>`) are signed temporary URLs valid for 1 hour; persist them to your own local media storage and asset library.",
         "security": [
           {
             "bearerAuth": []
@@ -17182,7 +17182,7 @@
             "description": "Rate limit or quota exceeded (`error.code = QUOTA_EXCEEDED`)."
           }
         },
-        "description": "Poll a media generation task's status, progress, error details, and resulting artifacts.",
+        "description": "Poll a media generation task's status, progress, error details, and resulting artifacts. Returned artifact URLs (`/v1/media/artifacts/<token>.<sig>`) expire after 1 hour; persist generated media to your own local media storage and asset library.",
         "security": [
           {
             "bearerAuth": []
@@ -17307,7 +17307,7 @@
               "type": "string",
               "title": "Signed Token"
             },
-            "description": "Signed artifact access token."
+            "description": "Signed temporary artifact token (`<token>.<sig>`, valid for 1 hour)."
           },
           {
             "name": "download",
@@ -17358,7 +17358,7 @@
             }
           }
         },
-        "description": "Serve a generated media artifact through a signed URL token without an API key. Supports HTTP `Range` for media playback.",
+        "description": "Serve a generated media artifact through a 1-hour signed temporary URL (`/v1/media/artifacts/<token>.<sig>`) without an API key. Supports HTTP `Range` for playback and `?download=1` for attachment download. Download and persist files to your own local media storage and asset library instead of storing the temporary link long-term.",
         "security": []
       }
     },

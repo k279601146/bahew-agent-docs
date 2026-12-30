@@ -57,10 +57,20 @@ Bahew Agent 内置媒体生成管线与完整的 C 端商业化计费闭环：�
 | `POST /v1/media/videos/generate` | 创建视频生成任务（长耗时，可轮询或等待回调）。 |
 | `GET /v1/media/tasks/{task_id}` | 查询任务状态、进度与结果 Artifact。 |
 | `POST /v1/media/tasks/{task_id}/cancel` | 取消待处理任务。 |
-| `GET /v1/media/artifacts/{signed_token}` | 通过签名链接读取或跳转 Artifact（无需 API Key，支持 HTTP `Range`）。 |
+| `GET /v1/media/artifacts/{signed_token}` | 通过 1 小时有效期的签名临时地址读取 Artifact（`/v1/media/artifacts/<token>.<sig>`，无需 API Key，支持 HTTP `Range` 与 `?download=1`）。 |
 | `POST /v1/webhooks/media/apimart/callback` | 媒体 Provider 回调，使用 `X-Webhook-Signature` 验签。 |
 
 长耗时任务持久化在 PostgreSQL 中，Worker 重启后可恢复，并支持通过任务接口取消。
+
+### 签名临时地址与持久化存储
+
+<Warning>
+  Bahew Agent 内置生图/生视频工具（以及 `/v1/media/images/generate`、`/v1/media/videos/generate`、`/v1/media/tasks/{task_id}`）返回的是 **1 小时有效期**的签名临时地址（`/v1/media/artifacts/<token>.<sig>`）。请勿将该临时地址直接长期存入数据库、CMS 或资产记录。
+</Warning>
+
+- **仅限临时访问**：签名地址超过 1 小时后会失效，无法继续向终端用户展示或播放。
+- **及时持久化落盘**：在拿到结果后应立即下载（直接请求 `GET /v1/media/artifacts/<token>.<sig>` 或附加 `?download=1`），并持久化到你自己的**本地媒体存储 / 对象存储**（如 S3、OSS、R2 或自有 CDN）与**业务资产库**，由自有存储对外提供永久访问地址。
+- **区分会话内引用与持久资产**：`conversation_id` 下的 Artifact 文件名与版本号仅建议用于 Bahew 内部引用（如 `reference_artifact_filenames`、`first_frame_artifact`）；面向产品的长期资产请统一落入自有媒体存储与资产库。
 
 ## 终端用户积分
 

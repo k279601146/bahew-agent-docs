@@ -398,8 +398,8 @@ PARAM_DESC = {
         "zh": "Artifact 文件名。",
     },
     "signed_token": {
-        "en": "Signed artifact access token.",
-        "zh": "签名 Artifact 访问令牌。",
+        "en": "Signed temporary artifact token (`<token>.<sig>`, valid for 1 hour).",
+        "zh": "签名临时 Artifact 访问令牌（`<token>.<sig>`，有效期 1 小时）。",
     },
     "rewind_before_invocation_id": {
         "en": "Invocation identifier before which session state and artifacts should be restored.",

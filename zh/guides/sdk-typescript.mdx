@@ -341,6 +341,10 @@ const task = await sdk.media.getTask(vid.task_id, true);
 const videoPlayUrl = task.media_url ? sdk.resolveMediaUrl(task.media_url) : null;
 ```
 
+<Warning>
+  `media_url`（与内置生图/生视频工具一致）是 **1 小时有效期**的签名临时地址（`/v1/media/artifacts/<token>.<sig>`）。请下载并持久化到你自己的本地媒体存储与资产库，切勿长期保存临时地址。详见[媒体生成与计费](/zh/guides/media-billing)。
+</Warning>
+
 ## Live BIDI 实时语音
 
 ```ts
