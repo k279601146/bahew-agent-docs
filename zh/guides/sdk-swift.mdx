@@ -102,6 +102,8 @@ for try await uiState in sdk.client.runs.observeUiState(frames) {
 }
 ```
 
+`AguiEventReducer` 会自动将 `provider_native_tool_progress` / `provider_native_tool_result`（忽略 `annotation` 进度事件）归约进 `RunUiState.providerNativeTools`（`[ProviderNativeToolState]`），在 `progressActivities` 中暴露桥接的 `ACTIVITY_SNAPSHOT(PROGRESS)` 更新（`content["phase"] == "provider_native_tool"`），并由 `adk_tool_display_names` 填充 `toolDisplayNames` 与 `ToolCallState.displayName`。
+
 ## Live BIDI 实时语音
 
 使用实时语音前，请在 `Info.plist` 中添加 `NSMicrophoneUsageDescription` 权限说明：
@@ -114,7 +116,7 @@ let unsub = live.subscribe { state in
 try await live.start()
 ```
 
-`AppleLiveAudioEngine` 在 iOS 上自动启用硬件回声消除（`AVAudioSession.Mode.voiceChat`），通过二进制 WebSocket 帧传输 16 kHz PCM16 音频，支持打断（barge-in）即时清槽与 `adk_live_session_resumption` 会话续传。
+`AppleLiveAudioEngine` 在 iOS 上自动启用硬件回声消除（`AVAudioSession.Mode.voiceChat`），通过二进制 WebSocket 帧传输 16 kHz PCM16 音频，支持打断（barge-in）即时清槽与 `adk_live_session_resumption` 会话续传。`LiveVoiceSessionController` 同时暴露 `lastTurnCompleteReason`（`adk_live_turn_complete`）、`lastUsage`（`adk_live_usage`）与瞬态 `lastVideoFrame`（`adk_live_video`）。
 
 ## 命名空间 API 一览
 

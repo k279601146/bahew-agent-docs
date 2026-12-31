@@ -162,6 +162,10 @@ if __name__ == "__main__":
         print(f"API error {exc.status_code} ({exc.code}): {exc.message}")
 ```
 
+<Tip>
+  When consuming AG-UI streams with `AguiEventReducer`, `RunUiState` automatically populates `provider_native_tools: list[ProviderNativeToolState]` (from `provider_native_tool_progress` / `provider_native_tool_result`, excluding `annotation` progress), `progress_activities` (including `content["phase"] == "provider_native_tool"`), and `tool_display_names` / `ToolCallState.display_name` (from `adk_tool_display_names`). For Live BIDI voice, `LiveVoiceSessionController` also exposes `last_turn_complete_reason`, `last_usage`, and ephemeral `last_video_frame`.
+</Tip>
+
 ## Files & Knowledge Base RAG
 
 ```python

@@ -280,8 +280,10 @@ class ChatViewModel(
 | `phase: RunPhase` | `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`。 |
 | `messages: List<StreamingTextMessage>` | 流式文本气泡（含 `isComplete` 与 `subagentRunId`）。 |
 | `reasoningMessages` | `capabilities.reasoning.supported == true` 时输出思考流；否则可通过 `activeSteps.contains("thinking")` 显示加载占位。 |
-| `progressActivities` | 首字前与工具等待期 `ACTIVITY_SNAPSHOT(PROGRESS)` 心跳快照。 |
-| `toolCalls: List<ToolCallState>` | 工具名称、流式参数 JSON 与结果。 |
+| `progressActivities` | 首字前、工具等待期与服务端原生工具执行期 `ACTIVITY_SNAPSHOT(PROGRESS)` 心跳快照（原生工具阶段 `content["phase"] == "provider_native_tool"`，含 `toolType`、`toolPhase`、`callId`、`query` 与 `sourcesCount`）。 |
+| `toolCalls: List<ToolCallState>` | 工具名称、流式参数 JSON、结果与可选的 `displayName`（来自 `adk_tool_display_names`）。 |
+| `toolDisplayNames: Map<String, String>` | 由 `adk_tool_display_names` 自动填充的工具名到可读标题映射表。 |
+| `providerNativeTools: List<ProviderNativeToolState>` | 实时归约 `provider_native_tool_progress` 与 `provider_native_tool_result`（忽略 `annotation` 进度事件；累加 `code_delta` / `arguments_delta`，按 `callId` 合并 `queries`、`sources` 与终态 `result`）。 |
 | `subagents` | 多 Agent 并行分支状态。 |
 | `a2uiSurfaces` / `parsedA2uiSurfaces` | 原始 `a2ui-surface` 事件与经 `A2uiSurfaceEngine` 解析后的 `@path` 绑定模型。 |
 | `sharedState: JsonElement` | 经 RFC 6902 `STATE_DELTA` 更新的 `user:` 状态。 |

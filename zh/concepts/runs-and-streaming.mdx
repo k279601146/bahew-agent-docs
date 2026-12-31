@@ -79,6 +79,8 @@ data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"你好"}
 | `STATE_SNAPSHOT` / `STATE_DELTA` | 共享状态 |
 | `MESSAGES_SNAPSHOT` | 完整消息列表替换 |
 | `REASONING_*` | 仅在 Agent 配置开启 `capabilities.reasoning.supported` 时下发 |
+| `ACTIVITY_SNAPSHOT` / `ACTIVITY_DELTA` | `activityType="PROGRESS"`（首字前、工具等待期与 `phase="provider_native_tool"` 原生工具实时进展快照，覆盖 `web_search`、`file_search`、`code_interpreter`、`remote_mcp`、`image_generation` 与 `url_context`）及 `activityType="a2ui-surface"` |
+| `CUSTOM` | 补充 ADK 与模型原生事件（`provider_native_tool_progress`、`provider_native_tool_result`、`adk_tool_display_names`、`adk_grounding_metadata`、`adk_code_execution`、`adk_live_*`） |
 
 未开启推理透传的模型输出会被清洗为 `StepStarted(name="thinking")` / `StepFinished(name="thinking")`，不会暴露原始思考内容或加密推理值。
 

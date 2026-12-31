@@ -162,6 +162,10 @@ if __name__ == "__main__":
         print(f"API 错误 {exc.status_code} ({exc.code}): {exc.message}")
 ```
 
+<Tip>
+  使用 `AguiEventReducer` 消费 AG-UI 事件流时，`RunUiState` 会自动填充 `provider_native_tools: list[ProviderNativeToolState]`（实时归约 `provider_native_tool_progress` / `provider_native_tool_result`，忽略 `annotation` 进度事件）、`progress_activities`（含 `content["phase"] == "provider_native_tool"` 实时进展快照）以及 `tool_display_names` / `ToolCallState.display_name`（来自 `adk_tool_display_names`）。在 Live BIDI 实时语音中，`LiveVoiceSessionController` 同时暴露 `last_turn_complete_reason`、`last_usage` 与瞬态 `last_video_frame`。
+</Tip>
+
 ## 文件上传与知识库 RAG
 
 ```python

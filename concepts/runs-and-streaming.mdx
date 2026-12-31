@@ -79,6 +79,8 @@ data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-1","delta":"Hello"}
 | `STATE_SNAPSHOT` / `STATE_DELTA` | Shared agent state |
 | `MESSAGES_SNAPSHOT` | Full message list replacement |
 | `REASONING_*` | Only emitted when the Agent config enables `capabilities.reasoning.supported` |
+| `ACTIVITY_SNAPSHOT` / `ACTIVITY_DELTA` | `activityType="PROGRESS"` (pre-token, tool-waiting, and real-time `phase="provider_native_tool"` progress snapshots for `web_search`, `file_search`, `code_interpreter`, `remote_mcp`, `image_generation`, and `url_context`) and `activityType="a2ui-surface"` |
+| `CUSTOM` | Supplemental ADK & provider-native events (`provider_native_tool_progress`, `provider_native_tool_result`, `adk_tool_display_names`, `adk_grounding_metadata`, `adk_code_execution`, `adk_live_*`) |
 
 Thinking output from models without enabled reasoning is sanitized into `StepStarted(name="thinking")` / `StepFinished(name="thinking")` instead of raw reasoning events. Encrypted reasoning values are never exposed unless explicitly enabled.
 

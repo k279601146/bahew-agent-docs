@@ -266,8 +266,10 @@ Common conversation and memory helpers:
 | `phase` | `IDLE` / `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`. |
 | `messages` | Streaming text bubbles (`messageId`, `role`, `text`, `isComplete`, `subagentRunId`). |
 | `reasoningMessages` | Reasoning stream chunks (when hidden, check `activeSteps.has("thinking")` for a spinner). |
-| `progressActivities` | Pre-token and tool-waiting `PROGRESS` heartbeat snapshots. |
-| `toolCalls` | Tool name, streaming JSON arguments, and execution result. |
+| `progressActivities` | Pre-token, tool-waiting, and real-time provider-native tool `PROGRESS` snapshots (`content.phase === "provider_native_tool"`, with `toolType`, `toolPhase`, `callId`, `query`, and `sourcesCount`). |
+| `toolCalls` | Tool name, streaming JSON arguments, execution result, and optional `displayName` (populated from `adk_tool_display_names`). |
+| `toolDisplayNames` | Map of tool name to human-readable title populated from `adk_tool_display_names`. |
+| `providerNativeTools` | `ProviderNativeToolState[]` reduced in real time from `provider_native_tool_progress` and `provider_native_tool_result` (excluding `annotation` progress; accumulates `code_delta` / `arguments_delta` and merges `queries`, `sources`, and terminal `result` by `callId`). |
 | `subagents` | Parallel sub-agent branch states. |
 | `a2uiSurfaces` / `parsedA2uiSurfaces` | Raw `a2ui-surface` activities and parsed A2UI v1.0 / v0.9 models from `A2uiSurfaceEngine`. |
 | `sharedState` | `user:` state kept in sync via RFC 6902 `STATE_DELTA`. |

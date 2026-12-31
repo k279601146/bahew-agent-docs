@@ -102,6 +102,8 @@ for try await uiState in sdk.client.runs.observeUiState(frames) {
 }
 ```
 
+`AguiEventReducer` automatically reduces `provider_native_tool_progress` / `provider_native_tool_result` (excluding `annotation` progress events) into `RunUiState.providerNativeTools` (`[ProviderNativeToolState]`), surfaces bridged `ACTIVITY_SNAPSHOT(PROGRESS)` updates (`content["phase"] == "provider_native_tool"`) in `progressActivities`, and populates `toolDisplayNames` / `ToolCallState.displayName` from `adk_tool_display_names`.
+
 ## Real-time voice (Live BIDI)
 
 Add `NSMicrophoneUsageDescription` to your app's `Info.plist`, then open a live session:
@@ -114,7 +116,7 @@ let unsub = live.subscribe { state in
 try await live.start()
 ```
 
-`AppleLiveAudioEngine` enables hardware echo cancellation (`AVAudioSession.Mode.voiceChat`) on iOS, streams 16 kHz PCM16 over binary WebSocket frames, flushes playback immediately on barge-in, and handles `adk_live_session_resumption`.
+`AppleLiveAudioEngine` enables hardware echo cancellation (`AVAudioSession.Mode.voiceChat`) on iOS, streams 16 kHz PCM16 over binary WebSocket frames, flushes playback immediately on barge-in, and handles `adk_live_session_resumption`. `LiveVoiceSessionController` also exposes `lastTurnCompleteReason` (`adk_live_turn_complete`), `lastUsage` (`adk_live_usage`), and ephemeral `lastVideoFrame` (`adk_live_video`).
 
 ## Namespaced resource APIs
 

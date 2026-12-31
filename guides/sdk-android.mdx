@@ -280,8 +280,10 @@ class ChatViewModel(
 | `phase: RunPhase` | `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`. |
 | `messages: List<StreamingTextMessage>` | Streaming message bubbles with `isComplete` and `subagentRunId`. |
 | `reasoningMessages` | Visible when `capabilities.reasoning.supported == true`; otherwise check `activeSteps.contains("thinking")`. |
-| `progressActivities` | `ACTIVITY_SNAPSHOT(PROGRESS)` updates before first token or during long tool calls. |
-| `toolCalls: List<ToolCallState>` | Tool name, streaming arguments JSON, and result. |
+| `progressActivities` | `ACTIVITY_SNAPSHOT(PROGRESS)` updates before first token, during long tool calls, and during real-time provider-native tool execution (`content["phase"] == "provider_native_tool"`, with `toolType`, `toolPhase`, `callId`, `query`, and `sourcesCount`). |
+| `toolCalls: List<ToolCallState>` | Tool name, streaming arguments JSON, result, and optional `displayName` (populated from `adk_tool_display_names`). |
+| `toolDisplayNames: Map<String, String>` | Map of tool name to human-readable title populated from `adk_tool_display_names`. |
+| `providerNativeTools: List<ProviderNativeToolState>` | Real-time state reduced from `provider_native_tool_progress` and `provider_native_tool_result` (excluding `annotation` progress; accumulates `code_delta` / `arguments_delta` and merges `queries`, `sources`, and terminal `result` by `callId`). |
 | `subagents` | Parallel sub-agent delegation branches. |
 | `a2uiSurfaces` / `parsedA2uiSurfaces` | Raw `a2ui-surface` events and `A2uiSurfaceEngine` models with `@path` binding resolved. |
 | `sharedState: JsonElement` | `user:` state updated via RFC 6902 `STATE_DELTA`. |

@@ -266,8 +266,10 @@ const conversation = await sdk.conversations.create({
 | `phase` | `IDLE` / `QUEUED_LOCAL` / `STARTING` / `THINKING` / `STREAMING` / `INTERRUPTED` / `COMPLETED` / `CANCELLED` / `FAILED`。 |
 | `messages` | 流式文本气泡（`messageId`、`role`、`text`、`isComplete`、`subagentRunId`）。 |
 | `reasoningMessages` | 推理模型思考流内容（未开启时可通过 `activeSteps.has("thinking")` 显示加载占位）。 |
-| `progressActivities` | 首字前与工具等待期 `PROGRESS` 心跳快照。 |
-| `toolCalls` | 工具名称、流式参数 JSON 与执行结果。 |
+| `progressActivities` | 首字前、工具等待期与服务端原生工具实时进展 `PROGRESS` 心跳快照（原生工具阶段 `content.phase === "provider_native_tool"`，含 `toolType`、`toolPhase`、`callId`、`query` 与 `sourcesCount`）。 |
+| `toolCalls` | 工具名称、流式参数 JSON、执行结果与可选的 `displayName`（来自 `adk_tool_display_names`）。 |
+| `toolDisplayNames` | 由 `adk_tool_display_names` 自动填充的工具名到可读标题映射表。 |
+| `providerNativeTools` | `ProviderNativeToolState[]`，实时归约 `provider_native_tool_progress` 与 `provider_native_tool_result`（忽略 `annotation` 进度事件；累加 `code_delta` / `arguments_delta`，按 `callId` 合并 `queries`、`sources` 与终态 `result`）。 |
 | `subagents` | 多 Agent 并行分支状态。 |
 | `a2uiSurfaces` / `parsedA2uiSurfaces` | 原始 `a2ui-surface` 活动与经 `A2uiSurfaceEngine` 自动归约的 A2UI v1.0 / v0.9 界面模型。 |
 | `sharedState` | 经 RFC 6902 `STATE_DELTA` 实时同步的 `user:` 状态。 |
